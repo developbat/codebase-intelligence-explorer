@@ -401,10 +401,18 @@ export function applyBriefCoverage(
   brief: TaskBrief,
   language: string | undefined,
   verification?: string,
+  scope: "trivial" | "small" | "medium" | "large" = "medium",
 ): CoverageResult {
   const items = coverageItems(brief);
   const added: ProjectTask[] = [];
-  const kinds: CoverageKind[] = ["invariant", "ux", "extra", "norm", "component"];
+  // Generic researched UI norms are too noisy for a small/localized app; keep
+  // them as planning guidance instead of mandatory extra tasks.
+  // Generic research without a domain card is UI/UX guidance, not a product
+  // requirement. Do not create a mandatory norm task from it.
+  const kinds: CoverageKind[] =
+    scope === "trivial" || scope === "small" || !brief.domain
+      ? ["invariant", "ux", "extra", "component"]
+      : ["invariant", "ux", "extra", "norm", "component"];
   const gameDomain =
     brief.domain !== undefined &&
     ["chess", "puzzle", "platformer"].includes(brief.domain.id);

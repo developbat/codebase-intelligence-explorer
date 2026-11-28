@@ -159,6 +159,7 @@ Rules:
 - "needsExhaustiveEvidence": true when the user asks for a complete list, count, audit or "all" items; otherwise false.
 - If the project already has an implementation for the requested feature (the existing-symbol hints show it), do not ask how that feature should work. Extend the existing behavior; ask only about a genuinely new product choice.
 - Preserve prohibitions exactly: "do not re-add", "don't change X", "remove nothing", "mevcut itemleri yeniden ekleme" are constraints. Never turn a prohibition into a positive action.
+- Do not strengthen "use X" or "X kullan" into "only X" / "exactly X"; add exactly/only only when the user says so. Likewise, do not turn "test it" into extra accessibility, geometry, resource-timing or console requirements.
 - Never make the user choose a model or restate the whole request.
 - If the user already answered a clarification, needsClarification must be false.
 - If a "Domain reference" is present, treat its rules as authoritative over your own memory, use its vocabulary, and prefer its high-impact questions when the request is a new build and leaves that decision open. Never ask what the request already answers.

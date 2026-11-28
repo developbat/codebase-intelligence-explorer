@@ -179,10 +179,13 @@ test("same-file planner tasks merge into one focused task", () => {
       task("task-1", "Style the list", "Edit styles.css for the list layout."),
       task("task-2", "Style completed rows", "Edit styles.css for completed rows."),
       task("task-3", "Wire app.js", "Edit app.js for persistence."),
+      task("task-4", "Style shell", "Edit index.html and styles.css shell."),
     ],
   } as never;
   const merged = mergeOverlappingTasks(queue, analysis);
-  assert.equal((merged as unknown as { tasks: unknown[] }).tasks.length, 2);
+  // task-1 + task-2 merge (same primary styles.css); task-4 must not merge
+  // just because it also mentions index.html.
+  assert.equal((merged as unknown as { tasks: unknown[] }).tasks.length, 3);
   const first = (merged as unknown as { tasks: { title: string; detail: string }[] }).tasks[0];
   assert.match(first.detail, /list layout/);
   assert.match(first.detail, /completed rows/);

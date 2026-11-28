@@ -59,7 +59,7 @@ test("renders a Turkish brief with sources and extras", () => {
 test("prompt facts carry norms, acceptance, extras and sources", () => {
   const facts = briefPromptFacts(brief);
   assert.match(facts, /Researched norms/);
-  assert.match(facts, /Acceptance checks/);
+  assert.match(facts, /Acceptance suggestions/);
   assert.match(facts, /cat theme/);
   assert.match(facts, /https:\/\/example.com\/chess-ui/);
 });

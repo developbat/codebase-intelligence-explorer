@@ -196,6 +196,7 @@ Return JSON only. Do not write code. Do not use Markdown fences.
 Schema:
 {"tasks":[{"title":"short imperative title","detail":"exact work, files/areas if known","acceptance":"how to verify this task","effort":"simple|standard|hard","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other"}]}
 Rules:
+- Acceptance scope: every acceptance clause must be traceable to the user's requested behavior or a domain invariant. Never add generic UI quality clauses (focus rings, 44px targets, mobile breakpoints, console/404 checks, resource timing, layout-overlap geometry) unless the user explicitly asked for them or the requested behavior requires them. A browser check can prove the user's flow without turning every UX best practice into a blocker.
 - 2-8 tasks. Each task must be independently verifiable.
 - Split multi-feature goals: if the goal asks for several independent changes (add X, replace Y, change Z, check W), return one task per feature. Never put the whole goal in one task.
 - Each task must describe one behavior change with its own acceptance check. A task that says "and" for two unrelated features must be split.
@@ -220,7 +221,7 @@ Rules:
 - Distinguish the level data table from the level selection UI. "Remove the level/map list" means remove the selection UI, not the LEVELS/map data needed for random starts.
 - For "random on every start" behavior, the acceptance must start/restart at least 5 times and observe a different level each time; do not require calls to hidden internals such as state or startRound.
 - If the preflight code already implements the requested rule, do not create an edit task that claims a flat bonus or missing guard; create a verification-only task or fold the verification into the behavior task.
-- If a task brief is provided, treat its invariants and acceptance checks as mandatory constraints. Map relevant researched norms and components to tasks; cite source URLs in task details when a norm is used. Do not override the brief with generic memory.
+- If a task brief is provided, its domain invariants and direct user extras are mandatory. Treat generic researched norms and UX best practices as optional guidance: only put them into task acceptance when the user explicitly asked for that quality or the requested behavior requires it. Never turn generic accessibility, 44px target, layout-overlap, resource-timing or console checks into blockers for a simple app. Cite source URLs when a norm is actually used. Do not override the brief with generic memory.
 - Implement every user extra (theme, colors, mascot, style) in a task with its own acceptance. A theme must never change domain rules; keep rules and presentation separate.`;
 
 export function applyPlanReview(
@@ -941,6 +942,7 @@ export async function planProjectTasks(
         taskBrief,
         options.language ?? options.intent?.language,
         verification,
+        options.intent?.scope,
       )
     : null;
   if (coverageResult) tasks = coverageResult.tasks;
@@ -1231,18 +1233,20 @@ export function mergeOverlappingTasks(
       merged.push(task);
       continue;
     }
-    const files = new Set(taskTargetFiles(analysis, task));
-    if (files.size === 0) {
+    const targetFiles = taskTargetFiles(analysis, task);
+    if (targetFiles.length === 0) {
       merged.push(task);
       continue;
     }
+    const primary = targetFiles[0];
+    const files = new Set(targetFiles);
     const index = merged.findIndex((candidate) => {
       if (candidate.readOnly || candidate.verificationOnly || candidate.action === "verify") {
         return false;
       }
       if (candidate.surface !== task.surface) return false;
       const other = taskTargetFiles(analysis, candidate);
-      if (other.length === 0) return false;
+      if (other.length === 0 || other[0] !== primary) return false;
       const shared = other.filter((file) => files.has(file));
       if (shared.length === 0) return false;
       const union = new Set([...other, ...files]);

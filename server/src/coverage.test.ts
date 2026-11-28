@@ -116,6 +116,35 @@ test("coverage tasks run before the final verification task", () => {
   assert.match(result.tasks.at(-2)?.title ?? "", /Eksik alan kurallarını tamamla/);
 });
 
+test("generic research without a domain does not create a norm task", () => {
+  const tasks = [
+    task("task-1", "Add castling and en passant", "Implement both special moves."),
+    task("task-2", "Add promotion picker", "Promote to queen, rook, bishop or knight."),
+    task("task-3", "Highlight legal moves", "Show last move too."),
+    task("task-4", "Apply cat theme", "Cat pieces and palette."),
+  ];
+  const generic = brief({
+    domain: undefined,
+    norms: ["Generic UI norm: use 44px targets and focus rings."],
+  });
+  const result = applyBriefCoverage(tasks, generic, "tr");
+  assert.equal(result.tasks.some((item) => item.detail.includes("44px")), false);
+});
+
+test("small-scope coverage keeps generic UI norms as guidance", () => {
+  const tasks = [
+    task("task-1", "Add castling and en passant", "Implement both special moves."),
+    task("task-2", "Add promotion picker", "Promote to queen, rook, bishop or knight."),
+    task("task-3", "Highlight legal moves", "Show last move too."),
+    task("task-4", "Apply cat theme", "Cat pieces and palette."),
+  ];
+  const withNorm = brief({ norms: ["Generic UI norm: use 44px targets and focus rings."] });
+  const medium = applyBriefCoverage(tasks, withNorm, "tr");
+  const small = applyBriefCoverage(tasks, withNorm, "tr", undefined, "small");
+  assert.ok(medium.tasks.some((item) => item.detail.includes("44px")));
+  assert.equal(small.tasks.some((item) => item.detail.includes("44px")), false);
+});
+
 test("acceptance checks get a verification task before the final verification", () => {
   const verify: ProjectTask = {
     ...task("task-9", "Run final verification"),

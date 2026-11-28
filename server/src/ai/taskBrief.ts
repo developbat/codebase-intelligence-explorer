@@ -552,17 +552,17 @@ export function briefPromptFacts(brief: TaskBrief): string {
   const list = (items: string[], limit: number) =>
     items.slice(0, limit).map((item) => `- ${item}`).join("\n");
   return [
-    `Task brief (${brief.language}; researched norms with sources; authoritative invariants):`,
+    `Task brief (${brief.language}; authoritative domain invariants; optional research guidance):`,
     `Summary: ${brief.summary}`,
     brief.invariants.length > 0
       ? `Domain invariants:\n${list(brief.invariants, 12)}`
       : "",
-    brief.norms.length > 0 ? `Researched norms:\n${list(brief.norms, 8)}` : "",
+    brief.norms.length > 0 ? `Researched norms (optional guidance; do not turn into acceptance unless directly requested):\n${list(brief.norms, 8)}` : "",
     brief.components.length > 0 ? `Components:\n${list(brief.components, 10)}` : "",
     brief.dataModel.length > 0 ? `Data/state:\n${list(brief.dataModel, 8)}` : "",
-    brief.ux.length > 0 ? `UX conventions:\n${list(brief.ux, 8)}` : "",
+    brief.ux.length > 0 ? `UX conventions (optional guidance):\n${list(brief.ux, 8)}` : "",
     brief.pitfalls.length > 0 ? `Pitfalls:\n${list(brief.pitfalls, 8)}` : "",
-    brief.acceptance.length > 0 ? `Acceptance checks:\n${list(brief.acceptance, 12)}` : "",
+    brief.acceptance.length > 0 ? `Acceptance suggestions (use only when directly tied to the user request):\n${list(brief.acceptance, 12)}` : "",
     brief.openDecisions.length > 0 ? `Open decisions: ${brief.openDecisions.join("; ")}` : "",
     brief.extras.length > 0
       ? `User extras (required; never change domain rules): ${brief.extras.join(", ")}`
