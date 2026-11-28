@@ -4943,8 +4943,11 @@ ${collapsed.tasks[0].checklist
           modelOverride: undefined,
           resultSummary: undefined,
           verification: undefined,
-          changedFiles: [],
-          commands: [],
+          // A no-edit retry must not erase files written by an earlier attempt.
+          changedFiles: [
+            ...new Set([...(task.changedFiles ?? []), ...result.changedFiles]),
+          ],
+          commands: [...new Set([...(task.commands ?? []), ...result.ranCommands])],
           notes:
             "Previous attempt kept reading without editing. Start with the edit now; read at most 2 files or exact ranges, then make the change.",
         });
@@ -5095,6 +5098,30 @@ ${collapsed.tasks[0].checklist
       emit({ type: "task", queue, task: queue.tasks.find((item) => item.id === task.id) });
     }
     let finalTask = queue.tasks.find((item) => item.id === task.id);
+    if (
+      finalTask &&
+      (finalTask.status === "failed" || finalTask.status === "blocked") &&
+      finalTask.verification?.ok === true &&
+      finalTask.changedFiles.length > 0 &&
+      result.stoppedReason !== "aborted"
+    ) {
+      // A later no-change retry can exhaust a task after an earlier attempt
+      // already wrote and verified the files. Verification is the product truth;
+      // do not leave a verified change marked as blocked.
+      queue = markTask(queue, task.id, {
+        status: "done",
+        completedAt: nowIso(),
+        notes: `Completed: verification passed and changed files from earlier attempts are preserved. ${finalTask.notes ?? ""}`.trim(),
+      });
+      finalTask = queue.tasks.find((item) => item.id === task.id);
+      await appendTaskContext(
+        analysis.rootPath,
+        `Completed after verification · ${task.id}`,
+        `Verification (${finalTask?.verification?.command ?? "check"}) passed with changed files: ${finalTask?.changedFiles.join(", ") ?? "none"}.`,
+      ).catch(() => undefined);
+      queue = await saveQueue(analysis.rootPath, queue);
+      emit({ type: "task", queue, task: finalTask });
+    }
     if (
       finalTask &&
       finalTask.status === "failed" &&

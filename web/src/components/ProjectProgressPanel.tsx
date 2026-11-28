@@ -201,7 +201,9 @@ function TaskChecklist({
       <ChecklistGroup title={t("To do")} tasks={pending} />
       <ChecklistGroup title={t("Needs attention")} tasks={attention} />
       <ChecklistGroup title={t("Completed")} tasks={done} />
-      {attention.length > 0 && onRetryFailed ? (
+      {onRetryFailed &&
+      queue.status !== "running" &&
+      (pending.length > 0 || active.length > 0 || attention.length > 0) ? (
         <button className="pp-checklist-retry" onClick={onRetryFailed}>
           <Play size={11} /> {t("Continue remaining work")}
         </button>
