@@ -127,6 +127,10 @@ test("verified no-change summaries are accepted as completion", () => {
   );
   assert.equal(summaryAllowsNoChanges("The task is incomplete; route wiring is missing."), false);
   assert.equal(
+    summaryAllowsNoChanges("Sayaç görünümü kabul kriterlerini karşılıyor; ek düzenleme gerekmedi."),
+    true,
+  );
+  assert.equal(
     summaryAllowsNoChanges(
       "respawnReward yedek dalı istenen davranışı zaten uyguluyor; hiçbir dosya değiştirilmedi.",
     ),
