@@ -82,7 +82,10 @@ const KIND_ALIASES: { kind: EntityKind; words: RegExp }[] = [
   { kind: "file", words: /\b(?:files?|paths?)\b|dosya\w*/i },
 ];
 
-const LIST_WORDS = /\b(list|listele|tüm|tum|all|every|hepsi|hangi|which|show|göster|getir|extract|çıkar|say|count)\b/i;
+// Quantifiers such as "all"/"tüm" and ambiguous verbs such as "çıkar" (produce)
+// are deliberately excluded: they caused visual change requests to be treated
+// as entity-extraction tasks and blocked the reads needed to plan them.
+const LIST_WORDS = /\b(list|listele|hangi|which|show|göster|getir|extract|enumerate|say|count)\b/i;
 const LOCATION_WORDS = /\b(nerede|where|hangi dosya)\b/i;
 const CHANGE_WORDS = /\b(change|değiştir|degistir|update|güncelle|guncelle|replace|retheme|modify|düzenle|duzenle)\b/i;
 const NEGATED_CHANGE =

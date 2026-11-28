@@ -145,7 +145,7 @@ import { ProjectProgressPanel } from "./ProjectProgressPanel";
 import { activeProvider } from "../lib/ai";
 import { buildTree, collectFolderPaths, type TreeNode } from "../lib/tree";
 import { useI18n } from "../i18n";
-import { MarkdownText } from "./MarkdownText";
+import { FileRefText, MarkdownText } from "./MarkdownText";
 import { GitDiffView } from "./GitDiffView";
 import { GitSummary } from "./GitSummary";
 import { ExtractionTableView } from "./ExtractionTable";
@@ -447,17 +447,25 @@ function StudioTree({
   );
 }
 
-function CollapsibleAnswer({ value }: { value: string }) {
+function CollapsibleAnswer({
+  value,
+  onOpenFile,
+  files,
+}: {
+  value: string;
+  onOpenFile?: (path: string, line?: number) => void;
+  files?: string[];
+}) {
   const { t } = useI18n();
   const [open, setOpen] = useState(true);
   // The final report should read like a report, not an internal checklist.
   const display = value.replace(/^(\s*)[-*]\s+\[[ xX]\]\s+/gm, "$1- ");
   const long = display.length > 420 || display.split("\n").filter((line) => line.trim()).length > 5;
-  if (!long) return <MarkdownText value={display} />;
+  if (!long) return <MarkdownText value={display} files={files} onOpenFile={onOpenFile} />;
   return (
     <>
       <div className={`studio-answer-body ${open ? "is-expanded" : "is-collapsed"}`}>
-        <MarkdownText value={display} />
+        <MarkdownText value={display} files={files} onOpenFile={onOpenFile} />
       </div>
       <button className="studio-answer-toggle" onClick={() => setOpen((current) => !current)}>
         {open ? t("Show less") : t("Show full result")}
@@ -1548,6 +1556,7 @@ export function CodeStudio({
   const activeSaved = activeFile ? savedContents[activeFile] ?? "" : "";
   const dirty = Boolean(activeFile && activeContent !== activeSaved);
   const activeLanguage = activeFile?.split(".").pop()?.toUpperCase() ?? "";
+  const projectFilePaths = analysis.files.map((file) => file.path);
   const checkGroups = [
     { label: t("Typecheck"), commands: analysis.tooling?.typecheckCommands ?? [] },
     { label: t("Lint"), commands: analysis.tooling?.lintCommands ?? [] },
@@ -4126,9 +4135,17 @@ export function CodeStudio({
                 </div>
                 <div className="studio-workflow-text">
                   {workflowMessage.role === "assistant" ? (
-                    <CollapsibleAnswer value={workflowMessage.content} />
+                    <CollapsibleAnswer
+                      value={workflowMessage.content}
+                      files={projectFilePaths}
+                      onOpenFile={(path, line) => void openFileAt(path, line)}
+                    />
                   ) : (
-                    workflowMessage.content
+                    <FileRefText
+                      value={workflowMessage.content}
+                      files={projectFilePaths}
+                      onOpenFile={(path, line) => void openFileAt(path, line)}
+                    />
                   )}
                 </div>
                 {workflowMessage.role === "assistant" && workflowMessage.extraction ? (
@@ -4315,7 +4332,11 @@ export function CodeStudio({
             <div className="studio-workflow-live">
               {chatLiveAnswer ? (
                 <div className="studio-live-answer">
-                  <MarkdownText value={chatLiveAnswer} />
+                  <MarkdownText
+                    value={chatLiveAnswer}
+                    files={projectFilePaths}
+                    onOpenFile={(path, line) => void openFileAt(path, line)}
+                  />
                 </div>
               ) : null}
             </div>
@@ -5869,7 +5890,7 @@ export function CodeStudio({
               }}
               onClose={() => setRightTab("preview")}
               liveStepCount={chatLiveSteps.length}
-              onOpenFile={(path) => void openFile(path)}
+              onOpenFile={(path, line) => void openFileAt(path, line)}
               onRetryFailed={continueRemainingWork}
               onUpdateTask={updateQueueTask}
               onDeleteTask={deleteQueueTask}
@@ -6418,7 +6439,11 @@ export function CodeStudio({
                 />
               ) : activeFile && /\.(?:md|mdx)$/i.test(activeFile) ? (
                 <div className="studio-markdown-preview">
-                  <MarkdownText value={activeContent} />
+                  <MarkdownText
+                    value={activeContent}
+                    files={projectFilePaths}
+                    onOpenFile={(path, line) => void openFileAt(path, line)}
+                  />
                 </div>
               ) : activeFile && /\.(?:json|jsonc|json5)$/i.test(activeFile) ? (
                 <JsonPreview value={activeContent} />

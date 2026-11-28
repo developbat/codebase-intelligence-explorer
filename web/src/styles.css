@@ -27166,3 +27166,21 @@ button.canvas-stat {
   line-height: 1.5;
   white-space: pre-wrap;
 }
+
+.md-body a.cie-file-link {
+  color: #8ec5ff;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.md-body a.cie-file-link:hover {
+  color: #b9dcff;
+  text-decoration-style: solid;
+}
+
+.md-body a.cie-file-link code {
+  color: inherit;
+  border-bottom: 0;
+}

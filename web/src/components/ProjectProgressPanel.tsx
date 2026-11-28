@@ -39,7 +39,7 @@ interface ProjectProgressPanelProps {
   onRefresh: () => void;
   onClose: () => void;
   onRetryFailed?: () => void;
-  onOpenFile?: (path: string) => void;
+  onOpenFile?: (path: string, line?: number) => void;
   onUpdateTask?: (taskId: string, patch: Partial<ProjectTask>) => void | Promise<void>;
   onDeleteTask?: (taskId: string) => void | Promise<void>;
   onMoveTask?: (taskId: string, direction: "up" | "down") => void | Promise<void>;
@@ -1030,7 +1030,11 @@ export function ProjectProgressPanel({
                 ))}
               </select>
               {planContent ? (
-                <MarkdownText value={planContent} />
+                <MarkdownText
+                  value={planContent}
+                  files={analysis.files.map((file) => file.path)}
+                  onOpenFile={onOpenFile}
+                />
               ) : (
                 <div className="pp-todos-empty">
                   <FileText size={17} />

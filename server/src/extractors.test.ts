@@ -98,6 +98,13 @@ test("resolves extraction kinds and work briefs in Turkish and English", () => {
   assert.equal(resolveEntityKind("List every API route with its HTTP method and path"), "route");
   assert.equal(resolveEntityKind("list all methods in OrderService"), "function");
   assert.deepEqual(resolveWorkBrief("list all inputs"), { mode: "extract", kind: "input" });
+  assert.equal(
+    resolveWorkBrief(
+      "İki takımda da taşlar türlerine göre aynı kedi görselini kullanmalı. Kale yerine geçen kedi, piyon yerine geçen kedi gibi tüm taşlar uyumlu kediler olmalı. Mevcut yapıyı incele ve uygulama planı çıkar.",
+    ),
+    null,
+  );
+  assert.equal(resolveWorkBrief("tüm taşlar uyumlu kediler olmalı"), null);
   assert.deepEqual(resolveWorkBrief("buton renklerini değiştir"), { mode: "change", kind: "color" });
   assert.equal(resolveWorkBrief("where is OrderService?"), null);
   assert.equal(resolveWorkBrief("where are the colors defined?"), null);

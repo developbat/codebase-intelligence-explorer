@@ -62,6 +62,8 @@ interface IntentOptions {
   activeFile?: string;
   /** The user already answered a clarification question; do not ask again. */
   clarified?: boolean;
+  /** Plan/research runs inspect first and record assumptions instead of blocking. */
+  skipClarification?: boolean;
   /** Compact enabled-skill index shown to the intent analyst. */
   skillIndex?: string;
   history?: { role: "user" | "assistant"; content: string }[];
@@ -260,6 +262,9 @@ async function userPrompt(
     existingCodeHints(analysis, instruction),
     `Interface language (use for understanding, question and option labels): ${options.language ?? "unknown"}`,
     options.clarified ? "The user already clarified the request. Do not ask again." : "",
+    options.skipClarification
+      ? "This is plan/research mode. Do not ask a clarification question. Inspect the project, choose the safest assumption, and record it in assumptions."
+      : "",
     frameFacts
       ? `Request frame (deterministic; treat as authoritative for action, domain, extras and newBuild):\n${frameFacts}`
       : "",
@@ -1032,7 +1037,7 @@ async function applyProjectMismatchGuard(
   analysis: AnalysisResult,
   options: IntentOptions,
 ): Promise<IntentAnalysis> {
-  if (options.clarified === true) return intent;
+  if (options.clarified === true || options.skipClarification === true) return intent;
   const mismatch = projectMismatchClarification(
     intent,
     instruction,
@@ -1351,11 +1356,11 @@ export async function analyzeIntent(
 
   let intent: IntentAnalysis;
   try {
-    intent = parseIntentResponse(raw, analysis, instruction, options.clarified);
+    intent = parseIntentResponse(raw, analysis, instruction, options.clarified || options.skipClarification === true);
   } catch {
     try {
       raw = await ask(true);
-      intent = parseIntentResponse(raw, analysis, instruction, options.clarified);
+      intent = parseIntentResponse(raw, analysis, instruction, options.clarified || options.skipClarification === true);
     } catch {
       try {
         // The full prompt (project facts + symbol hints) can make a small model
@@ -1392,7 +1397,7 @@ export async function analyzeIntent(
             },
           },
         );
-        intent = parseIntentResponse(minimal, analysis, instruction, options.clarified);
+        intent = parseIntentResponse(minimal, analysis, instruction, options.clarified || options.skipClarification === true);
       } catch {
         intent = fallbackIntentFromFrame(frame, instruction);
         intent.assumptions = [
@@ -1416,7 +1421,7 @@ export async function analyzeIntent(
     instruction,
     domainMatch,
     options.language,
-    options.clarified,
+    options.clarified || options.skipClarification === true,
   );
   if (intent.areas.length === 0) {
     const areas = likelyProjectAreas(analysis, instruction);

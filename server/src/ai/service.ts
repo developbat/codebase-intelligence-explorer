@@ -4505,7 +4505,10 @@ export async function runAgentTask(
   const historyMode = options.intent?.history ?? "recent";
   const workBriefSource = actionPlanSource;
   const workBrief =
-    contextMode !== "none" && options.forceWrite !== true
+    contextMode !== "none" &&
+    options.forceWrite !== true &&
+    workspaceMode !== "plan" &&
+    workspaceMode !== "research"
       ? resolveWorkBrief(workBriefSource)
       : null;
   const extractionBrief = workBrief?.mode === "extract";
@@ -4617,7 +4620,7 @@ export async function runAgentTask(
       ? `${
           workspaceMode === "plan"
             ? "Latest project plan — integrate the new request into this plan. Keep existing items unless the user asks to replace them:"
-            : "Latest project plan — guidance for this build. Use it when relevant, but do not treat it as the current task list:"
+            : "Latest project plan — guidance for this build. Use it when relevant, but do not treat it as the current task list. Open every file listed under Affected files and symbols before editing:"
         }\n${latestProjectPlan}`
       : "",
     conversation.length > 0
@@ -4957,6 +4960,7 @@ export async function runAgentTask(
   let readRejections = 0;
   let evidenceNudges = 0;
   let planningNudges = 0;
+  let planContextNudges = 0;
   let selectorNudges = 0;
   let wiringNudges = 0;
   let syntaxNudges = 0;
@@ -5973,6 +5977,35 @@ export async function runAgentTask(
           .join(", ");
         const observation = `UI wiring is incomplete: ${detail} is referenced but not defined in any project markup. Add the missing input/control to the HTML/template (or explain why it is created dynamically), then finish with the complete change.`;
         log("warn", "Finish rejected: missing UI control", detail);
+        recordStep({
+          index,
+          action: "invalid",
+          args: {},
+          observation,
+          ok: false,
+          durationMs: Date.now() - started,
+          tokenUsage: stepUsage,
+        });
+        transcript.push({ role: "user", content: `Observation (step ${index}) [invalid]: ${observation}` });
+        continue;
+      }
+
+      if (
+        workspaceMode === "plan" &&
+        planContextNudges < 2 &&
+        modelTurns < maxSteps &&
+        /(?:bağlam eksik|context (?:is )?missing|kaynak kesit|source excerpt|bana (?:ver|sağla)|dosyaları (?:bana )?ver|provide (?:the )?(?:files|source|excerpt)|paste (?:the )?(?:files|code|source)|paylaşırsan)/i.test(
+          rawSummary,
+        )
+      ) {
+        planContextNudges += 1;
+        const observation =
+          "The repository is mounted and readable. Do not finish by asking the user for files or source excerpts, and do not report missing context. Call project_search, find_in_file or read_file for the relevant files now, then produce the agent execution plan with exact file references. If one detail remains unknown, state an explicit assumption instead of blocking.";
+        log(
+          "warn",
+          "Finish rejected: plan asked for files",
+          rawSummary.replace(/\s+/g, " ").slice(0, 160),
+        );
         recordStep({
           index,
           action: "invalid",

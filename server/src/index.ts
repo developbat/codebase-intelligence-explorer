@@ -2110,6 +2110,8 @@ app.post("/api/projects/:id/ai/agent", async (req, res) => {
         language: typeof req.body?.language === "string" ? req.body.language : undefined,
         activeFile: typeof req.body?.activeFile === "string" ? req.body.activeFile : undefined,
         clarified: req.body?.clarified === true,
+        skipClarification:
+          req.body?.workspaceMode === "plan" || req.body?.workspaceMode === "research",
       });
       if (analyzed.intent.needsClarification) {
         res.status(409).json({
@@ -2229,6 +2231,8 @@ app.post("/api/projects/:id/ai/agent/stream", async (req, res) => {
         language: typeof req.body?.language === "string" ? req.body.language : undefined,
         activeFile: typeof req.body?.activeFile === "string" ? req.body.activeFile : undefined,
         clarified: req.body?.clarified === true,
+        skipClarification:
+          req.body?.workspaceMode === "plan" || req.body?.workspaceMode === "research",
         history,
         signal: controller.signal,
       });
@@ -2749,6 +2753,8 @@ app.post("/api/projects/:id/ai/loop/stream", async (req, res) => {
         language: typeof req.body?.language === "string" ? req.body.language : undefined,
         activeFile: typeof req.body?.activeFile === "string" ? req.body.activeFile : undefined,
         clarified: req.body?.clarified === true,
+        skipClarification:
+          req.body?.workspaceMode === "plan" || req.body?.workspaceMode === "research",
         history,
       });
       intent = analyzed.intent;
@@ -2808,7 +2814,10 @@ app.post("/api/projects/:id/ai/loop/stream", async (req, res) => {
         resuming,
         retryFailed,
         confirmed: req.body?.confirmed === true,
-        clarified: req.body?.clarified === true,
+        clarified:
+          req.body?.clarified === true ||
+          req.body?.workspaceMode === "plan" ||
+          req.body?.workspaceMode === "research",
         replan: req.body?.replan === true,
       })
     : { needed: false, reason: "" };
