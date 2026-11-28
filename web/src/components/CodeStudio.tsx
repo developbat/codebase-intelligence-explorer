@@ -4134,7 +4134,7 @@ export function CodeStudio({
                     {workflowMessage.role === "user"
                       ? t("You")
                       : workflowMessage.provider === "work-state"
-                        ? t("Work records")
+                        ? t("Intent + records")
                         : workflowMessage.model ?? t("Agent")}
                   </span>
                   {workflowMessage.intent ? (

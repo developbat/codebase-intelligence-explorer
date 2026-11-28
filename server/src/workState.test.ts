@@ -1,44 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  isPlannedWorkQuestion,
-  isPureRecentWorkQuestion,
-  isRecentWorkQuestion,
-  renderPlannedWorkAnswer,
-  renderRecentWorkAnswer,
-} from "./ai/workState";
-
-test("recent-work questions are recognized in Turkish and English", () => {
-  assert.equal(isRecentWorkQuestion("son ne yaptık?"), true);
-  assert.equal(isRecentWorkQuestion("neler değişti, son durum ne?"), true);
-  assert.equal(isRecentWorkQuestion("what did we do last?"), true);
-  assert.equal(isRecentWorkQuestion("summarize the recent work"), true);
-});
-
-test("recent-work detection uses the normalized intent when the wording is indirect", () => {
-  assert.equal(
-    isRecentWorkQuestion("devam?", {
-      normalizedRequest: "Summarize what was last changed in the game.",
-      behaviors: [
-        {
-          id: "b1",
-          action: "other",
-          surface: "other",
-          target: "recent work summary",
-          details: "",
-          acceptance: "",
-        },
-      ],
-    }),
-    true,
-  );
-});
-
-test("normal project questions are not treated as recent-work summaries", () => {
-  assert.equal(isRecentWorkQuestion("maze nasıl çalışıyor?"), false);
-  assert.equal(isRecentWorkQuestion("how does the wall-breaking code work?"), false);
-  assert.equal(isRecentWorkQuestion("bu projede kaç dosya var?"), false);
-});
+import { renderPlannedWorkAnswer, renderRecentWorkAnswer } from "./ai/workState";
 
 test("recent-work answer reports the latest task, including blocked attempts", () => {
   const history = [
@@ -71,23 +33,6 @@ test("recent-work answer reports the latest task, including blocked attempts", (
   assert.match(answer, /duvarları patlat/);
   assert.match(answer, /game\.js/);
   assert.match(answer, /blocked/);
-});
-
-test("only a pure work-summary question takes the zero-model path", () => {
-  assert.equal(isPureRecentWorkQuestion("son ne yaptık?"), true);
-  assert.equal(isPureRecentWorkQuestion("what did we do last?"), true);
-  assert.equal(isPureRecentWorkQuestion("son ne yaptık? şimdi duvar ekle"), false);
-  assert.equal(isPureRecentWorkQuestion("how does the maze work?"), false);
-});
-
-test("planned-work questions use the zero-model record path", () => {
-  assert.equal(isPlannedWorkQuestion("planlanan iş varmı?"), true);
-  assert.equal(isPlannedWorkQuestion("planlanan işleri göster"), true);
-  assert.equal(isPlannedWorkQuestion("ne kaldı?"), true);
-  assert.equal(isPlannedWorkQuestion("what is left?"), true);
-  assert.equal(isPlannedWorkQuestion("planlanan işleri uygula"), false);
-  assert.equal(isPureRecentWorkQuestion("planlanan iş varmı?"), true);
-  assert.equal(isPureRecentWorkQuestion("planlanan işleri uygula"), false);
 });
 
 test("planned-work answer lists remaining tasks and completed state", () => {

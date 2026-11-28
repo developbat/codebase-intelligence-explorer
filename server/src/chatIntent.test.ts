@@ -38,7 +38,14 @@ function intent(overrides: Record<string, unknown> = {}) {
 test("chat questions are classified before the task loop", () => {
   assert.equal(classifyChatQuestion("sen tam olarak nesin?"), "meta");
   assert.equal(classifyChatQuestion("ne yapabilirsin, hafızan var mı?"), "meta");
-  assert.equal(classifyChatQuestion("son ne yaptık?"), "recent-work");
+  assert.equal(
+    classifyChatQuestion("son ne yaptık?", intent({ workQuery: "recent" })),
+    "recent-work",
+  );
+  assert.equal(
+    classifyChatQuestion("planlanan iş varmı?", intent({ workQuery: "planned" })),
+    "recent-work",
+  );
   assert.equal(
     classifyChatQuestion("move fonksiyonu nasıl çalışıyor?"),
     "project",
@@ -48,7 +55,7 @@ test("chat questions are classified before the task loop", () => {
 
 test("only read-only questions stay in chat", () => {
   assert.equal(isChatQuestion(intent(), "bu proje ne yapıyor?"), true);
-  assert.equal(isChatQuestion(intent(), "son ne yaptık?"), true);
+  assert.equal(isChatQuestion(intent({ workQuery: "recent" }), "son ne yaptık?"), true);
   assert.equal(
     isChatQuestion(
       intent({
@@ -110,7 +117,7 @@ test("capability gate narrows model, context, tools and research", () => {
   assert.equal(meta.needsTools, false);
   assert.equal(meta.promptId, "chat.meta");
 
-  const recent = planChat("son ne yaptık?");
+  const recent = planChat("son ne yaptık?", intent({ workQuery: "recent" }));
   assert.equal(recent.mode, "recent-work");
   assert.equal(recent.needsModel, false);
   assert.equal(recent.needsTools, false);

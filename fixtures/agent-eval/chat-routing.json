@@ -27,6 +27,7 @@
     {
       "id": "recent-work-tr",
       "instruction": "son ne yaptık?",
+      "workQuery": "recent",
       "expect": {
         "mode": "recent-work",
         "needsModel": false,
@@ -38,6 +39,7 @@
     {
       "id": "recent-work-en",
       "instruction": "what did we do last?",
+      "workQuery": "recent",
       "expect": {
         "mode": "recent-work",
         "needsModel": false,

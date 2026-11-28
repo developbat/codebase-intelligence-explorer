@@ -1459,6 +1459,7 @@ export const tr: Dictionary = {
   "Main entry points": "Ana giriş noktaları",
   "You": "Sen",
   "Work records": "Çalışma kayıtları",
+  "Intent + records": "Niyet + kayıtlar",
   "Searching the project…": "Projede aranıyor…",
   "Thinking about the project…": "Proje üzerinde düşünülüyor…",
   "Ask about the project, architecture, flows, or a specific file…":

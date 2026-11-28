@@ -81,8 +81,6 @@ import { resolvePermission } from "./ai/permissions";
 import { analyzeIntent, shouldRequestIntentConfirmation } from "./ai/intent";
 import { decideTaskRelation } from "./ai/taskRelation";
 import {
-  isPlannedWorkQuestion,
-  isPureRecentWorkQuestion,
   renderPlannedWorkAnswer,
   renderRecentWorkAnswer,
   summarizeWorkState,
@@ -1900,6 +1898,28 @@ async function projectWorkState(projectId: string): Promise<string> {
 }
 
 /**
+ * Answer a semantic work-record query from local records. The intent analyst
+ * decides whether the request is about planned or recent work; this helper
+ * only formats the authoritative queue/history/plan data.
+ */
+async function answerWorkQuery(
+  projectId: string,
+  workQuery: "planned" | "recent",
+  language: string,
+): Promise<string> {
+  const queue = await getProjectTaskQueue(projectId).catch(() => null);
+  const analysis = await loadAnalysis(projectId).catch(() => null);
+  const taskHistory = analysis
+    ? await loadTaskHistory(analysis.rootPath).catch(() => [])
+    : [];
+  if (workQuery === "recent") {
+    return renderRecentWorkAnswer(queue, taskHistory, language);
+  }
+  const plans = analysis ? await listPlans(analysis.rootPath).catch(() => []) : [];
+  return renderPlannedWorkAnswer(queue, taskHistory, language, plans);
+}
+
+/**
  * Select chat context by question kind instead of sending every cache:
  * meta/general gets no project dump, recent work gets task records, project
  * questions get brain + map + targeted snippets.
@@ -2008,42 +2028,32 @@ app.post("/api/projects/:id/ai/chat", async (req, res) => {
           )
           .slice(-6)
       : [];
-    if (isPureRecentWorkQuestion(question)) {
-      const queue = await getProjectTaskQueue(req.params.id).catch(() => null);
-      const analysis = await loadAnalysis(req.params.id).catch(() => null);
-      const taskHistory = analysis
-        ? await loadTaskHistory(analysis.rootPath).catch(() => [])
-        : [];
-      const plans = analysis ? await listPlans(analysis.rootPath).catch(() => []) : [];
-      const answer = isPlannedWorkQuestion(question)
-        ? renderPlannedWorkAnswer(
-            queue,
-            taskHistory,
-            typeof req.body?.language === "string" ? req.body.language : "en",
-            plans,
-          )
-        : renderRecentWorkAnswer(
-            queue,
-            taskHistory,
-            typeof req.body?.language === "string" ? req.body.language : "en",
-          );
-      res.json({
-        answer,
-        evidence: [],
-        provider: "work-state",
-        model: "records",
-        createdAt: new Date().toISOString(),
-        tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
-        costUsd: 0,
-      });
-      return;
-    }
     const analyzed = await analyzeIntent(req.params.id, question, {
       provider,
       model: typeof req.body?.model === "string" ? req.body.model : undefined,
       language: typeof req.body?.language === "string" ? req.body.language : undefined,
       history,
     }).catch(() => null);
+    if (
+      analyzed &&
+      (analyzed.intent.workQuery === "planned" || analyzed.intent.workQuery === "recent")
+    ) {
+      const answer = await answerWorkQuery(
+        req.params.id,
+        analyzed.intent.workQuery,
+        typeof req.body?.language === "string" ? req.body.language : "en",
+      );
+      res.json({
+        answer,
+        evidence: [],
+        provider: "work-state",
+        model: "records",
+        createdAt: new Date().toISOString(),
+        tokenUsage: analyzed.tokenUsage,
+        costUsd: analyzed.costUsd,
+      });
+      return;
+    }
     if (analyzed?.intent.needsClarification) {
       res.json({
         answer: analyzed.intent.question,
@@ -2150,6 +2160,32 @@ app.post("/api/projects/:id/ai/agent", async (req, res) => {
         skipClarification:
           req.body?.workspaceMode === "plan" || req.body?.workspaceMode === "research",
       });
+      if (
+        analyzed.intent.workQuery === "planned" ||
+        analyzed.intent.workQuery === "recent"
+      ) {
+        const answer = await answerWorkQuery(
+          req.params.id,
+          analyzed.intent.workQuery,
+          typeof req.body?.language === "string" ? req.body.language : "en",
+        );
+        res.json({
+          instruction,
+          summary: answer,
+          steps: [],
+          changedFiles: [],
+          ranCommands: [],
+          stoppedReason: "finished",
+          provider: "work-state",
+          model: "records",
+          createdAt: new Date().toISOString(),
+          usage: { inputChars: 0, estimatedTokens: 0, contextFiles: [] },
+          tokenUsage: analyzed.tokenUsage,
+          costUsd: analyzed.costUsd,
+          stages: { intent: analyzed.tokenUsage },
+        });
+        return;
+      }
       if (analyzed.intent.needsClarification) {
         res.status(409).json({
           error: analyzed.intent.question,
@@ -2283,6 +2319,50 @@ app.post("/api/projects/:id/ai/agent/stream", async (req, res) => {
         model: analyzed.model,
         totalTokens: analyzed.totalTokens,
       });
+      if (
+        intent.workQuery === "planned" ||
+        intent.workQuery === "recent"
+      ) {
+        const answer = await answerWorkQuery(
+          req.params.id,
+          intent.workQuery,
+          typeof req.body?.language === "string" ? req.body.language : "en",
+        );
+        const workUsage = analyzed.tokenUsage ?? { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+        write({
+          type: "log",
+          entry: {
+            id: `log-${Date.now()}-work-query`,
+            at: new Date().toISOString(),
+            level: "info",
+            label: intent.workQuery === "planned" ? "Planned-work answer" : "Recent-work answer",
+            detail: "Intent classified the request; answered from task records. No task loop.",
+          },
+        });
+        write({ type: "start", provider: "work-state", model: "records" });
+        write({ type: "token", text: answer });
+        write({
+          type: "done",
+          result: {
+            instruction,
+            summary: answer,
+            steps: [],
+            changedFiles: [],
+            ranCommands: [],
+            stoppedReason: "finished" as const,
+            provider: "work-state",
+            model: "records",
+            createdAt: new Date().toISOString(),
+            usage: { inputChars: 0, estimatedTokens: 0, contextFiles: [] },
+            tokenUsage: workUsage,
+            costUsd: analyzed.costUsd,
+            stages: { intent: workUsage },
+          },
+        });
+        unregisterAgentRun(req.params.id, controller);
+        res.end();
+        return;
+      }
       if (analyzed.intent.needsClarification) {
         write({
           type: "clarify",
@@ -2702,59 +2782,6 @@ app.post("/api/projects/:id/ai/loop/stream", async (req, res) => {
         )
         .slice(-8)
     : undefined;
-  if (isPureRecentWorkQuestion(goal)) {
-    const queue = await getProjectTaskQueue(req.params.id).catch(() => null);
-    const analysis = await loadAnalysis(req.params.id).catch(() => null);
-    const taskHistory = analysis
-      ? await loadTaskHistory(analysis.rootPath).catch(() => [])
-      : [];
-    const plannedQuestion = isPlannedWorkQuestion(goal);
-    const plans = analysis ? await listPlans(analysis.rootPath).catch(() => []) : [];
-    const answer = plannedQuestion
-      ? renderPlannedWorkAnswer(
-          queue,
-          taskHistory,
-          typeof req.body?.language === "string" ? req.body.language : "en",
-          plans,
-        )
-      : renderRecentWorkAnswer(
-          queue,
-          taskHistory,
-          typeof req.body?.language === "string" ? req.body.language : "en",
-        );
-    write({
-      type: "log",
-      entry: {
-        id: `log-${Date.now()}-work-state-fast`,
-        at: new Date().toISOString(),
-        level: "info",
-        label: plannedQuestion ? "Planned-work answer" : "Work-state answer",
-        detail: "Answered from task records; no model, tools or task loop.",
-      },
-    });
-    write({ type: "start", provider: "work-state", model: "records" });
-    write({ type: "token", text: answer });
-    write({
-      type: "done",
-      result: {
-        instruction: goal,
-        summary: answer,
-        steps: [],
-        changedFiles: [],
-        ranCommands: [],
-        stoppedReason: "finished" as const,
-        provider: "work-state",
-        model: "records",
-        createdAt: new Date().toISOString(),
-        usage: { inputChars: 0, estimatedTokens: 0, contextFiles: [] },
-        tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
-        costUsd: 0,
-      },
-    });
-    unregisterAgentRun(req.params.id, controller);
-    res.end();
-    return;
-  }
   const existing = await getProjectTaskQueue(req.params.id).catch(() => null);
   const requestedGoal = goal;
   const relation = decideTaskRelation({ instruction: goal, history, queue: existing });
@@ -2828,6 +2855,50 @@ app.post("/api/projects/:id/ai/loop/stream", async (req, res) => {
         model: analyzed.model,
         totalTokens: analyzed.totalTokens,
       });
+      if (
+        intent.workQuery === "planned" ||
+        intent.workQuery === "recent"
+      ) {
+        const answer = await answerWorkQuery(
+          req.params.id,
+          intent.workQuery,
+          typeof req.body?.language === "string" ? req.body.language : "en",
+        );
+        const workUsage = intentTokenUsage ?? { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+        write({
+          type: "log",
+          entry: {
+            id: `log-${Date.now()}-work-query`,
+            at: new Date().toISOString(),
+            level: "info",
+            label: intent.workQuery === "planned" ? "Planned-work answer" : "Recent-work answer",
+            detail: "Intent classified the request; answered from task records. No task loop.",
+          },
+        });
+        write({ type: "start", provider: "work-state", model: "records" });
+        write({ type: "token", text: answer });
+        write({
+          type: "done",
+          result: {
+            instruction: goal,
+            summary: answer,
+            steps: [],
+            changedFiles: [],
+            ranCommands: [],
+            stoppedReason: "finished" as const,
+            provider: "work-state",
+            model: "records",
+            createdAt: new Date().toISOString(),
+            usage: { inputChars: 0, estimatedTokens: 0, contextFiles: [] },
+            tokenUsage: workUsage,
+            costUsd: intentCostUsd,
+            stages: { intent: workUsage },
+          },
+        });
+        unregisterAgentRun(req.params.id, controller);
+        res.end();
+        return;
+      }
       if (analyzed.intent.needsClarification) {
         write({
           type: "clarify",

@@ -123,7 +123,7 @@ function systemPrompt(): string {
   return `You are the intent analyst for a coding agent. Read the user request in any language (typos are possible) and the project facts. Return JSON only. Never write code.
 
 Schema:
-{"kind":"edit|question|run|scaffold|analyze","understanding":"one sentence in the user's language","language":"tr|en|zh|...","needsClarification":true|false,"question":"question in the user's language","options":[{"label":"short option in the user's language","suffix":"text appended to the user's original instruction when this option is chosen"}],"normalizedRequest":"canonical English restatement","behaviors":[{"id":"b1","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other","target":"what changes","details":"exact requested details","acceptance":"observable check"}],"constraints":["explicit user constraint"],"ambiguities":[{"id":"a1","question":"one product decision","impact":"high|low","options":[{"label":"option","suffix":"text appended to the original request"}]}],"confidence":0.0,"scope":"trivial|small|medium|large","mode":"single|loop","areas":["exact project-relative file paths"],"verification":"none|browser|test|build","context":"none|focused|project","history":"none|recent|extended","toolGroups":["core","edit","command","document","web","git","browser","skills","media","mobile","notes","tools"],"skills":["skill-slug"],"approach":"one-sentence strategy using tools and how to verify completeness","needsExhaustiveEvidence":true|false,"assumptions":["short assumptions"]}
+{"kind":"edit|question|run|scaffold|analyze","workQuery":"planned|recent|none","understanding":"one sentence in the user's language","language":"tr|en|zh|...","needsClarification":true|false,"question":"question in the user's language","options":[{"label":"short option in the user's language","suffix":"text appended to the user's original instruction when this option is chosen"}],"normalizedRequest":"canonical English restatement","behaviors":[{"id":"b1","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other","target":"what changes","details":"exact requested details","acceptance":"observable check"}],"constraints":["explicit user constraint"],"ambiguities":[{"id":"a1","question":"one product decision","impact":"high|low","options":[{"label":"option","suffix":"text appended to the original request"}]}],"confidence":0.0,"scope":"trivial|small|medium|large","mode":"single|loop","areas":["exact project-relative file paths"],"verification":"none|browser|test|build","context":"none|focused|project","history":"none|recent|extended","toolGroups":["core","edit","command","document","web","git","browser","skills","media","mobile","notes","tools"],"skills":["skill-slug"],"approach":"one-sentence strategy using tools and how to verify completeness","needsExhaustiveEvidence":true|false,"assumptions":["short assumptions"]}
 
 Rules:
 - Restate the user's goal accurately in "understanding" in the user's language. In "normalizedRequest", write the same meaning as one canonical English sentence for downstream planning; keep identifiers and quoted values unchanged.
@@ -139,6 +139,7 @@ Rules:
 - Check the project map before asking how to build something. If the requested behavior/symbols already exist, note that in "understanding"/"assumptions" and ask only what should change if needed; do not ask a from-scratch implementation question.
 - If the request is already clear, set needsClarification=false, question="", options=[].
 - "kind": use "run" only when the user explicitly asks to execute a command, test, build or server. Checking, counting, searching, reading and summarizing are "analyze", not "run".
+- "workQuery" classifies the request semantically against existing work records, independent of wording: "planned" when the user asks whether planned, pending, remaining, next or left work exists or asks for the work queue/plan/checklist status; "recent" when asking what was done or changed recently; "none" for a concrete task/change/question or when the user asks to apply, start or continue work. Infer meaning in any language; do not rely on fixed phrases.
 - For a greeting, thanks, or general chat that needs no project work ("hi", "naber", "thanks", "what is a closure?"), use kind="question", context="none", history="none", toolGroups=[], scope="trivial", areas=[], verification="none". Do not turn it into an edit.
 - "scope": trivial = one property/line; small = one component or file; medium = a few files/behaviors; large = architecture, many modules, or a new app.
 - "mode": "single" for one focused change; "loop" only when the work has multiple independent parts that need separate verification.
@@ -708,7 +709,21 @@ export function parseIntentResponse(
         .slice(0, 4)
     : [];
 
+  const rawWorkQuery =
+    parsed.workQuery === "planned" || parsed.workQuery === "recent"
+      ? parsed.workQuery
+      : "none";
+  const hasWriteBehavior = behaviors.some((behavior) =>
+    ["create", "update", "remove", "move", "run"].includes(behavior.action),
+  );
+  // Work-record questions are read-only by definition. An action intent always
+  // follows the normal task path, even if the model also labeled it planned.
+  const workQuery =
+    (kind === "question" || kind === "analyze") && !hasWriteBehavior
+      ? rawWorkQuery
+      : "none";
   const needsClarification =
+    workQuery === "none" &&
     !clarified &&
     kind !== "question" &&
     parsed.needsClarification === true &&
@@ -726,6 +741,7 @@ export function parseIntentResponse(
   const baseIntent = applyRunPreviewIntent(
     {
       kind,
+      workQuery,
       understanding,
       language,
       needsClarification,

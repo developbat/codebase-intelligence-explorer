@@ -68,6 +68,8 @@ export interface IntentAmbiguity {
 
 export interface IntentAnalysis {
   kind: IntentKind;
+  /** Semantic classification against existing work records, independent of wording. */
+  workQuery?: "planned" | "recent" | "none";
   understanding: string;
   language: string;
   needsClarification: boolean;

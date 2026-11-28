@@ -51,6 +51,66 @@ test("intent JSON is parsed into a clarification with options", () => {
   assert.equal(intent.verification, "browser");
 });
 
+test("workQuery is parsed from semantic intent and never blocks on clarification", () => {
+  const planned = parseIntentResponse(
+    JSON.stringify({
+      kind: "question",
+      workQuery: "planned",
+      understanding: "Kullanıcı planlanan işleri soruyor",
+      language: "tr",
+      needsClarification: true,
+      question: "Hangi plan?",
+      options: [{ label: "A", suffix: "A" }],
+      scope: "small",
+      mode: "single",
+      areas: [],
+      verification: "none",
+    }),
+    analysis,
+    "planlanan iş varmı?",
+  );
+  assert.equal(planned.workQuery, "planned");
+  assert.equal(planned.needsClarification, false);
+  const recent = parseIntentResponse(
+    JSON.stringify({ kind: "analyze", workQuery: "recent", understanding: "recent work", language: "en" }),
+    analysis,
+    "what did we do last?",
+  );
+  assert.equal(recent.workQuery, "recent");
+  const none = parseIntentResponse(
+    JSON.stringify({ kind: "edit", workQuery: "none", understanding: "add a field", language: "en" }),
+    analysis,
+    "add a detail field",
+  );
+  assert.equal(none.workQuery, "none");
+  const action = parseIntentResponse(
+    JSON.stringify({
+      kind: "edit",
+      workQuery: "planned",
+      understanding: "apply remaining work",
+      language: "en",
+      needsClarification: false,
+      scope: "small",
+      mode: "single",
+      areas: [],
+      verification: "none",
+      behaviors: [
+        {
+          id: "b1",
+          action: "update",
+          surface: "ui",
+          target: "remaining work",
+          details: "",
+          acceptance: "",
+        },
+      ],
+    }),
+    analysis,
+    "apply the remaining work",
+  );
+  assert.equal(action.workQuery, "none");
+});
+
 test("already clarified requests never ask again", () => {
   const intent = parseIntentResponse(
     JSON.stringify({

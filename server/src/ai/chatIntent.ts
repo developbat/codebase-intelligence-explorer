@@ -1,5 +1,4 @@
 import type { IntentAnalysis } from "../../../shared/intent";
-import { isPureRecentWorkQuestion, isRecentWorkQuestion } from "./workState";
 
 const META_QUESTION =
   /\b(?:sen|siz)\b[\s\S]{0,80}\b(?:nesin|kimsin|ne yapabilirsin|neler yapabilirsin|nasıl çalışıyorsun|yetkinlik|özellik|what are you|who are you|what can you do|capabilities)\b|^(?:ne yapabilirsin|neler yapabilirsin|kimsin|nesin|sen|you)\b|\b(?:hafızan|hafıza|memory)\b|\b(?:what can you do|who are you|what are you|capabilities)\b/i;
@@ -43,7 +42,7 @@ export interface ChatPlan {
 
 function chatText(
   instruction: string,
-  intent?: Pick<IntentAnalysis, "normalizedRequest" | "behaviors" | "context">,
+  intent?: Pick<IntentAnalysis, "normalizedRequest" | "behaviors" | "context" | "workQuery">,
 ): string {
   return [
     instruction,
@@ -60,11 +59,11 @@ function chatText(
 
 export function classifyChatQuestion(
   instruction: string,
-  intent?: Pick<IntentAnalysis, "normalizedRequest" | "behaviors" | "context">,
+  intent?: Pick<IntentAnalysis, "normalizedRequest" | "behaviors" | "context" | "workQuery">,
 ): ChatQuestionKind {
   const text = chatText(instruction, intent);
   if (META_QUESTION.test(text)) return "meta";
-  if (isRecentWorkQuestion(instruction, intent)) return "recent-work";
+  if (intent?.workQuery === "planned" || intent?.workQuery === "recent") return "recent-work";
   if (intent?.context === "project" || PROJECT_QUESTION.test(text)) return "project";
   return "general";
 }
@@ -75,7 +74,10 @@ export function classifyChatQuestion(
  */
 export function planChat(
   instruction: string,
-  intent?: Pick<IntentAnalysis, "normalizedRequest" | "behaviors" | "context" | "kind" | "needsExhaustiveEvidence">,
+  intent?: Pick<
+    IntentAnalysis,
+    "normalizedRequest" | "behaviors" | "context" | "kind" | "needsExhaustiveEvidence" | "workQuery"
+  >,
 ): ChatPlan {
   const text = chatText(instruction, intent);
   const kind = classifyChatQuestion(instruction, intent);
@@ -96,7 +98,7 @@ export function planChat(
   if (kind === "recent-work") {
     return {
       mode: "recent-work",
-      needsModel: !isPureRecentWorkQuestion(instruction),
+      needsModel: false,
       needsProjectContext: false,
       needsTools: false,
       needsResearch: false,
