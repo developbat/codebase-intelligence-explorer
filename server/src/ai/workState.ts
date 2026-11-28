@@ -1,8 +1,58 @@
 import type { ProjectTaskHistoryEntry, ProjectTaskQueue } from "../../../shared/tasks";
 import type { IntentAnalysis } from "../../../shared/intent";
 
-const RECENT_WORK_QUESTION =
-  /\b(?:son ne yaptık|ne yaptık|son değişiklik(?:ler)?|neler değişti|son durum|son görev|son iş|what did we do|what have we done|what changed|last changes?|recent work|last work|summary of (?:the )?(?:last|recent) work)\b/i;
+const WORD_START = String.raw`(?<![A-Za-z0-9_çğıöşüÇĞİÖŞÜ])`;
+const WORD_END = String.raw`(?![A-Za-z0-9_çğıöşüÇĞİÖŞÜ])`;
+
+const RECENT_WORK_QUESTION = new RegExp(
+  [
+    String.raw`son ne yaptık`,
+    String.raw`ne yaptık`,
+    String.raw`son değişiklik(?:ler)?`,
+    String.raw`neler değişti`,
+    String.raw`son durum`,
+    String.raw`son görev`,
+    String.raw`son iş`,
+    String.raw`what did we do`,
+    String.raw`what have we done`,
+    String.raw`what changed`,
+    String.raw`last changes?`,
+    String.raw`recent work`,
+    String.raw`last work`,
+    String.raw`summary of (?:the )?(?:last|recent) work`,
+  ]
+    .map((part) => `${WORD_START}(?:${part})${WORD_END}`)
+    .join("|"),
+  "i",
+);
+
+const PLANNED_WORK_QUESTION = new RegExp(
+  [
+    String.raw`(?:planlanan|planlanmış|bekleyen|kalan|yapılacak|sıradaki)\s+(?:bir\s+)?(?:iş|görev|işler|işleri|görevler|görevleri|madde|maddeler|maddeleri|şey|şeyler|todo(?:'?lar)?)`,
+    String.raw`(?:plan|iş planı|todo listesi|görev listesi)\s+(?:var\s*m[ıi]|varm[ıi])`,
+    String.raw`(?:sırada|bekleyen)\s+ne\s+var`,
+    String.raw`ne\s+kald[ıi]`,
+    String.raw`planned\s+(?:work|tasks?)`,
+    String.raw`remaining\s+(?:work|tasks?)`,
+    String.raw`pending\s+(?:work|tasks?)`,
+    String.raw`what(?:'s| is)\s+(?:planned|left|next)`,
+  ]
+    .map((part) => `${WORD_START}(?:${part})${WORD_END}`)
+    .join("|"),
+  "i",
+);
+
+const PLANNED_WORK_ACTION = new RegExp(
+  `${WORD_START}(?:uygula|uygulay|başla|başlat|yap|yapalım|yapalim|çalıştır|calistir|devam et|execute|run|start|apply|do it|implement)${WORD_END}`,
+  "i",
+);
+
+export function isPlannedWorkQuestion(instruction: string): boolean {
+  const text = instruction.trim();
+  if (!text || text.length > 180) return false;
+  if (PLANNED_WORK_ACTION.test(text)) return false;
+  return PLANNED_WORK_QUESTION.test(text);
+}
 
 /**
  * A question about the latest work must be answered from task records, not
@@ -23,7 +73,7 @@ export function isRecentWorkQuestion(
   ]
     .filter(Boolean)
     .join("\n");
-  return RECENT_WORK_QUESTION.test(text);
+  return RECENT_WORK_QUESTION.test(text) || PLANNED_WORK_QUESTION.test(text);
 }
 
 /**
@@ -36,7 +86,8 @@ export function isPureRecentWorkQuestion(instruction: string): boolean {
   if (
     /\b(?:ekle|ekley|düzelt|duzelt|değiştir|degistir|kaldır|kaldir|oluştur|olustur|güncelle|guncelle|taşı|tasi|sil|add|fix|change|remove|create|build|implement|update|move|delete)\b/i.test(
       text,
-    )
+    ) ||
+    PLANNED_WORK_ACTION.test(text)
   ) {
     return false;
   }
@@ -56,6 +107,83 @@ function cleanWorkText(value: string | undefined, max: number): string {
         ),
     );
   return short(sentences.join(" "), max);
+}
+
+function plannedStatusLabel(status: string, tr: boolean): string {
+  if (status === "done") return tr ? "tamamlandı" : "done";
+  if (status === "in_progress") return tr ? "devam ediyor" : "in progress";
+  if (status === "failed") return tr ? "başarısız" : "failed";
+  if (status === "blocked") return tr ? "engellendi" : "blocked";
+  return tr ? "bekliyor" : "pending";
+}
+
+/**
+ * Short zero-model answer for "is there planned work?" and "what's left?".
+ * It reads the current queue and history only; it never runs the agent.
+ */
+export function renderPlannedWorkAnswer(
+  queue: ProjectTaskQueue | null,
+  history: ProjectTaskHistoryEntry[] = [],
+  language = "en",
+  plans: { title: string }[] = [],
+): string {
+  const tr = /^tr/i.test(language);
+  const active = queue?.tasks.filter((task) => task.status !== "done") ?? [];
+  const done = queue?.tasks.filter((task) => task.status === "done").length ?? 0;
+  const total = queue?.tasks.length ?? 0;
+  const lines: string[] = [];
+
+  if (active.length > 0) {
+    lines.push(tr ? `**Aktif planlanan iş:** ${active.length} görev` : `**Active planned work:** ${active.length} task(s)`);
+    lines.push(`${tr ? "Plan" : "Plan"}: ${short(queue?.goal, 240)}`);
+    for (const task of active.slice(0, 6)) {
+      lines.push(`- **${plannedStatusLabel(task.status, tr)}** · ${short(task.title, 180)}`);
+    }
+    if (active.length > 6) {
+      lines.push(tr ? `- +${active.length - 6} görev daha` : `- +${active.length - 6} more task(s)`);
+    }
+  } else if (queue && queue.status === "completed") {
+    lines.push(
+      tr
+        ? "**Aktif planlanan iş:** yok. Mevcut görev planı tamamlandı."
+        : "**Active planned work:** none. The current task plan is complete.",
+    );
+    lines.push(
+      `${tr ? "Son plan" : "Last plan"}: ${short(queue.goal, 240)} · ${done}/${total} ${tr ? "tamamlandı" : "done"}`,
+    );
+  } else if (queue) {
+    lines.push(
+      tr ? "**Aktif planlanan iş:** yok." : "**Active planned work:** none.",
+    );
+    lines.push(
+      `${tr ? "Kuyruk" : "Queue"}: ${queue.status} · ${short(queue.goal, 240)}`,
+    );
+  } else if (history[0]) {
+    lines.push(tr ? "**Aktif planlanan iş:** yok." : "**Active planned work:** none.");
+    lines.push(
+      `${tr ? "Son kayıt" : "Last record"}: ${short(history[0].goal, 160)} · ${plannedStatusLabel(
+        history[0].status,
+        tr,
+      )}`,
+    );
+  } else {
+    lines.push(tr ? "**Aktif planlanan iş:** yok." : "**Active planned work:** none.");
+    lines.push(tr ? "Kayıtlı bir görev planı bulunmuyor." : "No task plan is recorded yet.");
+  }
+
+  if (plans.length > 0) {
+    lines.push(
+      tr
+        ? `**Kayıtlı plan:** ${short(plans[0].title, 160)}${
+            plans.length > 1 ? ` (+${plans.length - 1})` : ""
+          } · Plan sekmesinde açılır.`
+        : `**Saved plan:** ${short(plans[0].title, 160)}${
+            plans.length > 1 ? ` (+${plans.length - 1})` : ""
+          } · open it from the Plan tab.`,
+    );
+  }
+
+  return lines.join("\n\n").slice(0, 2_400);
 }
 
 export function renderRecentWorkAnswer(

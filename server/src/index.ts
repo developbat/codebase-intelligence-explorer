@@ -80,7 +80,13 @@ import { getPrompt, getPromptVersion, listPrompts, renderPrompt, resetPrompt, sa
 import { resolvePermission } from "./ai/permissions";
 import { analyzeIntent, shouldRequestIntentConfirmation } from "./ai/intent";
 import { decideTaskRelation } from "./ai/taskRelation";
-import { isPureRecentWorkQuestion, renderRecentWorkAnswer, summarizeWorkState } from "./ai/workState";
+import {
+  isPlannedWorkQuestion,
+  isPureRecentWorkQuestion,
+  renderPlannedWorkAnswer,
+  renderRecentWorkAnswer,
+  summarizeWorkState,
+} from "./ai/workState";
 import { planChat, type ChatQuestionKind } from "./ai/chatIntent";
 import { listPlans, readPlan, readProjectPlan, projectPlanPath } from "./plans";
 import type { IntentAnalysis } from "../../shared/intent";
@@ -2002,6 +2008,36 @@ app.post("/api/projects/:id/ai/chat", async (req, res) => {
           )
           .slice(-6)
       : [];
+    if (isPureRecentWorkQuestion(question)) {
+      const queue = await getProjectTaskQueue(req.params.id).catch(() => null);
+      const analysis = await loadAnalysis(req.params.id).catch(() => null);
+      const taskHistory = analysis
+        ? await loadTaskHistory(analysis.rootPath).catch(() => [])
+        : [];
+      const plans = analysis ? await listPlans(analysis.rootPath).catch(() => []) : [];
+      const answer = isPlannedWorkQuestion(question)
+        ? renderPlannedWorkAnswer(
+            queue,
+            taskHistory,
+            typeof req.body?.language === "string" ? req.body.language : "en",
+            plans,
+          )
+        : renderRecentWorkAnswer(
+            queue,
+            taskHistory,
+            typeof req.body?.language === "string" ? req.body.language : "en",
+          );
+      res.json({
+        answer,
+        evidence: [],
+        provider: "work-state",
+        model: "records",
+        createdAt: new Date().toISOString(),
+        tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+        costUsd: 0,
+      });
+      return;
+    }
     const analyzed = await analyzeIntent(req.params.id, question, {
       provider,
       model: typeof req.body?.model === "string" ? req.body.model : undefined,
@@ -2672,19 +2708,28 @@ app.post("/api/projects/:id/ai/loop/stream", async (req, res) => {
     const taskHistory = analysis
       ? await loadTaskHistory(analysis.rootPath).catch(() => [])
       : [];
-    const answer = renderRecentWorkAnswer(
-      queue,
-      taskHistory,
-      typeof req.body?.language === "string" ? req.body.language : "en",
-    );
+    const plannedQuestion = isPlannedWorkQuestion(goal);
+    const plans = analysis ? await listPlans(analysis.rootPath).catch(() => []) : [];
+    const answer = plannedQuestion
+      ? renderPlannedWorkAnswer(
+          queue,
+          taskHistory,
+          typeof req.body?.language === "string" ? req.body.language : "en",
+          plans,
+        )
+      : renderRecentWorkAnswer(
+          queue,
+          taskHistory,
+          typeof req.body?.language === "string" ? req.body.language : "en",
+        );
     write({
       type: "log",
       entry: {
         id: `log-${Date.now()}-work-state-fast`,
         at: new Date().toISOString(),
         level: "info",
-        label: "Work-state answer",
-        detail: "Answered from recent task records; no model, tools or task queue.",
+        label: plannedQuestion ? "Planned-work answer" : "Work-state answer",
+        detail: "Answered from task records; no model, tools or task loop.",
       },
     });
     write({ type: "start", provider: "work-state", model: "records" });

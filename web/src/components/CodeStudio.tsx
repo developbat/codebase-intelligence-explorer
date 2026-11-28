@@ -4133,7 +4133,9 @@ export function CodeStudio({
                   <span>
                     {workflowMessage.role === "user"
                       ? t("You")
-                      : workflowMessage.model ?? t("Agent")}
+                      : workflowMessage.provider === "work-state"
+                        ? t("Work records")
+                        : workflowMessage.model ?? t("Agent")}
                   </span>
                   {workflowMessage.intent ? (
                     <div className="studio-intent-wrap">
@@ -4176,7 +4178,7 @@ export function CodeStudio({
                       ) : null}
                     </div>
                   ) : null}
-                  {workflowMessage.mode ? (
+                  {workflowMessage.mode && workflowMessage.provider !== "work-state" ? (
                     <span className={`studio-mode-badge is-${workflowMessage.mode}`}>
                       {workflowMessage.mode === "ask"
                         ? t("Ask")

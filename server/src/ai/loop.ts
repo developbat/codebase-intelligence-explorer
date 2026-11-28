@@ -2405,17 +2405,34 @@ function aggregateResult(
   const changeReport = [...taskResults].reverse().find((result) => result.changeReport)?.changeReport;
   const readMap = taskResults.flatMap((result) => result.readMap ?? []);
   const extraction = [...taskResults].reverse().find((result) => result.extraction)?.extraction;
+  const verified = queue.tasks.filter((task) => task.verification?.ok).length;
+  const outcome =
+    [...queue.tasks]
+      .reverse()
+      .find((task) => task.resultSummary?.trim())
+      ?.resultSummary?.replace(/\s+/g, " ")
+      .trim() ?? "";
+  const outcomeText = outcome.length > 700 ? `${outcome.slice(0, 699)}…` : outcome;
+  const summaryChips = [
+    `${done}/${queue.tasks.length} completed`,
+    failed > 0 ? `${failed} blocked/failed` : "",
+    verified > 0 ? `${verified} verified` : "",
+    costUsd > 0 ? formatUsd(costUsd) : "",
+  ].filter(Boolean);
   const lines = [
-    `Task loop finished for: **${goal}**`,
+    `**${goal}**`,
     "",
-    `- Completed: ${done}/${queue.tasks.length}`,
-    `- Blocked/failed: ${failed}`,
-    costUsd > 0 ? `- Estimated cost: ${formatUsd(costUsd)}` : "",
-    changedFiles.length > 0 ? `- Changed files: ${changedFiles.map((file) => `\`${file}\``).join(", ")}` : "",
-    commands.length > 0 ? `- Commands: ${commands.map((command) => `\`${command}\``).join(", ")}` : "",
-    planPath ? `- Plan: \`${planPath}\`` : "",
-    "",
-    "The full task plan, per-task status and verification evidence are in the Progress tab.",
+    summaryChips.join(" · "),
+    changedFiles.length > 0
+      ? `**Changed:** ${changedFiles.map((file) => `\`${file}\``).join(", ")}`
+      : "",
+    commands.length > 0
+      ? `**Commands:** ${commands.map((command) => `\`${command}\``).join(", ")}`
+      : "",
+    outcomeText ? `\n${outcomeText}` : "",
+    planPath
+      ? `\nPlan: \`${planPath}\` · full evidence is in the Progress tab.`
+      : "Full plan and evidence are in the Progress tab.",
   ].filter(Boolean);
 
   return {
