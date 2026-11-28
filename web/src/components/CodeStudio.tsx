@@ -329,6 +329,62 @@ function agentStepTarget(step: AiAgentStep): string {
   return typeof value === "string" ? value : "";
 }
 
+const MOOD_ACTIONS: Record<string, string> = {
+  search_code: "searching",
+  find_in_file: "searching",
+  find_symbols: "searching",
+  count_matches: "searching",
+  project_search: "searching",
+  search_document: "searching",
+  search_notes: "searching",
+  search_conversations: "searching",
+  list_items: "searching",
+  read_file: "reading",
+  read_symbol: "reading",
+  read_document: "reading",
+  read_note: "reading",
+  list_files: "reading",
+  json_query: "reading",
+  sqlite_query: "reading",
+  csv_query: "reading",
+  git_blame: "reading",
+  git_info: "reading",
+  diagnostics: "reading",
+  lsp_hover: "reading",
+  lsp_completion: "reading",
+  write_file: "editing",
+  replace_in_file: "editing",
+  replace_many: "editing",
+  append_text: "editing",
+  rename_path: "editing",
+  delete_file: "editing",
+  format_file: "editing",
+  placeholder_asset: "editing",
+  transform_image: "editing",
+  convert_document: "editing",
+  run_command: "running",
+  install_toolchain: "running",
+  run_project_tool: "running",
+  run_skill_script: "running",
+  compress_video: "running",
+  browser_check: "testing",
+  run_test_scenario: "testing",
+  game_check: "testing",
+  graphic_check: "testing",
+  mobile_check: "testing",
+  mobile_screenshot: "testing",
+  mobile_logs: "testing",
+  install_mobile_app: "testing",
+  launch_mobile_app: "testing",
+  boot_mobile_device: "testing",
+  open_mobile_url: "testing",
+  finish: "finishing",
+};
+
+function agentMoodForAction(action: string): string {
+  return MOOD_ACTIONS[action] ?? (action === "invalid" ? "thinking" : "working");
+}
+
 const FILE_TEMPLATES = [
   { id: "empty", label: "Empty file", path: "", content: "" },
   {
@@ -866,6 +922,7 @@ export function CodeStudio({
     reason: string;
   } | null>(null);
   const lastIntentRef = useRef<IntentAnalysis | null>(null);
+  const [waitSeconds, setWaitSeconds] = useState(0);
   const chatLiveLogsRef = useRef<AiAgentLogEntry[]>([]);
   const lastIndexedChatRef = useRef<Record<string, string>>({});
   const chatHydratedRef = useRef(false);
@@ -1557,17 +1614,97 @@ export function CodeStudio({
   const dirty = Boolean(activeFile && activeContent !== activeSaved);
   const activeLanguage = activeFile?.split(".").pop()?.toUpperCase() ?? "";
   const projectFilePaths = analysis.files.map((file) => file.path);
+  const liveTokens = chatLiveSteps.reduce(
+    (total, step) => total + (step.tokenUsage?.totalTokens ?? 0),
+    0,
+  );
   const checkGroups = [
     { label: t("Typecheck"), commands: analysis.tooling?.typecheckCommands ?? [] },
     { label: t("Lint"), commands: analysis.tooling?.lintCommands ?? [] },
     { label: t("Format check"), commands: analysis.tooling?.formatCommands ?? [] },
     { label: t("Build"), commands: analysis.tooling?.buildCommands ?? [] },
   ];
+  const liveStep = chatLiveSteps[chatLiveSteps.length - 1];
+  const liveLog = chatLiveLogs[chatLiveLogs.length - 1];
+  const liveActivity = (() => {
+    if (!chatBusy) return null;
+    const receiving = liveLog?.label.startsWith("Receiving response") === true;
+    if (liveStep && liveStep.ok === false && !receiving) {
+      return {
+        label: t("Retrying after a tool error…"),
+        target: agentStepTarget(liveStep),
+        mood: "error",
+      };
+    }
+    if (liveLog && (!liveStep || receiving || liveLog.level === "model")) {
+      const isModel = liveLog.level === "model";
+      return {
+        label: t(liveLog.label),
+        target: isModel
+          ? receiving
+            ? liveLog.detail ?? ""
+            : `${t("Waiting for model response")} · ${waitSeconds}s`
+          : liveLog.detail ?? "",
+        mood:
+          liveLog.level === "error"
+            ? "error"
+            : receiving
+              ? "writing"
+              : isModel
+                ? "thinking"
+                : "working",
+      };
+    }
+    if (!liveStep) {
+      return {
+        label: t("Understanding your request…"),
+        target: "",
+        mood: "thinking",
+      };
+    }
+    const target = agentStepTarget(liveStep);
+    const labels: Record<string, string> = {
+      list_files: t("Listing project files…"),
+      search_code: t("Searching the project…"),
+      read_file: t("Reading a file…"),
+      find_in_file: t("Searching inside a file…"),
+      count_matches: t("Counting matches…"),
+      json_query: t("Inspecting JSON…"),
+      find_symbols: t("Searching symbols…"),
+      sqlite_query: t("Querying SQLite…"),
+      csv_query: t("Querying CSV…"),
+      git_blame: t("Reading git blame…"),
+      write_file: t("Editing a file…"),
+      replace_in_file: t("Editing a file…"),
+      run_command: t("Running a command…"),
+      finish: t("Writing the answer…"),
+      invalid: t("Thinking…"),
+    };
+    return {
+      label: labels[liveStep.action] ?? t("Thinking…"),
+      target,
+      mood: liveStep.ok === false ? "error" : agentMoodForAction(liveStep.action),
+    };
+  })();
 
   useEffect(() => {
     const element = workflowScrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [chatMessages, chatLiveSteps, chatBusy, rightTab, chatLiveLogs]);
+
+  useEffect(() => {
+    if (!chatBusy) {
+      setWaitSeconds(0);
+      return;
+    }
+    const started = Date.now();
+    setWaitSeconds(0);
+    const timer = window.setInterval(
+      () => setWaitSeconds(Math.floor((Date.now() - started) / 1000)),
+      1_000,
+    );
+    return () => window.clearInterval(timer);
+  }, [chatBusy]);
 
   useEffect(() => {
     setPathOverrides({});
@@ -4487,6 +4624,82 @@ export function CodeStudio({
             </div>
             <button onClick={() => setModelNotice(null)} aria-label={t("Dismiss")}>
               <X size={12} />
+            </button>
+          </div>
+        ) : null}
+
+        {chatBusy ? (
+          <div
+            className={`studio-run-status is-${liveActivity?.mood ?? "thinking"}`}
+            data-mood={liveActivity?.mood ?? "thinking"}
+            role="status"
+            aria-live="polite"
+          >
+            <div
+              key={`orb-${liveActivity?.mood ?? "thinking"}`}
+              className="studio-run-status-orb"
+              aria-hidden="true"
+            >
+              <span />
+              <span />
+              <span />
+              <i className="studio-run-status-spark" />
+              <Bot size={15} />
+            </div>
+            <div className="studio-run-status-body">
+              <strong
+                key={`label-${liveActivity?.label ?? "thinking"}`}
+                className="studio-run-status-label"
+              >
+                {liveActivity?.label ?? t("Thinking…")}
+              </strong>
+              <small className="studio-run-status-meta">
+                {active ? (
+                  <span className="run-chip is-model">
+                    <Server size={8} />
+                    {active.provider}/{active.model}
+                  </span>
+                ) : null}
+                {chatLiveSteps.length > 0 ? (
+                  <span key={`steps-${chatLiveSteps.length}`} className="run-chip is-steps">
+                    <ListChecks size={8} />
+                    {chatLiveSteps.length} {t("steps")}
+                  </span>
+                ) : null}
+                {liveTokens > 0 ? (
+                  <span key={`tokens-${Math.round(liveTokens / 500)}`} className="run-chip is-tokens">
+                    {formatTokens(liveTokens)} tok
+                  </span>
+                ) : null}
+                {liveActivity?.target ? (
+                  <span
+                    key={`target-${liveActivity.target}`}
+                    className="run-chip is-target"
+                    title={liveActivity.target}
+                  >
+                    <FileCode2 size={8} />
+                    <span>{liveActivity.target}</span>
+                  </span>
+                ) : null}
+                <span className="run-chip is-time">{waitSeconds}s</span>
+              </small>
+            </div>
+            <div className="studio-run-status-bars" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+            <button
+              className="primary-button is-stop"
+              onClick={() => {
+                agentStopRequestedRef.current = true;
+                agentAbortRef.current?.abort();
+              }}
+              title={t("Stop agent")}
+            >
+              <Square size={12} /> {t("Stop")}
             </button>
           </div>
         ) : null}
