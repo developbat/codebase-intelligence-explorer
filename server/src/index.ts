@@ -82,7 +82,7 @@ import { analyzeIntent, shouldRequestIntentConfirmation } from "./ai/intent";
 import { decideTaskRelation } from "./ai/taskRelation";
 import { isPureRecentWorkQuestion, renderRecentWorkAnswer, summarizeWorkState } from "./ai/workState";
 import { planChat, type ChatQuestionKind } from "./ai/chatIntent";
-import { listPlans, readPlan } from "./plans";
+import { listPlans, readPlan, readProjectPlan, projectPlanPath } from "./plans";
 import type { IntentAnalysis } from "../../shared/intent";
 import type { AiWorkspaceMode } from "../../shared/ai";
 import { getProjectUsage } from "./ai/usage";
@@ -2335,6 +2335,18 @@ app.post("/api/projects/:id/ai/agent/stream", async (req, res) => {
   } finally {
     unregisterAgentRun(req.params.id, controller);
     res.end();
+  }
+});
+
+app.get("/api/projects/:id/project-plan", async (req, res) => {
+  try {
+    const analysis = await loadAnalysis(req.params.id);
+    res.json({
+      path: projectPlanPath(),
+      content: await readProjectPlan(analysis.rootPath),
+    });
+  } catch (error) {
+    handleError(res, error, 400);
   }
 });
 

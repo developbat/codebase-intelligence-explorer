@@ -27129,45 +27129,363 @@ button.canvas-stat {
 .pp-plan-items {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
 }
 
-.pp-plan-items details {
-  padding: 5px 7px;
+.pp-plan-task {
+  display: flex;
+  gap: 8px;
+  padding: 8px 9px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 8px;
   background: rgba(148, 163, 184, 0.025);
 }
 
-.pp-plan-items summary {
+.pp-plan-task.is-done {
+  border-color: rgba(74, 222, 128, 0.16);
+  background: rgba(74, 222, 128, 0.025);
+}
+
+.pp-plan-task.is-in_progress {
+  border-color: rgba(110, 168, 254, 0.35);
+  background: rgba(59, 130, 246, 0.055);
+}
+
+.pp-plan-task.is-failed,
+.pp-plan-task.is-blocked {
+  border-color: rgba(229, 154, 166, 0.24);
+  background: rgba(229, 154, 166, 0.035);
+}
+
+.pp-plan-task-marker {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 22px;
+  padding-top: 1px;
+  color: #7fa6d4;
+}
+
+.pp-plan-task.is-done .pp-plan-task-marker {
+  color: #8ed3b6;
+}
+
+.pp-plan-task.is-in_progress .pp-plan-task-marker {
+  color: #8ec5ff;
+}
+
+.pp-plan-task.is-failed .pp-plan-task-marker,
+.pp-plan-task.is-blocked .pp-plan-task-marker {
+  color: #e59aa6;
+}
+
+.pp-plan-task-marker span {
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 7px;
+}
+
+.pp-plan-task-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pp-plan-task-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pp-plan-task-head strong {
+  color: #dbe7f7;
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.pp-plan-task-head small {
+  flex: none;
+  color: var(--muted-2);
+  font-size: 7px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pp-plan-task-head small.is-done {
+  color: #8ed3b6;
+}
+
+.pp-plan-task-head small.is-in_progress {
+  color: #8ec5ff;
+}
+
+.pp-plan-task-head small.is-failed,
+.pp-plan-task-head small.is-blocked {
+  color: #e59aa6;
+}
+
+.pp-plan-detail {
+  margin: 0;
+  color: #aebfd4;
+  font-size: 8px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.pp-plan-acceptance {
+  margin: 0;
+  padding-left: 7px;
+  border-left: 2px solid rgba(110, 168, 254, 0.28);
+  color: #9fb3cc;
+  font-size: 7.8px;
+  line-height: 1.55;
+}
+
+.pp-plan-acceptance b {
+  margin-right: 4px;
+  color: #8ec5ff;
+  font-weight: 600;
+}
+
+.pp-plan-verify {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  color: #8ed3b6;
+  font-size: 7px;
+}
+
+.pp-plan-verify.is-failed {
+  color: #e59aa6;
+}
+
+.pp-plan-verify code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.08);
+  color: #b8cbe0;
+  font-family: var(--mono);
+  font-size: 7px;
+}
+
+.pp-plan-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted-2);
+  font-size: 7px;
+}
+
+.pp-plan-files button {
+  padding: 1px 5px;
+  border: 1px solid rgba(110, 168, 254, 0.2);
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.06);
+  color: #9fc4f5;
+  font-size: 7px;
+}
+
+.pp-plan-files button:hover {
+  border-color: rgba(110, 168, 254, 0.45);
+  color: #cfe6ff;
+}
+
+.pp-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pp-checklist-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 2px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pp-checklist-summary-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  cursor: pointer;
 }
 
-.pp-plan-items summary strong {
+.pp-checklist-summary-head strong {
+  color: #dbe7f7;
+  font-size: 9px;
+}
+
+.pp-checklist-summary-head span {
+  color: #8ed3b6;
   font-size: 8px;
-  color: #cfe0f5;
 }
 
-.pp-plan-items summary small {
-  font-size: 7px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted-2);
+.pp-checklist-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.12);
 }
 
-.pp-plan-items p {
-  margin: 4px 0 0;
+.pp-checklist-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4ade80, #8ec5ff);
+  transition: width 0.25s ease;
+}
+
+.pp-check-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pp-check-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.pp-check-group-head strong {
   color: #9fb3cc;
-  font-size: 8px;
-  line-height: 1.5;
-  white-space: pre-wrap;
+  font-size: 7.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
-.md-body a.cie-file-link {
+.pp-check-group-head b {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.12);
+  color: #9fb3cc;
+  font-family: var(--mono);
+  font-size: 7px;
+  text-align: center;
+}
+
+.pp-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pp-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.pp-check-item.is-in_progress {
+  border-color: rgba(110, 168, 254, 0.22);
+  background: rgba(59, 130, 246, 0.045);
+}
+
+.pp-check-item.is-failed,
+.pp-check-item.is-blocked {
+  border-color: rgba(229, 154, 166, 0.16);
+  background: rgba(229, 154, 166, 0.025);
+}
+
+.pp-check-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin-top: 1px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 5px;
+  color: #7f96b2;
+  background: rgba(148, 163, 184, 0.035);
+}
+
+.pp-check-box.is-done {
+  border-color: rgba(74, 222, 128, 0.4);
+  color: #8ed3b6;
+  background: rgba(74, 222, 128, 0.1);
+}
+
+.pp-check-box.is-in_progress {
+  border-color: rgba(110, 168, 254, 0.4);
+  color: #8ec5ff;
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.pp-check-box.is-failed,
+.pp-check-box.is-blocked {
+  border-color: rgba(229, 154, 166, 0.35);
+  color: #e59aa6;
+  background: rgba(229, 154, 166, 0.08);
+}
+
+.pp-check-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pp-check-body strong {
+  color: #dbe7f7;
+  font-size: 8.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.pp-check-item.is-done .pp-check-body strong {
+  color: #93a9c2;
+  text-decoration: line-through;
+  text-decoration-color: rgba(147, 169, 194, 0.55);
+}
+
+.pp-check-body small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted-2);
+  font-size: 7.5px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.pp-checklist-retry {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid rgba(110, 168, 254, 0.3);
+  border-radius: 6px;
+  background: rgba(59, 130, 246, 0.08);
+  color: #bcd8ff;
+  font-size: 8px;
+}
+
+.pp-checklist-retry:hover {
+  border-color: rgba(110, 168, 254, 0.55);
+  background: rgba(59, 130, 246, 0.14);
+}
+
+a.cie-file-link {
   color: #8ec5ff;
   text-decoration: underline;
   text-decoration-style: dotted;
@@ -27175,12 +27493,12 @@ button.canvas-stat {
   cursor: pointer;
 }
 
-.md-body a.cie-file-link:hover {
+a.cie-file-link:hover {
   color: #b9dcff;
   text-decoration-style: solid;
 }
 
-.md-body a.cie-file-link code {
+a.cie-file-link code {
   color: inherit;
   border-bottom: 0;
 }

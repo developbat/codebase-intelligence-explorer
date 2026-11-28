@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Brain,
   CheckCircle2,
+  Circle,
   Clock,
   FileCode2,
   FileText,
@@ -10,6 +11,7 @@ import {
   ListChecks,
   Loader2,
   Network,
+  Play,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -27,8 +29,7 @@ import type { ProjectBrainView } from "../../../shared/projectBrain";
 import type { ProjectDiagnosis, ProjectDiagnosisView } from "../../../shared/diagnosis";
 import { api } from "../api";
 import { useI18n } from "../i18n";
-import { MarkdownText } from "./MarkdownText";
-import { TaskQueueCard } from "./TaskQueueCard";
+import { FileRefText, MarkdownText } from "./MarkdownText";
 
 interface ProjectProgressPanelProps {
   analysis: AnalysisResult;
@@ -40,10 +41,6 @@ interface ProjectProgressPanelProps {
   onClose: () => void;
   onRetryFailed?: () => void;
   onOpenFile?: (path: string, line?: number) => void;
-  onUpdateTask?: (taskId: string, patch: Partial<ProjectTask>) => void | Promise<void>;
-  onDeleteTask?: (taskId: string) => void | Promise<void>;
-  onMoveTask?: (taskId: string, direction: "up" | "down") => void | Promise<void>;
-  liveStepCount?: number;
 }
 
 function formatDate(iso: string | undefined, locale: string): string {
@@ -131,6 +128,143 @@ function TaskCard({
   );
 }
 
+function checklistIcon(status: ProjectTask["status"]) {
+  if (status === "done") return <CheckCircle2 size={12} />;
+  if (status === "in_progress") return <Loader2 size={12} className="spin" />;
+  if (status === "failed" || status === "blocked") return <AlertTriangle size={12} />;
+  return <Circle size={12} />;
+}
+
+function ChecklistGroup({
+  title,
+  tasks,
+}: {
+  title: string;
+  tasks: ProjectTask[];
+}) {
+  if (tasks.length === 0) return null;
+  return (
+    <section className="pp-check-group">
+      <header className="pp-check-group-head">
+        <strong>{title}</strong>
+        <b>{tasks.length}</b>
+      </header>
+      <ul className="pp-check-list">
+        {tasks.map((task) => (
+          <li key={task.id} className={`pp-check-item is-${task.status}`}>
+            <span className={`pp-check-box is-${task.status}`} aria-hidden="true">
+              {checklistIcon(task.status)}
+            </span>
+            <div className="pp-check-body">
+              <strong>{task.title}</strong>
+              {task.status !== "done" && task.detail ? (
+                <small title={task.detail}>{plainText(task.detail, 150)}</small>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function TaskChecklist({
+  queue,
+  onRetryFailed,
+}: {
+  queue: ProjectTaskQueue;
+  onRetryFailed?: () => void;
+}) {
+  const { t } = useI18n();
+  const active = queue.tasks.filter((task) => task.status === "in_progress");
+  const pending = queue.tasks.filter((task) => task.status === "pending");
+  const attention = queue.tasks.filter(
+    (task) => task.status === "failed" || task.status === "blocked",
+  );
+  const done = queue.tasks.filter((task) => task.status === "done");
+  const total = queue.tasks.length;
+  const percent = total > 0 ? Math.round((done.length / total) * 100) : 0;
+  return (
+    <div className="pp-checklist">
+      <div className="pp-checklist-summary">
+        <div className="pp-checklist-summary-head">
+          <strong>{t("Checklist")}</strong>
+          <span>
+            {done.length}/{total} {t("completed")}
+          </span>
+        </div>
+        <div className="pp-checklist-bar" aria-hidden="true">
+          <i style={{ width: `${percent}%` }} />
+        </div>
+      </div>
+      <ChecklistGroup title={t("In progress")} tasks={active} />
+      <ChecklistGroup title={t("To do")} tasks={pending} />
+      <ChecklistGroup title={t("Needs attention")} tasks={attention} />
+      <ChecklistGroup title={t("Completed")} tasks={done} />
+      {attention.length > 0 && onRetryFailed ? (
+        <button className="pp-checklist-retry" onClick={onRetryFailed}>
+          <Play size={11} /> {t("Continue remaining work")}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function PlanTaskCard({
+  task,
+  index,
+  files,
+  onOpenFile,
+}: {
+  task: ProjectTask;
+  index: number;
+  files?: string[];
+  onOpenFile?: (path: string, line?: number) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <article className={`pp-plan-task is-${task.status}`}>
+      <div className="pp-plan-task-marker">
+        {checklistIcon(task.status)}
+        <span>{String(index + 1).padStart(2, "0")}</span>
+      </div>
+      <div className="pp-plan-task-body">
+        <header className="pp-plan-task-head">
+          <strong>{task.title}</strong>
+          <small className={`is-${task.status}`}>{t(task.status)}</small>
+        </header>
+        {task.detail ? (
+          <p className="pp-plan-detail">
+            <FileRefText value={task.detail} files={files} onOpenFile={onOpenFile} />
+          </p>
+        ) : null}
+        {task.acceptance ? (
+          <p className="pp-plan-acceptance">
+            <b>{t("Acceptance")}</b>
+            <FileRefText value={task.acceptance} files={files} onOpenFile={onOpenFile} />
+          </p>
+        ) : null}
+        {task.verification?.command ? (
+          <div className={`pp-plan-verify ${task.verification.ok ? "is-ok" : "is-failed"}`}>
+            <span>{task.verification.ok ? t("Verified") : t("Verification failed")}</span>
+            <code>{task.verification.command}</code>
+          </div>
+        ) : null}
+        {task.changedFiles.length > 0 ? (
+          <div className="pp-plan-files">
+            <FileCode2 size={10} />
+            {task.changedFiles.map((file) => (
+              <button key={file} onClick={() => onOpenFile?.(file)} title={file}>
+                {file}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </article>
+  );
+}
+
 function Lane({
   title,
   hint,
@@ -175,10 +309,6 @@ export function ProjectProgressPanel({
   onClose,
   onRetryFailed,
   onOpenFile,
-  onUpdateTask,
-  onDeleteTask,
-  onMoveTask,
-  liveStepCount = 0,
 }: ProjectProgressPanelProps) {
   const { t, locale } = useI18n();
   const [tab, setTab] = useState<"overview" | "todos" | "plan" | "diagnosis" | "brain">("overview");
@@ -191,16 +321,20 @@ export function ProjectProgressPanel({
   const [plans, setPlans] = useState<AiPlanSummary[]>([]);
   const [planName, setPlanName] = useState("");
   const [planContent, setPlanContent] = useState("");
+  const [projectPlan, setProjectPlan] = useState<{ path: string; content: string } | null>(null);
   const [planBusy, setPlanBusy] = useState(false);
   useEffect(() => {
     if (tab !== "plan") return;
     let cancelled = false;
     setPlanBusy(true);
-    void api.plans
-      .list(analysis.id)
-      .then(async (result) => {
+    void Promise.all([
+      api.plans.list(analysis.id),
+      api.plans.project(analysis.id).catch(() => null),
+    ])
+      .then(async ([result, project]) => {
         if (cancelled) return;
         setPlans(result.plans);
+        setProjectPlan(project);
         const latest = result.plans[0];
         setPlanName(latest?.name ?? "");
         if (latest) {
@@ -316,6 +450,11 @@ export function ProjectProgressPanel({
   }, [tasks]);
 
   const total = tasks.length;
+  const hasProjectPlan = Boolean(
+    projectPlan?.content &&
+      projectPlan.content.trim() &&
+      !/^#\s*Project plan\s*$/i.test(projectPlan.content.trim()),
+  );
   const coverage = queue?.planMeta?.coverage;
   const coveredCount = coverage
     ? coverage.items.filter((item) => item.coveredBy.length > 0).length
@@ -548,16 +687,7 @@ export function ProjectProgressPanel({
       ) : tab === "todos" ? (
         <div className="pp-todos">
           {queue && tasks.length > 0 ? (
-            <TaskQueueCard
-              queue={queue}
-              flat
-              liveStepCount={liveStepCount}
-              onOpenFile={onOpenFile}
-              onRetryFailed={onRetryFailed}
-              onUpdateTask={onUpdateTask}
-              onDeleteTask={onDeleteTask}
-              onMoveTask={onMoveTask}
-            />
+            <TaskChecklist queue={queue} onRetryFailed={onRetryFailed} />
           ) : (
             <div className="pp-todos-empty">
               <ListChecks size={17} />
@@ -985,19 +1115,14 @@ export function ProjectProgressPanel({
                 </div>
               ) : null}
               <div className="pp-plan-items">
-                {tasks.map((task) => (
-                  <details key={task.id} open={task.status === "in_progress"}>
-                    <summary>
-                      <strong>{task.title}</strong>
-                      <small className={`is-${task.status}`}>{t(task.status)}</small>
-                    </summary>
-                    <p>{task.detail}</p>
-                    {task.acceptance ? (
-                      <p>
-                        <b>{t("Acceptance")}:</b> {task.acceptance}
-                      </p>
-                    ) : null}
-                  </details>
+                {tasks.map((task, index) => (
+                  <PlanTaskCard
+                    key={task.id}
+                    task={task}
+                    index={index}
+                    files={analysis.files.map((file) => file.path)}
+                    onOpenFile={onOpenFile}
+                  />
                 ))}
               </div>
             </section>
@@ -1044,7 +1169,21 @@ export function ProjectProgressPanel({
             </section>
           ) : null}
 
-          {tasks.length === 0 && plans.length === 0 ? (
+          {hasProjectPlan && plans.length === 0 && projectPlan ? (
+            <section className="pp-saved-plan">
+              <div className="pp-current-plan-head">
+                <strong>{t("Project plan")}</strong>
+                <small>{projectPlan.path}</small>
+              </div>
+              <MarkdownText
+                value={projectPlan.content}
+                files={analysis.files.map((file) => file.path)}
+                onOpenFile={onOpenFile}
+              />
+            </section>
+          ) : null}
+
+          {tasks.length === 0 && plans.length === 0 && !hasProjectPlan ? (
             <div className="pp-todos-empty">
               <FileText size={17} />
               <strong>{t("No saved plan yet")}</strong>

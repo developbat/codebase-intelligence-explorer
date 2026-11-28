@@ -36,6 +36,14 @@ export async function readLatestProjectPlan(
   }
 }
 
+export async function readProjectPlan(rootPath: string): Promise<string> {
+  try {
+    return (await fs.readFile(projectPlanAbsolute(rootPath), "utf8")).trim();
+  } catch {
+    return "";
+  }
+}
+
 export async function appendProjectPlan(
   rootPath: string,
   content: string,

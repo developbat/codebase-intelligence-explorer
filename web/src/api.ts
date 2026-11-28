@@ -1096,6 +1096,10 @@ export const api = {
       request<{ path: string; content: string }>(
         `/api/projects/${projectId}/plans/${encodeURIComponent(name)}`,
       ),
+    project: (projectId: string) =>
+      request<{ path: string; content: string }>(
+        `/api/projects/${projectId}/project-plan`,
+      ),
   },
 
   ai: {

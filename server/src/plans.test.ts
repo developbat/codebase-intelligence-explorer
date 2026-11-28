@@ -8,6 +8,7 @@ import {
   listPlans,
   readLatestProjectPlan,
   readPlan,
+  readProjectPlan,
   savePlan,
 } from "./plans";
 
@@ -27,6 +28,7 @@ test("plans are saved, listed and read back", async () => {
     assert.match(loaded.content, /Add a theme toggle/);
     const projectPlan = await readLatestProjectPlan(root);
     assert.match(projectPlan, /Add a theme toggle/);
+    assert.match(await readProjectPlan(root), /Add a theme toggle/);
     await appendProjectPlan(root, "## New criterion\nAdd a keyboard shortcut.", "Shortcut");
     const updated = await readLatestProjectPlan(root);
     assert.match(updated, /keyboard shortcut/);

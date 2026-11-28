@@ -2233,6 +2233,9 @@ export const tr: Dictionary = {
   "No plan content": "Plan içeriği yok",
   "Overview": "Özet",
   "Todos": "Todolar",
+  "Checklist": "Kontrol listesi",
+  "To do": "Yapılacaklar",
+  "Completed": "Tamamlananlar",
   "Open todos": "Todoları aç",
   "No AI todos yet": "Henüz AI todo yok",
   "Start a job in Chat; planned and completed tasks appear here.":
