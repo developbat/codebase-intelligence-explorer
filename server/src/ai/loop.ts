@@ -196,6 +196,7 @@ Return JSON only. Do not write code. Do not use Markdown fences.
 Schema:
 {"tasks":[{"title":"short imperative title","detail":"exact work, files/areas if known","acceptance":"how to verify this task","effort":"simple|standard|hard","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other"}]}
 Rules:
+- One file must have one owning task. Do not create a separate skeleton/scaffold task when a behavior task already creates the same file; fold file creation into the first behavior task for that file. Every task must name the files it owns.
 - Acceptance scope: every acceptance clause must be traceable to the user's requested behavior or a domain invariant. Never add generic UI quality clauses (focus rings, 44px targets, mobile breakpoints, console/404 checks, resource timing, layout-overlap geometry) unless the user explicitly asked for them or the requested behavior requires them. A browser check can prove the user's flow without turning every UX best practice into a blocker.
 - 2-8 tasks. Each task must be independently verifiable.
 - Split multi-feature goals: if the goal asks for several independent changes (add X, replace Y, change Z, check W), return one task per feature. Never put the whole goal in one task.
@@ -1659,6 +1660,7 @@ function taskInstruction(
   language?: string,
   projectBrief?: string,
   diagnosisBrief?: string,
+  ownedFiles: string[] = [],
 ): string {
   const brief = resolveWorkBrief(task.title);
   const extractionTask = brief?.mode === "extract";
@@ -1710,6 +1712,9 @@ function taskInstruction(
       : "",
     `Task: ${task.title}`,
     cleanTaskDetail(task.detail),
+    ownedFiles.length > 0
+      ? `Task file scope: you own ${ownedFiles.join(", ")}. Edit only these files; other files belong to other tasks. Read other files as needed, but do not edit them.`
+      : "",
     task.acceptance ? `Acceptance: ${task.acceptance}` : "",
     task.notes ? `Retry note: ${task.notes}` : "",
     task.retryContext
@@ -3926,6 +3931,7 @@ ${collapsed.tasks[0].checklist
         options.language,
         projectBriefText,
         diagnosisBrief,
+        taskTargetFiles(analysis, current),
       ),
       {
         activeFile: options.activeFile,
@@ -5115,8 +5121,10 @@ ${collapsed.tasks[0].checklist
           model: taskConfig.model,
           resultSummary: undefined,
           verification: undefined,
-          changedFiles: task.changedFiles ?? [],
-          commands: task.commands ?? [],
+          changedFiles: [
+            ...new Set([...(task.changedFiles ?? []), ...result.changedFiles]),
+          ],
+          commands: [...new Set([...(task.commands ?? []), ...result.ranCommands])],
           notes:
             "Retry the same model: the previous reply was not a valid JSON tool call (provider-native DSML, commentary or malformed JSON). Reply with exactly one complete JSON object using action and args. Do not use <commentary>, <analysis>, <thinking>, DSML or markdown fences.",
         });
@@ -5128,6 +5136,10 @@ ${collapsed.tasks[0].checklist
       } else if (!autoSwitchModels) {
         queue = markTask(queue, task.id, {
           status: "failed",
+          changedFiles: [
+            ...new Set([...(task.changedFiles ?? []), ...result.changedFiles]),
+          ],
+          commands: [...new Set([...(task.commands ?? []), ...result.ranCommands])],
           notes: `Automatic model switching is disabled. Choose another model or enable it in Settings → General.${
             noChangeEvidence.ok ? "" : ` ${noChangeEvidence.reason}`
           }${constraintAudit.ok ? "" : ` Constraint violation: ${constraintAudit.violations.join(" ")}`}`,
@@ -5152,8 +5164,10 @@ ${collapsed.tasks[0].checklist
           model: taskConfig.model,
           resultSummary: undefined,
           verification: undefined,
-          changedFiles: task.changedFiles ?? [],
-          commands: task.commands ?? [],
+          changedFiles: [
+            ...new Set([...(task.changedFiles ?? []), ...result.changedFiles]),
+          ],
+          commands: [...new Set([...(task.commands ?? []), ...result.ranCommands])],
           retryContext: compactRetryContext(result),
           notes: `Retry the same model: the provider worked, but the task was incomplete. Continue from the current files, complete the missing work and verify it. Do not restart from scratch.${
             noChangeEvidence.ok ? "" : ` ${noChangeEvidence.reason}`

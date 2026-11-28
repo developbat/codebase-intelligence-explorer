@@ -141,7 +141,6 @@ test("verified no-change summaries are accepted as completion", () => {
 });
 
 
-
 test("same-file planner tasks merge into one focused task", () => {
   const analysis = {
     projectName: "demo",
