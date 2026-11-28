@@ -52,7 +52,7 @@ import {
   type RequestFrame,
 } from "./requestFrame";
 
-const MAX_OUTPUT_TOKENS = 1_600;
+const MAX_OUTPUT_TOKENS = 4_096;
 const TIMEOUT_MS = 35_000;
 
 interface IntentOptions {
@@ -126,6 +126,9 @@ Schema:
 {"kind":"edit|question|run|scaffold|analyze","workQuery":"planned|recent|none","understanding":"one sentence in the user's language","language":"tr|en|zh|...","needsClarification":true|false,"question":"question in the user's language","options":[{"label":"short option in the user's language","suffix":"text appended to the user's original instruction when this option is chosen"}],"normalizedRequest":"canonical English restatement","behaviors":[{"id":"b1","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other","target":"what changes","details":"exact requested details","acceptance":"observable check"}],"constraints":["explicit user constraint"],"ambiguities":[{"id":"a1","question":"one product decision","impact":"high|low","options":[{"label":"option","suffix":"text appended to the original request"}]}],"confidence":0.0,"scope":"trivial|small|medium|large","mode":"single|loop","areas":["exact project-relative file paths"],"verification":"none|browser|test|build","context":"none|focused|project","history":"none|recent|extended","toolGroups":["core","edit","command","document","web","git","browser","skills","media","mobile","notes","tools"],"skills":["skill-slug"],"approach":"one-sentence strategy using tools and how to verify completeness","needsExhaustiveEvidence":true|false,"assumptions":["short assumptions"]}
 
 Rules:
+- Return one compact JSON object. Include only fields with meaningful values; omit empty arrays, empty strings and optional fields.
+- A request that states a desired product state ("X should be Y", "must be", "should use", "should look like", "the same as", "instead of") is an edit/scaffold request, not analyze. Create an update/create behavior with a concrete acceptance check.
+- "analyze" is only for inspecting or reporting without changing files. If the user wants files, UI, behavior or content changed, use edit or scaffold.
 - Restate the user's goal accurately in "understanding" in the user's language. In "normalizedRequest", write the same meaning as one canonical English sentence for downstream planning; keep identifiers and quoted values unchanged.
 - Decompose the request into "behaviors": one entry per independent change. Each behavior needs action, surface, target, details and a concrete acceptance check. Do not merge two independent changes into one behavior; do not invent behaviors the user did not ask for.
 - Put explicit user rules ("do not change X", "only Y", "preserve Z") into "constraints" exactly as rules, not as tasks.
@@ -267,7 +270,7 @@ async function userPrompt(
       ? "This is plan/research mode. Do not ask a clarification question. Inspect the project, choose the safest assumption, and record it in assumptions."
       : "",
     frameFacts
-      ? `Request frame (deterministic; treat as authoritative for action, domain, extras and newBuild):\n${frameFacts}`
+      ? `Request frame (deterministic hints; the user's actual meaning wins for action and intent):\n${frameFacts}`
       : "",
     domainFacts
       ? `Domain reference (authoritative; use its rules instead of memory and ask only what the request leaves open):\n${domainFacts}`
@@ -1338,6 +1341,7 @@ export async function analyzeIntent(
       {
         maxTokens: MAX_OUTPUT_TOKENS,
         temperature: 0,
+        responseFormat: "json",
         timeoutMs: TIMEOUT_MS,
         signal: options.signal,
         onUsage: (usage) => {
@@ -1373,11 +1377,23 @@ export async function analyzeIntent(
   let intent: IntentAnalysis;
   try {
     intent = parseIntentResponse(raw, analysis, instruction, options.clarified || options.skipClarification === true);
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[intent] first parse failed",
+      error instanceof Error ? error.message : error,
+      "rawChars:",
+      raw.length,
+    );
     try {
       raw = await ask(true);
       intent = parseIntentResponse(raw, analysis, instruction, options.clarified || options.skipClarification === true);
-    } catch {
+    } catch (error) {
+      console.warn(
+        "[intent] second parse failed",
+        error instanceof Error ? error.message : error,
+        "rawChars:",
+        raw.length,
+      );
       try {
         // The full prompt (project facts + symbol hints) can make a small model
         // return prose or truncated JSON. Retry with a minimal prompt that still
@@ -1395,7 +1411,7 @@ export async function analyzeIntent(
                   .join(", ")}`,
                 `User request:\n${instruction.trim()}`,
                 `Interface language: ${options.language ?? "unknown"}`,
-                `Request frame (authoritative):\n${frameFacts}`,
+                `Request frame (hint only):\n${frameFacts}`,
                 domainFacts
                   ? `Domain reference (authoritative):\n${domainFacts.slice(0, 2_000)}`
                   : "",
@@ -1404,8 +1420,9 @@ export async function analyzeIntent(
             },
           ],
           {
-            maxTokens: 2_200,
+            maxTokens: MAX_OUTPUT_TOKENS,
             temperature: 0,
+            responseFormat: "json",
             timeoutMs: TIMEOUT_MS,
             signal: options.signal,
             onUsage: (usage) => {
@@ -1414,7 +1431,13 @@ export async function analyzeIntent(
           },
         );
         intent = parseIntentResponse(minimal, analysis, instruction, options.clarified || options.skipClarification === true);
-      } catch {
+      } catch (error) {
+        console.warn(
+          "[intent] minimal parse failed",
+          error instanceof Error ? error.message : error,
+          "rawChars:",
+          raw.length,
+        );
         intent = fallbackIntentFromFrame(frame, instruction);
         intent.assumptions = [
           ...intent.assumptions,
