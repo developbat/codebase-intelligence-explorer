@@ -266,12 +266,9 @@ export function applyPlanReview(
       surface: task.surface ?? "other",
       readOnly: verify ? true : undefined,
       verificationOnly: verify ? true : undefined,
-      dependsOn:
-        index === 0
-          ? done.length > 0
-            ? [done[done.length - 1].id]
-            : []
-          : [`task-${done.length + index}`],
+      // Independent review tasks are scheduled by order and file locks.
+      // Only real data/sequence dependencies may add dependsOn here.
+      dependsOn: [],
       attempts: 0,
       changedFiles: [],
       commands: [],
@@ -321,7 +318,7 @@ export function splitLargeGoal(goal: string, verification?: string): ProjectTask
     role: "main",
     action: "update",
     surface: "other",
-    dependsOn: index === 0 ? [] : [`task-${index}`],
+    dependsOn: [],
     attempts: 0,
     changedFiles: [],
     commands: [],
@@ -1052,11 +1049,35 @@ export function taskLooksLikeVerification(task: ProjectTask): boolean {
   return task.verificationOnly === true || task.action === "verify";
 }
 
+export function reconcileVerifiedTasks(queue: ProjectTaskQueue): ProjectTaskQueue {
+  const before = queue.tasks;
+  const tasks = before.map((task) => {
+    if (task.status !== "failed" && task.status !== "blocked") return task;
+    if (task.verification?.ok !== true) return task;
+    const summary = `${task.resultSummary ?? ""}\n${task.notes ?? ""}`;
+    const alreadyPresent = summaryAllowsNoChanges(summary) && !summaryReportsBlocker(summary);
+    if (task.changedFiles.length === 0 && !alreadyPresent) return task;
+    return {
+      ...task,
+      status: "done" as const,
+      completedAt: task.completedAt ?? nowIso(),
+      updatedAt: nowIso(),
+      notes: `Completed after verification: ${
+        task.changedFiles.length > 0
+          ? `changed ${task.changedFiles.join(", ")}`
+          : "the requested behavior already exists"
+      }. ${task.notes ?? ""}`.trim(),
+    };
+  });
+  if (!tasks.some((task, index) => task.status !== before[index].status)) return queue;
+  return { ...queue, tasks, updatedAt: nowIso() };
+}
+
 export function summaryAllowsNoChanges(summary: string): boolean {
   if (/\b(not complete|incomplete|not done|failed|missing|tamamlanmadı|yapılmadı|eksik)\b/i.test(summary)) {
     return false;
   }
-  return /already (?:present|exists|implemented|applied|there|complete|complete and|satisf(?:y|ies|ied)|fits|matches|generates|produces|uses|creates|handles|supports|includes|contains|does|implemented and verified)|no (?:further )?(?:code )?changes? (?:are |was |were )?(?:needed|required)|nothing needed to change|none needed|task[\s-]*\d*\s*(?:is\s*)?complete|görev[\s-]*\d*\s*tamamlandı|created and verified|verified|confirmed|nothing (?:was|is) (?:changed|rewritten)|no (?:changes|modifications) (?:made|required)|no files? (?:was|is|were|are) changed|already (?:meets|satisfies|matches)|zaten (?:var|mevcut|tamam|tam|işlevsel|karşılan|karşılıyor|uyumlu|uygulanmış|uyguluyor|uyguluyordur|uygundur|eklenmiş|yapılmış|mevcutmuş)|değişiklik (?:gerekmiyor|yapılmadı)|(?:hiçbir )?dosya değiştirilmedi|değişmedi|gerek yok/i.test(
+  return /already (?:present|exists|implemented|applied|there|complete|complete and|satisf(?:y|ies|ied)|fits|matches|generates|produces|uses|creates|handles|supports|includes|contains|does|implemented and verified)|no (?:further )?(?:code )?changes? (?:are |was |were )?(?:needed|required)|nothing needed to change|none needed|task[\s-]*\d*\s*(?:is\s*)?complete|görev[\s-]*\d*\s*tamamlandı|created and verified|verified|confirmed|nothing (?:was|is) (?:changed|rewritten)|no (?:changes|modifications) (?:made|required)|no files? (?:was|is|were|are) changed|already (?:meets|satisfies|matches)|zaten (?:var|mevcut|tamam|tam|işlevsel|karşılan|karşılıyor|uyumlu|uygulanmış|uyguluyor|uyguluyordur|uygundur|eklenmiş|yapılmış|mevcutmuş)|değişikli(?:k|ği|ğ) (?:gerekmiyor|gerekmedi|yapılmadı)|(?:hiçbir )?dosya değiştirilmedi|değişmedi|gerek yok/i.test(
     summary,
   );
 }
@@ -1067,7 +1088,7 @@ export function summaryAllowsNoChanges(summary: string): boolean {
  * task that changed another file, so it must be checked per request.
  */
 export function summaryClaimsAlreadyPresent(summary: string): boolean {
-  return /already (?:present|exists|implemented|applied|there|complete|satisf(?:y|ies|ied)|fits|matches|renders|sits|works|has|generates|produces|uses|creates|handles|supports|includes|contains|does)|no (?:further )?(?:code )?changes? (?:are |was |were )?(?:needed|required)|nothing needed to change|none needed|nothing (?:was|is) (?:changed|rewritten)|no (?:changes|modifications) (?:made|required)|no files? (?:was|is|were|are) changed|already (?:meets|satisfies|matches)|zaten (?:var|mevcut|tamam|tam|işlevsel|karşılan|karşılıyor|uyumlu|uygulanmış|uyguluyor|uyguluyordur|uygundur|eklenmiş|yapılmış|mevcutmuş)|değişiklik (?:gerekmiyor|yapılmadı)|(?:hiçbir )?dosya değiştirilmedi|değişmedi|gerek yok/i.test(
+  return /already (?:present|exists|implemented|applied|there|complete|satisf(?:y|ies|ied)|fits|matches|renders|sits|works|has|generates|produces|uses|creates|handles|supports|includes|contains|does)|no (?:further )?(?:code )?changes? (?:are |was |were )?(?:needed|required)|nothing needed to change|none needed|nothing (?:was|is) (?:changed|rewritten)|no (?:changes|modifications) (?:made|required)|no files? (?:was|is|were|are) changed|already (?:meets|satisfies|matches)|zaten (?:var|mevcut|tamam|tam|işlevsel|karşılan|karşılıyor|uyumlu|uygulanmış|uyguluyor|uyguluyordur|uygundur|eklenmiş|yapılmış|mevcutmuş)|değişikli(?:k|ği|ğ) (?:gerekmiyor|gerekmedi|yapılmadı)|(?:hiçbir )?dosya değiştirilmedi|değişmedi|gerek yok/i.test(
     summary,
   );
 }
@@ -2009,7 +2030,7 @@ export function isInteractiveUiCheck(step: AiAgentStep): boolean {
 }
 
 const VISUAL_SHAPE_PLACEMENT =
-  /\b(?:shape|shaped|icon|glyph|sprite|drawn|draw|render(?:ed|ing)?|top[-\s]?left|left[-\s]?top|top[-\s]?right|right[-\s]?top|bottom[-\s]?left|bottom[-\s]?right|corner)\b|şekil(?:inde|li)?|ikon|simge|sol[-\s]?üst|üst[-\s]?sol|sağ[-\s]?üst|üst[-\s]?sağ|sol[-\s]?alt|sağ[-\s]?alt|köşe|hizala|çiz|görünüm/i;
+  /\b(?:shape|shaped|drawn|draw|canvas|pixel|bounding|position|align(?:ed|ment)?|top[-\s]?left|left[-\s]?top|top[-\s]?right|right[-\s]?top|bottom[-\s]?left|bottom[-\s]?right|corner|width|height|size)\b|şekil(?:inde|li)?|sol[-\s]?üst|üst[-\s]?sol|sağ[-\s]?üst|üst[-\s]?sağ|sol[-\s]?alt|sağ[-\s]?alt|köşe|hizala|çiz|boyut|konum/i;
 
 /** True when the request is about how something looks or where it sits. */
 export function taskRequestsVisualShapeOrPlacement(task: ProjectTask): boolean {
@@ -2515,7 +2536,7 @@ function tasksFromBehaviors(intent: IntentAnalysis, goal: string): ProjectTask[]
     surface: behavior.surface,
     readOnly: behavior.action === "verify" ? true : undefined,
     verificationOnly: behavior.action === "verify" ? true : undefined,
-    dependsOn: index === 0 ? [] : [`task-${index}`],
+    dependsOn: [],
     attempts: 0,
     changedFiles: [],
     commands: [],
@@ -2579,7 +2600,7 @@ export function splitGoalSections(goal: string, verification?: string): ProjectT
       surface,
       readOnly: verify ? true : undefined,
       verificationOnly: verify ? true : undefined,
-      dependsOn: index === 0 ? [] : [`task-${index}`],
+      dependsOn: [],
       attempts: 0,
       changedFiles: [],
       commands: [],
@@ -5270,6 +5291,14 @@ ${collapsed.tasks[0].checklist
     await Promise.allSettled([...activeRuns.values()].map((prepared) => prepared.promise));
   }
 
+  // Final reconciliation: retry paths can mark a verified task failed/blocked
+  // before the per-task reconciliation runs. Verification is the product truth.
+  const reconciledQueue = reconcileVerifiedTasks(queue);
+  if (reconciledQueue !== queue) {
+    queue = reconciledQueue;
+    await saveQueue(analysis.rootPath, queue);
+    emit({ type: "task", queue });
+  }
   const unresolved = queue.tasks.some((task) => task.status === "pending" || task.status === "in_progress");
   const failed = queue.tasks.some((task) => task.status === "failed" || task.status === "blocked");
   const finalStatus =

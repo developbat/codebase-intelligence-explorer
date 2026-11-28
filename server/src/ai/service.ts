@@ -142,6 +142,8 @@ import { pickAlternateAgentModel } from "./agents";
 import { getPrompt, renderPrompt } from "./prompts";
 import { listSkills, loadSkillForRun, loadSkillsForPrompt, renderSkillsForPrompt, runSkillScript, setSkillEnabled } from "../skills";
 import {
+  agentActionTool,
+  allowedAgentActions,
   renderAgentToolCatalog,
   suggestToolsForInstruction,
   toolGroupsFor,
@@ -2696,6 +2698,20 @@ async function suggestToolRepair(
   }
 }
 
+export function unwrapNativeAgentAction(
+  parsed: Record<string, unknown>,
+): Record<string, unknown> {
+  if (parsed.action !== "agent_action" || !parsed.args || typeof parsed.args !== "object") {
+    return parsed;
+  }
+  const inner = parsed.args as { action?: unknown; args?: unknown };
+  if (typeof inner.action !== "string" || !inner.action.trim()) return parsed;
+  return {
+    action: inner.action,
+    args: inner.args && typeof inner.args === "object" ? inner.args : {},
+  };
+}
+
 export function parseAgentReply(text: string): Record<string, unknown> {
   if (/DSML/i.test(text)) {
     const actions = parseDsmlActions(text);
@@ -4743,6 +4759,17 @@ export async function runAgentTask(
         : `${enabledSkills.length} enabled · index only; full text loads with load_skill when needed`,
     );
   }
+  const nativeActions = allowedAgentActions(
+    readOnlyMode,
+    writeApproved,
+    commandsApproved,
+    toolGroups,
+  );
+  const nativeTool =
+    config.kind === "openai" ? agentActionTool(nativeActions) : null;
+  if (nativeTool) {
+    log("info", "Native tool mode", `${nativeActions.length} actions available`);
+  }
   const systemContent =
     renderPrompt(prompt.system, {
       tools: agentToolCatalog(
@@ -4758,7 +4785,9 @@ export async function runAgentTask(
     (projectRules ? `\n\n${projectRules.block}` : "") +
     (mentionBlock ? `\n\n${mentionBlock}` : "") +
     (capabilityIndex ? `\n\n${capabilityIndex}` : "") +
-    "\n\nOutput protocol: reply with one JSON object per turn using action and args. For independent read-only work (read_file, find_in_file, search_code, list_files, diagnostics) you may batch up to 4 calls in one reply as {\"actions\":[{...},{...}]}; this saves a full context round-trip. Keep mutating actions to one per reply. Never use <commentary>, <analysis>, <thinking> tags, markdown fences, or prose outside the JSON. The JSON must be complete." +
+    (nativeTool
+      ? "\n\nOutput protocol: native tool calling is enabled. Call the agent_action tool with {action,args}; exactly one action per turn. Do not write a JSON action in text. Native tool mode overrides any earlier JSON-text instruction."
+      : "\n\nOutput protocol: reply with one JSON object per turn using action and args. For independent read-only work (read_file, find_in_file, search_code, list_files, diagnostics) you may batch up to 4 calls in one reply as {\"actions\":[{...},{...}]}; this saves a full context round-trip. Keep mutating actions to one per reply. Never use <commentary>, <analysis>, <thinking> tags, markdown fences, or prose outside the JSON. The JSON must be complete.") +
     "\n\nVerification protocol: when the user asks why something is missing or broken, trace the real wiring (HTML <script>/<link>, imports, event handlers, selectors) and use browser_check/run_test_scenario for runtime proof. State the root cause with file:line evidence; never guess from feature names. For UI or game behavior, save a reusable scenario in .cie/agent/scenarios/<name>.json and run it with run_test_scenario. Do not repeat failures recorded in .cie/agent/LESSONS.md. If a tool call fails, correct its arguments (the file path key is \"path\") and retry the same tool in this run; never finish with a blocker for an error you can fix yourself. If a needed tool does not exist, create a project tool or a small script and use it. Before retrying a failed task, read the newest file under .cie/agent/runs/ to see the exact failed action and error instead of guessing. For timers, counters, toasts or end-screen text, verify stability with a browser_check step {\"action\":\"expectStable\",\"selector\":\"...\",\"durationMs\":800}; text that changes every animation frame means it is being rewritten inside requestAnimationFrame, not that the timer is too fast. Verify the REAL project entry page: a synthetic harness under .cie/ is not proof, even when it passes. If the target state is hard to reach, use an eval step on the real page to put it in that state, wait for delayed elements with waitForSelector, then assert them. When the user asks to apply your previous answer, treat its findings as authoritative and start editing; do not rescan the project." +
     "\n\nRuntime UI playbook:" +
     "\n- A file that no HTML <script>/<link> loads does nothing; check the tags and duplicate tags before editing behavior." +
@@ -5193,6 +5222,7 @@ export async function runAgentTask(
         {
           maxTokens: Math.max(4_000, Math.min(64_000, options.maxOutputTokens ?? 16_000)),
           temperature: 0.1,
+          ...(nativeTool ? { tools: [nativeTool], toolChoice: "auto" as const } : {}),
           timeoutMs: 120_000,
           signal,
           onToken: (chunk) => {
@@ -5206,6 +5236,18 @@ export async function runAgentTask(
         "agent",
       );
       reply = completion.text;
+      if (nativeTool) {
+        try {
+          const candidate = parseAgentReply(reply);
+          const unwrapped = unwrapNativeAgentAction(candidate);
+          if (unwrapped !== candidate) {
+            reply = JSON.stringify(unwrapped);
+            log("info", "Native tool call", String(unwrapped.action ?? "invalid"));
+          }
+        } catch {
+          // A final text answer or malformed tool call stays on the normal path.
+        }
+      }
       stepUsage = completion.tokenUsage;
       const finishReason = completion.finishReason;
       truncatedReply =
@@ -5352,7 +5394,9 @@ export async function runAgentTask(
     });
 
     try {
-      parsed = recoveredNative ?? parseAgentReply(cleanReply || reply);
+      parsed = unwrapNativeAgentAction(
+        recoveredNative ?? parseAgentReply(cleanReply || reply),
+      );
     } catch {
       log("error", "Response was not valid tool JSON", reply.replace(/\s+/g, " ").slice(0, 180));
       const commentaryOnly = /<commentary\b|<analysis\b|<thinking\b/i.test(reply);

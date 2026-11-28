@@ -1,4 +1,5 @@
 import type { AgentToolGroup } from "../../../shared/intent";
+import type { NativeToolDefinition } from "./providers";
 
 /**
  * Single source of truth for the agent tool surface.
@@ -1157,6 +1158,47 @@ export function suggestToolsForInstruction(
     .map((entry) => entry.action);
   if (picked.length === 0) return allowed ? [] : seeds.slice(0, 2);
   return picked;
+}
+
+export function allowedAgentActions(
+  readOnly: boolean,
+  writeApproved: boolean,
+  commandsApproved: boolean,
+  groups?: readonly AgentToolGroup[],
+): string[] {
+  const allowed = groups ? new Set(groups) : null;
+  return allToolSpecs()
+    .filter((spec) => {
+      const readOnlyNotes = readOnly && spec.action === "save_note" && allowed?.has("notes");
+      if (readOnly && spec.permission && !readOnlyNotes) return false;
+      if (readOnly && spec.writeModeOnly) return false;
+      if (allowed) {
+        const permitted = spec.groups.some((group) => group === "core" || allowed.has(group));
+        if (!permitted) return false;
+      }
+      return true;
+    })
+    .map((spec) => spec.action);
+}
+
+export function agentActionTool(actions: string[]): NativeToolDefinition {
+  return {
+    type: "function",
+    function: {
+      name: "agent_action",
+      description:
+        "Run exactly one project action. Choose an action from the enum and put its arguments in args. Use the action catalog in the system prompt for arguments and examples.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: actions },
+          args: { type: "object", additionalProperties: true },
+        },
+        required: ["action", "args"],
+        additionalProperties: false,
+      },
+    },
+  };
 }
 
 export function renderAgentToolCatalog(

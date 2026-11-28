@@ -381,7 +381,8 @@ function addTaskForKind(
     readOnly: verifyOnly ? true : undefined,
     verificationOnly: verifyOnly ? true : undefined,
     surface,
-    dependsOn: tasks.length > 0 ? [tasks[tasks.length - 1].id] : [],
+    dependsOn:
+      verifyOnly && tasks.length > 0 ? [tasks[tasks.length - 1].id] : [],
     attempts: 0,
     changedFiles: [],
     commands: [],

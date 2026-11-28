@@ -7,12 +7,24 @@ export interface ChatMessage {
   content: string;
 }
 
+export interface NativeToolDefinition {
+  type: "function";
+  function: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
+}
+
 export interface ChatOptions {
   maxTokens?: number;
   temperature?: number;
   timeoutMs?: number;
   /** Ask OpenAI-compatible providers for a JSON object response. */
   responseFormat?: "json";
+  /** Native function definitions for OpenAI-compatible providers. */
+  tools?: NativeToolDefinition[];
+  toolChoice?: "auto" | "required";
   signal?: AbortSignal;
   onUsage?: (usage: AiTokenUsage) => void;
   onToken?: (chunk: string) => void;
@@ -253,6 +265,10 @@ async function chatOpenAi(config: ResolvedProvider, messages: ChatMessage[], opt
   if (streaming) body.stream_options = { include_usage: true };
   if (options.responseFormat === "json") {
     body.response_format = { type: "json_object" };
+  }
+  if (options.tools && options.tools.length > 0) {
+    body.tools = options.tools;
+    body.tool_choice = options.toolChoice ?? "auto";
   }
   if (reasoningModel) body.max_completion_tokens = maxTokens;
   else {

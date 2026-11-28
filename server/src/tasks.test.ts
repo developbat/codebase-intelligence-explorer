@@ -226,7 +226,7 @@ test("splits a multi-feature goal into one task per behavior", () => {
   assert.equal(tasks.length, 5);
   assert.match(tasks[0].title, /ateş edebilme/);
   assert.match(tasks[4].title, /komik sahneler/);
-  assert.deepEqual(tasks[1].dependsOn, ["task-1"]);
+  assert.deepEqual(tasks[1].dependsOn, []);
 });
 
 test("writes a live run log even before the attempt finishes", async () => {

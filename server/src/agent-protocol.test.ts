@@ -6,8 +6,10 @@ import {
   parseDsmlActions,
   parseMultipleJsonActions,
   stripToolCallMarkup,
+  unwrapNativeAgentAction,
 } from "./ai/service";
 import { toolCallsToJson } from "./ai/providers";
+import { agentActionTool } from "./ai/toolRegistry";
 
 const DSML = `<｜｜DSML｜｜ calls> <｜｜DSML｜｜ invoke name="read_file"> <｜｜DSML｜｜ parameter name="args" string="false">{"path": "src/services/order.service.ts", "startLine": 1, "endLine": 120}</｜｜DSML｜｜ parameter> </｜｜DSML｜｜ invoke> <｜｜DSML｜｜ invoke name="read_file"> <｜｜DSML｜｜ parameter name="args" string="false">{"path": "src/controllers/order.controller.ts", "startLine": 1, "endLine": 120}</｜｜DSML｜｜ parameter> </｜｜DSML｜｜ invoke> </｜｜DSML｜｜ calls>`;
 
@@ -121,4 +123,22 @@ test("balanced JSON extraction survives prose, trailing commas and multiline sum
   const repaired = parseAgentReply(unescaped);
   assert.equal(repaired.action, "finish");
   assert.match(String((repaired.args as Record<string, unknown>).summary), /first line\nsecond line/);
+});
+
+test("the generic native agent tool unwraps to the normal action protocol", () => {
+  const tool = agentActionTool(["read_file", "finish"]);
+  assert.equal(tool.function.name, "agent_action");
+  const parameters = tool.function.parameters as {
+    properties?: { action?: { enum?: string[] } };
+  };
+  assert.deepEqual(parameters.properties?.action?.enum, ["read_file", "finish"]);
+  const raw = toolCallsToJson([
+    {
+      name: "agent_action",
+      arguments: '{"action":"read_file","args":{"path":"src/a.ts"}}',
+    },
+  ]);
+  const parsed = unwrapNativeAgentAction(JSON.parse(raw ?? "{}"));
+  assert.equal(parsed.action, "read_file");
+  assert.deepEqual(parsed.args, { path: "src/a.ts" });
 });

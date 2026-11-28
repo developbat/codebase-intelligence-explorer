@@ -16,6 +16,7 @@ import {
   taskLooksLikeInspection,
   taskLooksLikeVerification,
   taskLooksLikeWrite,
+  reconcileVerifiedTasks,
   summaryAllowsNoChanges,
   summaryClaimsAlreadyPresent,
   reviewFileExcerpt,
@@ -138,6 +139,63 @@ test("verified no-change summaries are accepted as completion", () => {
   );
 });
 
+
+test("verified tasks are reconciled out of failed/blocked states", () => {
+  const base = {
+    id: "task-1",
+    title: "Use type-only cat glyphs",
+    detail: "",
+    status: "blocked",
+    effort: "simple",
+    role: "fast",
+    dependsOn: [],
+    attempts: 4,
+    changedFiles: ["ui.js"],
+    commands: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    verification: { command: "browser_check", ok: true, output: "PASS" },
+    resultSummary: "The type-only cat glyph map is in ui.js:9 and render uses it.",
+  };
+  const queue = {
+    goal: "cat glyphs",
+    status: "failed",
+    tasks: [base],
+  } as never;
+  const reconciled = reconcileVerifiedTasks(queue);
+  assert.equal((reconciled as unknown as { tasks: { status: string }[] }).tasks[0].status, "done");
+
+  const noChange = {
+    ...base,
+    changedFiles: [],
+    notes: "Kod değişikliği gerekmedi; davranış zaten mevcut.",
+  };
+  const noChangeQueue = {
+    goal: "cat glyphs",
+    status: "failed",
+    tasks: [noChange],
+  } as never;
+  assert.equal(
+    (reconcileVerifiedTasks(noChangeQueue) as unknown as { tasks: { status: string }[] }).tasks[0].status,
+    "done",
+  );
+
+  const blocked = {
+    ...base,
+    changedFiles: [],
+    resultSummary: "The task is incomplete; route wiring is missing.",
+    notes: "",
+  };
+  const blockedQueue = {
+    goal: "cat glyphs",
+    status: "failed",
+    tasks: [blocked],
+  } as never;
+  assert.equal(
+    (reconcileVerifiedTasks(blockedQueue) as unknown as { tasks: { status: string }[] }).tasks[0].status,
+    "blocked",
+  );
+});
 test("visual shape/placement requests classify and require rendered geometry evidence", () => {
   const task = {
     id: "task-1",
@@ -148,6 +206,15 @@ test("visual shape/placement requests classify and require rendered geometry evi
   } as unknown as Parameters<typeof noChangeCompletionEvidence>[0];
   assert.equal(taskRequestsVisualShapeOrPlacement(task), true);
   assert.equal(taskRequestsVisualShapeOrPlacement({ ...task, title: "Fix the parser crash", detail: "", acceptance: "" }), false);
+  assert.equal(
+    taskRequestsVisualShapeOrPlacement({
+      ...task,
+      title: "Use one cat glyph per piece type",
+      detail: "Both teams use the same cat glyph for each type; distinguish teams by color.",
+      acceptance: "Six distinct glyphs, no per-team glyph conflict.",
+    }),
+    false,
+  );
 
   const visibilityOnly: AiAgentStep[] = [
     {
@@ -214,6 +281,50 @@ test("visual shape/placement requests classify and require rendered geometry evi
   assert.equal(accepted.ok, true);
   assert.equal(needsRenderedGeometryEvidence(task, visibilityOnly, true), true);
   assert.equal(needsRenderedGeometryEvidence(task, geometryStep, true), false);
+});
+
+test("glyph identity no-change evidence is accepted without geometry", () => {
+  const task = {
+    id: "task-1",
+    title: "ui.js içinde tür bazlı tek kedi glif haritası kur",
+    detail:
+      "buildBoard ve render akışında taş görselini takım anahtarıyla değil yalnızca taş türü (k,q,r,b,n,p) anahtarıyla döndüren tek bir harita kullan.",
+    acceptance:
+      "Aynı türdeki beyaz ve siyah taş aynı kedi glifini kullanır; altı farklı glif vardır.",
+  } as unknown as Parameters<typeof noChangeCompletionEvidence>[0];
+  assert.equal(taskRequestsVisualShapeOrPlacement(task), false);
+  const glyphCheck: AiAgentStep[] = [
+    {
+      index: 1,
+      action: "browser_check",
+      ok: true,
+      observation:
+        'PASS click #restart-btn PASS eval: {"count":32,"distinctGlyphs":6,"conflicts":[]} PASS expectText: Sıra: Beyaz',
+      args: {
+        steps: [
+          { action: "click", selector: "#restart-btn" },
+          {
+            action: "eval",
+            script:
+              "JSON.stringify({count:document.querySelectorAll('.piece').length,distinctGlyphs:6,conflicts:[]})",
+          },
+          { action: "expectText", selector: "#turn-indicator", text: "Sıra: Beyaz" },
+        ],
+      },
+      durationMs: 10,
+    },
+  ];
+  const verdict = noChangeCompletionEvidence(
+    task,
+    {
+      summary:
+        "Already present: PIECE_CAT_GLYPHS is type-only at ui.js:9 and render uses catGlyph(p.type) at ui.js:56-59.",
+      steps: glyphCheck,
+      changedFiles: [],
+    },
+    true,
+  );
+  assert.equal(verdict.ok, true);
 });
 
 test("a changed file does not excuse unverified 'already present' shape/placement claims", () => {
