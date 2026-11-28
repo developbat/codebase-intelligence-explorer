@@ -1051,9 +1051,28 @@ export function taskLooksLikeVerification(task: ProjectTask): boolean {
 
 export function reconcileVerifiedTasks(queue: ProjectTaskQueue): ProjectTaskQueue {
   const before = queue.tasks;
+  const verifiedFiles = new Set(
+    before
+      .filter((task) => task.status === "done" && task.verification?.ok === true)
+      .flatMap((task) => task.changedFiles),
+  );
   const tasks = before.map((task) => {
     if (task.status !== "failed" && task.status !== "blocked") return task;
-    if (task.verification?.ok !== true) return task;
+    if (task.verification?.ok !== true) {
+      if (
+        task.changedFiles.length > 0 &&
+        task.changedFiles.every((file) => verifiedFiles.has(file))
+      ) {
+        return {
+          ...task,
+          status: "done" as const,
+          completedAt: task.completedAt ?? nowIso(),
+          updatedAt: nowIso(),
+          notes: `Completed because another verified task covers the same file(s): ${task.changedFiles.join(", ")}. ${task.notes ?? ""}`.trim(),
+        };
+      }
+      return task;
+    }
     const summary = `${task.resultSummary ?? ""}\n${task.notes ?? ""}`;
     const alreadyPresent = summaryAllowsNoChanges(summary) && !summaryReportsBlocker(summary);
     if (task.changedFiles.length === 0 && !alreadyPresent) return task;

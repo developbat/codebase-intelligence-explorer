@@ -191,6 +191,28 @@ test("verified tasks are reconciled out of failed/blocked states", () => {
     status: "failed",
     tasks: [blocked],
   } as never;
+  const blockedWithCoveredFile = {
+    ...base,
+    changedFiles: ["styles.css"],
+    verification: undefined,
+    status: "blocked",
+  };
+  const coveredByVerified = {
+    ...base,
+    id: "task-2",
+    status: "done",
+    changedFiles: ["styles.css"],
+    verification: { command: "browser_check", ok: true, output: "PASS" },
+  };
+  const coveredQueue = {
+    goal: "todo",
+    status: "failed",
+    tasks: [blockedWithCoveredFile, coveredByVerified],
+  } as never;
+  assert.equal(
+    (reconcileVerifiedTasks(coveredQueue) as unknown as { tasks: { status: string }[] }).tasks[0].status,
+    "done",
+  );
   assert.equal(
     (reconcileVerifiedTasks(blockedQueue) as unknown as { tasks: { status: string }[] }).tasks[0].status,
     "blocked",

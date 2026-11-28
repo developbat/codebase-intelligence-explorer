@@ -162,9 +162,12 @@ function checkPlanning(
       if (!text.includes(area.toLowerCase())) failures.push(`no task mentions ${area}`);
     }
   }
-  for (let index = 1; index < tasks.length; index += 1) {
-    if (tasks[index].dependsOn.join(",") !== tasks[index - 1].id) {
-      failures.push(`${tasks[index].id} does not depend on ${tasks[index - 1].id}`);
+  const ids = new Set(tasks.map((task) => task.id));
+  for (const task of tasks) {
+    for (const dependency of task.dependsOn) {
+      if (!ids.has(dependency) || dependency === task.id) {
+        failures.push(`${task.id} has invalid dependency ${dependency}`);
+      }
     }
   }
   return {

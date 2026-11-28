@@ -78,6 +78,20 @@ test("forces a card question for a new build", () => {
   assert.ok(intent.assumptions.some((item) => item.startsWith("Domain: Chess")));
 });
 
+test("high-confidence assumptions do not get replaced by a domain question", () => {
+  const match = matchDomainCards("basit todo app yap")[0];
+  const intent = applyDomainClarification(
+    baseIntent({
+      confidence: 0.92,
+      assumptions: ["Single-user app with no auth, per domain defaults."],
+    }),
+    "basit todo app yap",
+    match,
+    "tr",
+  );
+  assert.equal(intent.needsClarification, false);
+});
+
 test("does not force a card question after clarification or for an edit", () => {
   const match = matchDomainCards("satranç oyunu yap")[0];
   assert.equal(

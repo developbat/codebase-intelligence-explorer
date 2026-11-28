@@ -150,6 +150,15 @@ export function applyDomainClarification(
 ): IntentAnalysis {
   if (!match || clarified === true) return intent;
   if (intent.needsClarification) return intent;
+  // If the intent already chose a default assumption and is confident, do not
+  // replace that decision with a generic domain question. The user can correct
+  // the assumption in the plan; the agent should not block.
+  if (
+    intent.assumptions.length > 0 &&
+    (intent.confidence ?? 0) >= 0.7
+  ) {
+    return intent;
+  }
   if (intent.kind !== "scaffold" && intent.kind !== "edit") return intent;
   // A new build asks for the core decision; a small edit (color, label, fix)
   // must not be interrupted by a domain question.

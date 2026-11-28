@@ -135,6 +135,8 @@ Rules:
 - Put only high-impact product decisions into "ambiguities" (a wrong guess would implement the wrong product behavior). Each ambiguity gets 2-3 concrete options. Never ask which files to inspect; that is not a product decision.
 - "confidence" is 0-1 for this interpretation. Use a lower value when the request is short, ambiguous, or missing acceptance details.
 - If a high-impact ambiguity exists, set needsClarification=true and use that question/options; otherwise needsClarification=false.
+- If you already state an assumption that resolves a decision, do not also ask that decision. Assumptions are your chosen defaults.
+- For a simple single-page or localStorage app, default to no authentication and do not ask about accounts/login unless the user explicitly requests them.
 - Write "understanding", "question", "options[].label" and "options[].suffix" in the interface language, unless the request is clearly in a different language; in that case use the request language.
 - Ask only when a wrong guess would implement the wrong feature or the requested object/field is genuinely ambiguous. Max 4 options. Options must be product/behavior choices, not implementation steps.
 - Never ask which files to read or where the code lives; the executor inspects automatically and "areas" is your best guess.
