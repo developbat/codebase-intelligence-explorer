@@ -141,6 +141,7 @@ import {
 import { readPreviewFile } from "./preview";
 import { listCheckpoints, restoreCheckpoint } from "./checkpoints";
 import { getCommitDetail, getCommitFileDiff, getCommitLog, getFileDiff, getGitStatus } from "./git";
+import { gitCommit, gitInitialize, gitPush, gitRemotes, gitSetRemote } from "./gitAgent";
 import { findProjectIcon } from "./icons";
 import { discoverTests, runTests } from "./tests";
 import { listFolders } from "./fsbrowse";
@@ -3317,6 +3318,79 @@ app.get("/api/projects/:id/git/commits/:hash/diff", async (req, res) => {
     res.json(await getCommitFileDiff(analysis.rootPath, req.params.hash, file));
   } catch (error) {
     handleError(res, error);
+  }
+});
+
+app.post("/api/projects/:id/git/init", async (req, res) => {
+  try {
+    const analysis = await loadAnalysis(req.params.id);
+    const result = await gitInitialize(analysis.rootPath, {
+      initialCommit: req.body?.initialCommit !== false,
+      message: typeof req.body?.message === "string" ? req.body.message : undefined,
+    });
+    res.json(result);
+  } catch (error) {
+    handleError(res, error, 400);
+  }
+});
+
+app.get("/api/projects/:id/git/remotes", async (req, res) => {
+  try {
+    const analysis = await loadAnalysis(req.params.id);
+    res.json({ remotes: await gitRemotes(analysis.rootPath) });
+  } catch (error) {
+    handleError(res, error, 400);
+  }
+});
+
+app.post("/api/projects/:id/git/commit", async (req, res) => {
+  try {
+    const analysis = await loadAnalysis(req.params.id);
+    const message =
+      typeof req.body?.message === "string" && req.body.message.trim()
+        ? req.body.message
+        : "chore: save progress";
+    const files = Array.isArray(req.body?.files)
+      ? req.body.files.filter((file: unknown): file is string => typeof file === "string")
+      : undefined;
+    const result = await gitCommit(analysis.rootPath, message, {
+      stageAll: req.body?.stageAll !== false,
+      files,
+    });
+    res.json(result);
+  } catch (error) {
+    handleError(res, error, 400);
+  }
+});
+
+app.post("/api/projects/:id/git/remote", async (req, res) => {
+  try {
+    const analysis = await loadAnalysis(req.params.id);
+    const name = typeof req.body?.name === "string" ? req.body.name : "origin";
+    const url = typeof req.body?.url === "string" ? req.body.url : "";
+    const remove = req.body?.remove === true;
+    if (!remove && !url.trim()) {
+      res.status(400).json({ error: "A remote URL is required." });
+      return;
+    }
+    const output = await gitSetRemote(analysis.rootPath, name, url, remove);
+    res.json({ ok: true, output });
+  } catch (error) {
+    handleError(res, error, 400);
+  }
+});
+
+app.post("/api/projects/:id/git/push", async (req, res) => {
+  try {
+    const analysis = await loadAnalysis(req.params.id);
+    const result = await gitPush(analysis.rootPath, {
+      remote: typeof req.body?.remote === "string" ? req.body.remote : undefined,
+      branch: typeof req.body?.branch === "string" ? req.body.branch : undefined,
+      setUpstream: req.body?.setUpstream !== false,
+    });
+    res.json(result);
+  } catch (error) {
+    handleError(res, error, 400);
   }
 });
 

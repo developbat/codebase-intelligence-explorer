@@ -5,7 +5,15 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
-import { gitCommit, gitCreateBranch, gitInfo, gitPush, gitSetRemote } from "./gitAgent";
+import {
+  gitCommit,
+  gitCreateBranch,
+  gitInfo,
+  gitInitialize,
+  gitPush,
+  gitRemotes,
+  gitSetRemote,
+} from "./gitAgent";
 
 const run = promisify(execFile);
 
@@ -43,6 +51,25 @@ test("agent git tools read, commit, branch and set remotes", async () => {
     const second = await gitCommit(root, "fix: second", { files: ["a.txt"] });
     assert.ok(second.commit);
     assert.match(second.output, /fix: second/);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("gitInitialize creates a local repo, initial commit and excludes app metadata", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "cie-git-init-"));
+  try {
+    await fs.writeFile(path.join(root, "README.md"), "# Demo\n");
+    await fs.mkdir(path.join(root, ".cie", "agent"), { recursive: true });
+    await fs.writeFile(path.join(root, ".cie", "agent", "PLAN.md"), "# Project plan\n");
+    const result = await gitInitialize(root, { initialCommit: true, message: "chore: init" });
+    assert.equal(result.initialized, true);
+    assert.ok(result.commit);
+    assert.match(await gitInfo(root, "log"), /chore: init/);
+    assert.equal((await gitInfo(root, "status")).includes(".cie"), false);
+    assert.deepEqual(await gitRemotes(root), []);
+    const again = await gitInitialize(root);
+    assert.equal(again.initialized, false);
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

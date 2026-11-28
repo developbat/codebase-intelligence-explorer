@@ -148,6 +148,7 @@ import { useI18n } from "../i18n";
 import { FileRefText, MarkdownText } from "./MarkdownText";
 import { GitDiffView } from "./GitDiffView";
 import { GitSummary } from "./GitSummary";
+import { GitActions } from "./GitActions";
 import { ExtractionTableView } from "./ExtractionTable";
 import { ContentInventoryPanel } from "./ContentInventoryPanel";
 import { JsonPreview } from "./JsonPreview";
@@ -951,6 +952,7 @@ export function CodeStudio({
     return Number.isFinite(stored) && stored >= 180 ? stored : 260;
   });
   const [footerGit, setFooterGit] = useState<GitStatus | null>(null);
+  const [footerGitRefresh, setFooterGitRefresh] = useState(0);
   const [footerGitBusy, setFooterGitBusy] = useState(false);
   const [footerGitError, setFooterGitError] = useState<string | null>(null);
   const footerDragRef = useRef<{ startY: number; startHeight: number } | null>(null);
@@ -1898,7 +1900,7 @@ export function CodeStudio({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [footerTab, analysis.id]);
+  }, [footerTab, analysis.id, footerGitRefresh]);
 
   function startFooterResize(event: ReactPointerEvent<HTMLDivElement>) {
     event.preventDefault();
@@ -5843,6 +5845,11 @@ export function CodeStudio({
                   </div>
                 ) : footerGit ? (
                   <>
+                    <GitActions
+                      projectId={analysis.id}
+                      status={footerGit}
+                      onChanged={() => setFooterGitRefresh((value) => value + 1)}
+                    />
                     <GitSummary status={footerGit} />
                     <div className="studio-footer-git-files">
                       {footerGit.files.length > 0 ? (

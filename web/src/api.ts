@@ -774,6 +774,45 @@ export const api = {
   remove: (id: string) => request<{ ok: boolean }>(`/api/projects/${id}`, { method: "DELETE" }),
 
   gitStatus: (id: string) => request<GitStatus>(`/api/projects/${id}/git`),
+  gitInit: (
+    id: string,
+    options: { initialCommit?: boolean; message?: string } = {},
+  ) =>
+    request<{ initialized: boolean; commit?: string; output: string }>(
+      `/api/projects/${id}/git/init`,
+      { method: "POST", body: JSON.stringify(options) },
+    ),
+  gitRemotes: (id: string) =>
+    request<{ remotes: { name: string; url: string }[] }>(
+      `/api/projects/${id}/git/remotes`,
+    ),
+  gitCreateCommit: (
+    id: string,
+    message: string,
+    options: { stageAll?: boolean; files?: string[] } = {},
+  ) =>
+    request<{ output: string; commit?: string }>(`/api/projects/${id}/git/commit`, {
+      method: "POST",
+      body: JSON.stringify({ message, ...options }),
+    }),
+  gitSetRemote: (
+    id: string,
+    name: string,
+    url: string,
+    remove = false,
+  ) =>
+    request<{ ok: boolean; output: string }>(`/api/projects/${id}/git/remote`, {
+      method: "POST",
+      body: JSON.stringify({ name, url, remove }),
+    }),
+  gitPush: (
+    id: string,
+    options: { remote?: string; branch?: string; setUpstream?: boolean } = {},
+  ) =>
+    request<{ output: string; remote: string; branch: string }>(
+      `/api/projects/${id}/git/push`,
+      { method: "POST", body: JSON.stringify(options) },
+    ),
 
   gitDiff: (id: string, file: string, base?: string) => {
     const params = new URLSearchParams({ file });

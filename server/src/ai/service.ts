@@ -4545,6 +4545,16 @@ export async function runAgentTask(
         ).catch(() => "")
       : "";
   const toolGroups = resolveToolGroups(options.intent, instruction, workspaceMode);
+  if (
+    workspaceMode === "build" &&
+    latestProjectPlan &&
+    /\bgit\b|commit|checkpoint/i.test(latestProjectPlan) &&
+    !toolGroups.includes("git")
+  ) {
+    // The plan may require a checkpoint commit; expose the Git tools so the
+    // executor can follow the plan instead of silently skipping that step.
+    toolGroups.push("git");
+  }
   if (options.forceWrite === true && !toolGroups.includes("edit")) {
     toolGroups.push("edit");
   }

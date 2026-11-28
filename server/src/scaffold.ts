@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { isWithin } from "./scanner";
 import { planPythonEnvironment } from "./pythonRuntime";
+import { gitInitialize } from "./gitAgent";
 import { EXTRA_TEMPLATES } from "./extraTemplates";
 import type {
   ProjectTemplate,
@@ -814,12 +815,29 @@ export async function scaffoldProject(request: ScaffoldProjectRequest): Promise<
     ? [pythonPlan.command, ...template.suggestedCommands.slice(1)]
     : template.suggestedCommands;
 
+  const warnings =
+    template.id === "php-web"
+      ? ["PHP files are shown as source; no PHP runtime preview is started."]
+      : [];
+  try {
+    await gitInitialize(rootPath, {
+      initialCommit: true,
+      message: "chore: initial project snapshot",
+    });
+  } catch (error) {
+    warnings.push(
+      `Local Git history was not created: ${
+        error instanceof Error ? error.message : "Git is not available."
+      }`,
+    );
+  }
+
   return {
     rootPath,
     name,
     template: template.id,
     filesCreated: written,
-    warnings: template.id === "php-web" ? ["PHP files are shown as source; no PHP runtime preview is started."] : [],
+    warnings,
     suggestedCommands,
   };
 }

@@ -1487,6 +1487,107 @@ button.canvas-stat {
   color: #c5dcff;
 }
 
+.git-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(10, 16, 25, 0.72);
+}
+
+.git-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.git-actions-row .ghost-button,
+.git-actions-row .primary-button {
+  height: 25px;
+  padding: 0 8px;
+  font-size: 8px;
+}
+
+.git-actions-hint {
+  color: #8fa3bc;
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.git-action-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.git-action-form input {
+  flex: 1 1 180px;
+  min-width: 120px;
+  height: 27px;
+  padding: 0 7px;
+  border: 1px solid rgba(110, 168, 254, 0.22);
+  border-radius: 5px;
+  background: #0b111b;
+  color: #dbe7f7;
+  font-size: 8.5px;
+}
+
+.git-remote-form input:first-child {
+  flex: 0 0 78px;
+  min-width: 78px;
+}
+
+.git-actions-remotes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.git-actions-remotes span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.git-actions-remotes b {
+  flex: none;
+  color: #9fc4f5;
+  font-family: var(--mono);
+  font-size: 8px;
+}
+
+.git-actions-remotes code {
+  overflow: hidden;
+  color: #8ba8ce;
+  font-family: var(--mono);
+  font-size: 7.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.git-action-notice,
+.git-action-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.git-action-notice {
+  color: #8ed3b6;
+}
+
+.git-action-error {
+  color: #e59aa6;
+}
+
 .git-summary {
   flex: none;
   display: flex;
@@ -27501,4 +27602,8 @@ a.cie-file-link:hover {
 a.cie-file-link code {
   color: inherit;
   border-bottom: 0;
+}
+
+.git-action-form .git-remote-hint {
+  flex-basis: 100%;
 }

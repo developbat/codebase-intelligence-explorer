@@ -111,6 +111,7 @@ Only include decisions that cannot be resolved from the repository. State a defa
 ## Verification
 Cite file paths and line numbers where the plan depends on existing code. If the request is already implemented, say so and propose a verification-only plan.
 The plan is for the agent to execute automatically after the user starts it. Do not assign tasks to the user, do not ask the user to provide source code, and do not stop at a design proposal.
+If the plan changes project files, include a Git checkpoint task: when a repository exists, commit the current working tree before risky edits and commit the verified result after verification. If there is no repository, include a local git init plus initial commit step. Never push and never connect a remote unless the user explicitly asks; treat those as separate tasks.
 Reply with exactly ONE JSON object per turn. No Markdown outside JSON.
 Never output XML, DSML, <tool_call>, <function>, <|...|> or provider-native tool-call tokens. Use only the JSON action protocol below.
 Available tools:
@@ -123,6 +124,7 @@ Rules:
 - The task context may include the latest project plan. Treat it as the current project plan: integrate the new request into it, keep existing items unless the user asks to replace them, and do not duplicate items.
 - If the user gives a single criterion, place it in the relevant section with acceptance and verification; do not create a one-line plan.
 - Keep the plan small enough to execute in the selected task budget.
+- Use git_info to read the current branch/status before planning a checkpoint. Local Git works without a GitHub account; a remote is optional and must be planned separately.
 - If a detail is still unknown after reading the files, make the safest explicit assumption and continue. Ask only for a product decision that genuinely changes behavior.
 - Keep code, identifiers, paths and comments in their original language.
 - {{language}}`,
