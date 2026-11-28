@@ -4524,7 +4524,11 @@ export async function runAgentTask(
     : "";
   const instructionHasProjectBrain = /Persistent project brain/i.test(instruction);
   const projectBrainBrief =
-    instructionHasProjectBrain || contextMode === "none" || testTask || options.microEdit === true
+    instructionHasProjectBrain ||
+    contextMode === "none" ||
+    testTask ||
+    options.microEdit === true ||
+    options.forceFast === true
       ? ""
       : await ensureProjectBrain(analysis)
           .then((brain) => compactProjectBrainBrief(brain))

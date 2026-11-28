@@ -574,7 +574,6 @@ function normalizeTasks(raw: unknown, goal: string, verification?: string): Proj
     );
     const action = taskAction(value.action) ?? (inferredVerify ? "verify" : "update");
     const surface = taskSurface(value.surface) ?? "other";
-    const previous = tasks[tasks.length - 1];
     tasks.push({
       id: `task-${tasks.length + 1}`,
       title: title.slice(0, 140),
@@ -591,7 +590,10 @@ function normalizeTasks(raw: unknown, goal: string, verification?: string): Proj
       verificationOnly: action === "verify" ? true : undefined,
       readOnly: action === "verify" ? true : undefined,
       microEdit: value.microEdit === true ? true : undefined,
-      dependsOn: previous ? [previous.id] : [],
+      // Independent task order is handled by the scheduler; file-overlap locks
+      // serialize writes. A blanket dependency chain would leave later tasks
+      // unschedulable when an unrelated earlier task blocks.
+      dependsOn: [],
       attempts: 0,
       changedFiles: [],
       commands: [],
@@ -1177,6 +1179,37 @@ export function taskTargetFiles(
     if (path && CODE_FILE_EXTENSION.test(path)) add(path);
   }
   return [...found].slice(0, 8);
+}
+
+function tightenLocalizedTaskEffort(
+  queue: ProjectTaskQueue,
+  analysis: AnalysisResult,
+  intent: IntentAnalysis | undefined,
+): ProjectTaskQueue {
+  if (!intent || (intent.scope !== "trivial" && intent.scope !== "small")) return queue;
+  if ((intent.behaviors?.length ?? 0) > 4) return queue;
+  let changed = false;
+  const tasks = queue.tasks.map((task) => {
+    if (
+      task.effort !== "standard" ||
+      task.readOnly ||
+      task.verificationOnly ||
+      task.action === "verify" ||
+      (task.surface !== "ui" && task.surface !== "game")
+    ) {
+      return task;
+    }
+    const files = taskTargetFiles(analysis, task);
+    if (files.length === 0 || files.length > 3) return task;
+    changed = true;
+    return {
+      ...task,
+      effort: "simple" as const,
+      role: "fast" as const,
+      updatedAt: nowIso(),
+    };
+  });
+  return changed ? { ...queue, tasks, updatedAt: nowIso() } : queue;
 }
 
 function lockKey(file: string): string {
@@ -3396,6 +3429,10 @@ ${collapsed.tasks[0].checklist
       emit({ type: "task", queue });
     }
   }
+
+  queue = tightenLocalizedTaskEffort(queue, analysis, intent);
+  queue = await saveQueue(analysis.rootPath, queue);
+  emit({ type: "task", queue });
 
   const readOnlyRequest = workspaceMode === "ask" || workspaceMode === "research";
   const questionGoal =
