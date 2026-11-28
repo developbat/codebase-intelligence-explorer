@@ -343,6 +343,31 @@ test("visual shape/placement requests classify and require rendered geometry evi
     },
   ];
   assert.equal(isGeometryEvidenceCheck(geometryStep[0]), true);
+  assert.equal(
+    isGeometryEvidenceCheck({
+      ...geometryStep[0],
+      args: {
+        steps: [
+          {
+            action: "eval",
+            value:
+              "JSON.stringify(document.querySelector('#inventory').getBoundingClientRect())",
+          },
+          { action: "expectText", selector: "#result", text: "left" },
+        ],
+      },
+    }),
+    true,
+  );
+  assert.equal(
+    isGeometryEvidenceCheck({
+      ...geometryStep[0],
+      args: { steps: [] },
+      observation:
+        "PASS #18 eval: Page script result: layoutOk=true fontSize=80px counterW=52 btnH=42 gap=16 stored=0",
+    }),
+    true,
+  );
   const accepted = noChangeCompletionEvidence(
     task,
     {
@@ -796,6 +821,10 @@ test("unverified Turkish summaries count as blockers", () => {
   );
   assert.equal(
     summaryReportsBlocker("Tüm davranışlar doğrulandı; değişiklik gerekmedi."),
+    false,
+  );
+  assert.equal(
+    summaryReportsBlocker("Yenileme notu bloker değil; davranış doğrulandı."),
     false,
   );
   assert.equal(summaryReportsBlocker("The feature is unverified; no proof collected."), true);

@@ -426,6 +426,42 @@ test("a smoke browser check does not prove maze generation, fog reveal or wall b
   ]);
 });
 
+test("ordinary Turkish visibility copy does not trigger a fog-reveal evidence rule", () => {
+  const task = {
+    id: "task-1",
+    title: "sayaç uygulaması yap",
+    detail: "",
+    acceptance:
+      "Sayaç değeri görünür, üç düğme görünür ve sayfa yenilenince değer korunur.",
+    status: "done",
+    effort: "standard",
+    role: "main",
+    dependsOn: [],
+    attempts: 1,
+    changedFiles: ["index.html", "styles.css", "app.js"],
+    commands: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:01:00.000Z",
+  } as never;
+  const result = {
+    changedFiles: ["index.html", "styles.css", "app.js"],
+    steps: [
+      step({
+        args: {
+          steps: [
+            { action: "click", selector: "#increment" },
+            { action: "expectText", selector: "#counter", text: "1" },
+          ],
+        },
+        observation: "PASS #1 click PASS #2 #counter is 1",
+      }),
+    ],
+  };
+  const evidence = taskBehaviorEvidence(task, result as never, true);
+  assert.equal(evidence.ok, true);
+  assert.deepEqual(evidence.missing, []);
+});
+
 test("a behavior-bound check proves wall breaking when energy changes", () => {
   const task = {
     id: "task-1",

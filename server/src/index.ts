@@ -3099,6 +3099,8 @@ app.post("/api/projects/:id/ai/loop/stream", async (req, res) => {
               : undefined,
         tokenBudget: Number(req.body?.tokenBudget) || undefined,
         costBudgetUsd: Number(req.body?.costBudgetUsd) || undefined,
+        runTokenBudget: Number(req.body?.runTokenBudget) || undefined,
+        runCostBudgetUsd: Number(req.body?.runCostBudgetUsd) || undefined,
         intent,
         intentUsage: intentTokenUsage,
         intentCostUsd: intentCostUsd,

@@ -161,6 +161,9 @@ export interface ProjectTaskLoopOptions {
   workspaceMode?: "ask" | "plan" | "build" | "research";
   tokenBudget?: number;
   costBudgetUsd?: number;
+  /** Budget for the whole loop run; stops starting new tasks when reached. */
+  runTokenBudget?: number;
+  runCostBudgetUsd?: number;
   maxTasks?: number;
   maxMinutes?: number;
   provider?: string;

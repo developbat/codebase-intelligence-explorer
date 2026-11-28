@@ -158,6 +158,22 @@ function addUsage(total: AiTokenUsage, next?: AiTokenUsage): AiTokenUsage {
   };
 }
 
+function stageUsageTotals(stages: ProjectTaskQueue["stageUsage"]): {
+  tokens: number;
+  costUsd: number;
+} {
+  const total = [
+    stages?.intent,
+    stages?.diagnosis,
+    stages?.planner,
+    stages?.planReview,
+    stages?.agent,
+    stages?.reviewer,
+    stages?.verify?.tokens,
+  ].reduce((sum, usage) => sum + (usage?.totalTokens ?? 0), 0);
+  return { tokens: total, costUsd: stages?.costUsd ?? 0 };
+}
+
 function extractJson(text: string): unknown {
   const cleaned = text
     .replace(/^```(?:json)?\s*/i, "")
@@ -1139,8 +1155,12 @@ export function reviewFileExcerpt(content: string, max = 3_000): string {
 }
 
 export function summaryReportsBlocker(summary: string): boolean {
+  // "Not a blocker / bloker değil" is a completion note, not a blocker.
+  const cleaned = summary
+    .replace(/\b(?:bloker|blocker|blockers)\s+(?:değil|yok)\b/gi, " ")
+    .replace(/\bno (?:blocker|blockers)\b/gi, " ");
   return /\b(blocker|blocked|cannot|can't|unable to|not present|does not appear|missing|failed to|verification failed|could not|not verified|unverified|unproven|not proven|incomplete|did not verify)\b|yapılamadı|başarısız|engellendi|eksik|bulunamadı|doğrulanmadı|doğrulanamadı|doğrulanamayan|kanıtlanamadı|kanıtlanmadı|kanıtlanamayan|test edilmedi|çalıştırılmadı|calistirilmadi|kabul edilmedi|tamamlanamadı|bloker/i.test(
-    summary,
+    cleaned,
   );
 }
 
@@ -1756,7 +1776,7 @@ function taskInstruction(
       : "",
     extractionTask ? "" : "Do not re-read files already fully read by a previous task unless the current task needs exact content after a change.",
     extractionTask ? "" : "Batch up to 4 independent read-only calls in one reply (read_file, find_in_file, search_code, list_files). One context round-trip per batch instead of one per read.",
-    extractionTask ? "" : "Put all UI assertions into one browser_check call (up to 6 steps). Run the verification command once after the final edit; do not repeat a successful check unless code changed.",
+    extractionTask ? "" : "Put all UI assertions into one browser_check call (up to 12 steps). Each call starts a fresh browser context, so localStorage does not carry across calls: put reset/seed state, clicks, the reload step and every assertion in the same call. Use the reload step (not location.reload inside eval). Run the verification command once after the final edit; do not repeat a successful check unless code changed.",
     extractionTask ? "" : "Do not create .cie/agent/checks or .cie/agent/scenarios files for a one-off verification; use the existing tests and browser_check.",
     extractionTask ? "" : "Do not add window.__debug/test hooks or test-only globals to runtime code. Verify with browser_check eval on existing state/data or DOM/canvas observations; if a value is not reachable, observe the rendered result instead of changing production code for the test.",
     extractionTask ? "" : "Before the first edit, search for the exact feature name, symbol or label. If it already exists, verify presence + shape + placement + acceptance with file:line and rendered evidence before finishing; a selector, icon constant or element id alone is not proof.",
@@ -2137,9 +2157,8 @@ export function isGeometryEvidenceCheck(step: AiAgentStep): boolean {
     : [];
   const hasGeometryEval = steps.some((item) => {
     if (String(item.action ?? "") !== "eval") return false;
-    const script = String(item.script ?? "");
     return /getBoundingClientRect|getClientRects|getImageData|offsetLeft|offsetTop|offsetWidth|offsetHeight|clientWidth|clientHeight|toDataURL/i.test(
-      script,
+      evalScriptText(item),
     );
   });
   const hasAssertion =
@@ -2154,8 +2173,12 @@ export function isGeometryEvidenceCheck(step: AiAgentStep): boolean {
     );
   if (hasGeometryEval && hasAssertion) return true;
   const observation = step.observation ?? "";
+  // Run journals truncate long browser args, so a later geometry eval may be
+  // missing from args while its measured values remain in the observation.
   return (
-    /getBoundingClientRect|getImageData|bounding box|pixel|canvas/i.test(observation) &&
+    /getBoundingClientRect|getImageData|getClientRects|bounding box|pixel|canvas|fontSize=|font-size=|counterW=|btnH=|gap\w*=|overlap=|offsetWidth|offsetHeight|clientWidth|clientHeight/i.test(
+      observation,
+    ) &&
     /expectText|expectValue|expectVisible|expectCount|expectStable|PASS/i.test(observation)
   );
 }
@@ -2218,6 +2241,13 @@ function evalHasAssertion(item: Record<string, unknown>): boolean {
   );
 }
 
+/** Browser eval steps accept `script`, `code` or `value`; inspect all forms. */
+function evalScriptText(item: Record<string, unknown>): string {
+  return [item.script, item.code, item.value]
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    .join("\n");
+}
+
 /** A real behavior assertion in the same check (visibility alone is not enough). */
 function hasBehaviorAssertion(steps: Record<string, unknown>[]): boolean {
   return steps.some((item) => {
@@ -2238,7 +2268,7 @@ export function isSpawnPlacementEvidenceCheck(step: AiAgentStep): boolean {
   const steps = browserCheckSteps(step);
   const probeItem = steps.find((item) => {
     if (String(item.action ?? "") !== "eval") return false;
-    const script = String(item.script ?? "");
+    const script = evalScriptText(item);
     return (
       /rewards?|collectible|pickup|pellet|gem|blue|ball|mavi|top|item/i.test(script) &&
       /isWall|reachable|walkable|BFS|path|duvar|geçilebilir|hareket|map|floor|zemin/i.test(script)
@@ -2268,7 +2298,7 @@ export function isRemovalEvidenceCheck(step: AiAgentStep): boolean {
   );
   const selectorAbsentEval = steps.some((item) => {
     if (String(item.action ?? "") !== "eval") return false;
-    const script = String(item.script ?? "");
+    const script = evalScriptText(item);
     const checksAbsence =
       /querySelector(?:All)?\s*\(|getElementById|getElementsBy/i.test(script) &&
       /null|undefined|length\s*===?\s*0|!\s*document|===?\s*0/i.test(script);
@@ -2276,7 +2306,7 @@ export function isRemovalEvidenceCheck(step: AiAgentStep): boolean {
   });
   const hiddenOnly = steps.some((item) =>
     /hidden|display\s*:\s*none|visibility\s*:\s*hidden/i.test(
-      `${item.script ?? ""} ${item.expectText ?? ""}`,
+      `${evalScriptText(item)} ${item.expectText ?? ""}`,
     ),
   );
   if ((countZero || selectorAbsentEval) && !hiddenOnly) return true;
@@ -2298,7 +2328,7 @@ export function isRandomStartEvidenceCheck(step: AiAgentStep): boolean {
   const probeItem = steps.find(
     (item) =>
       String(item.action ?? "") === "eval" &&
-      /LEVELS|level|start|restart|Math\.random|bölüm/i.test(String(item.script ?? "")),
+      /LEVELS|level|start|restart|Math\.random|bölüm/i.test(evalScriptText(item)),
   );
   if (probeItem && (evalHasAssertion(probeItem) || hasBehaviorAssertion(steps))) {
     return true;
@@ -2377,7 +2407,10 @@ const BEHAVIOR_EVIDENCE_RULES: {
   {
     id: "fog-reveal",
     label: "fog / explored reveal",
-    task: /\b(?:fog|explored|reveal|keşif|görün|minimap)\b|alt kademe/i,
+    // "görünür" (visible) is ordinary UI copy, not a fog/exploration request.
+    // Require a fog/reveal term so a Turkish visibility sentence does not force
+    // a bogus fog-evidence check on every UI task.
+    task: /\b(?:fog|explored|reveal|minimap|keşif|görünürlük)\b|alt kademe/i,
     proof: /\b(?:explored|reveal|fog|minimap|harita|keşif|görün)\b/i,
     action: /\b(?:reveal|explored|keşf|açıl|görün|farklı)\b/i,
   },
@@ -2689,10 +2722,10 @@ export function splitGoalSections(goal: string, verification?: string): ProjectT
 
 const BUILD_SESSION_MAX_FILES = 12;
 const BUILD_SESSION_MAX_BYTES = 40_000;
-// Step-by-step execution is the default: each plan task gets its own agent run,
-// visible progress and its own budget. Set CIE_BUILD_SESSION=1 to opt back into
-// the older "one session for all small-project tasks" optimization.
-const BUILD_SESSION_ENABLED = process.env.CIE_BUILD_SESSION === "1";
+// A small greenfield project is cheaper and no less verifiable as one build
+// session: one focused context, one end-to-end check, one budget. Set
+// CIE_BUILD_SESSION=0 to force one agent run per planned task instead.
+const BUILD_SESSION_ENABLED = process.env.CIE_BUILD_SESSION !== "0";
 
 export function isSmallProjectForBuildSession(analysis: AnalysisResult): boolean {
   const files = analysis.files.filter(
@@ -3732,6 +3765,19 @@ ${collapsed.tasks[0].checklist
   emit({ type: "start", provider: main.id, model: main.model });
   emit({ type: "task", queue });
 
+  const runStartUsage = stageUsageTotals(queue.stageUsage);
+  let runBudgetStopped = false;
+  let runBudgetLogged = false;
+  const runBudgetReached = (): { tokens: number; costUsd: number } | null => {
+    const current = stageUsageTotals(queue?.stageUsage);
+    const tokens = Math.max(0, current.tokens - runStartUsage.tokens);
+    const costUsd = Math.max(0, current.costUsd - runStartUsage.costUsd);
+    const tokenReached =
+      options.runTokenBudget !== undefined && tokens >= options.runTokenBudget;
+    const costReached =
+      options.runCostBudgetUsd !== undefined && costUsd >= options.runCostBudgetUsd;
+    return tokenReached || costReached ? { tokens, costUsd } : null;
+  };
   const startedAt = Date.now();
   const maxTasks = Math.max(1, Math.min(20, options.maxTasks ?? DEFAULT_MAX_TASKS));
   const maxMs = Math.max(1, options.maxMinutes ?? DEFAULT_MAX_MINUTES) * 60_000;
@@ -3790,8 +3836,27 @@ ${collapsed.tasks[0].checklist
       task.detail.length < 3_500 &&
       taskTargetFiles(analysis, task).length <= 1;
     const defaultBudget = taskBudgetForEffort(budgetEffort);
-    const tokenBudget = options.tokenBudget ?? defaultBudget.tokens;
-    const costBudgetUsd = options.costBudgetUsd ?? defaultBudget.costUsd;
+    const runSpent = stageUsageTotals(queue.stageUsage);
+    const runTokensSpent = Math.max(0, runSpent.tokens - runStartUsage.tokens);
+    const runCostSpent = Math.max(0, runSpent.costUsd - runStartUsage.costUsd);
+    const runRemainingTokens =
+      options.runTokenBudget !== undefined
+        ? Math.max(1_000, options.runTokenBudget - runTokensSpent)
+        : undefined;
+    const runRemainingCost =
+      options.runCostBudgetUsd !== undefined
+        ? Math.max(0.001, options.runCostBudgetUsd - runCostSpent)
+        : undefined;
+    const taskTokenBudget = options.tokenBudget ?? defaultBudget.tokens;
+    const taskCostBudget = options.costBudgetUsd ?? defaultBudget.costUsd;
+    const tokenBudget =
+      runRemainingTokens !== undefined
+        ? Math.min(taskTokenBudget, runRemainingTokens)
+        : taskTokenBudget;
+    const costBudgetUsd =
+      runRemainingCost !== undefined
+        ? Math.min(taskCostBudget, runRemainingCost)
+        : taskCostBudget;
     queue = markTask(queue, task.id, {
       status: "in_progress",
       startedAt: nowIso(),
@@ -4072,8 +4137,8 @@ ${collapsed.tasks[0].checklist
     Boolean(queue?.tasks.some((task) => task.status === "pending" && seenTasks.has(task.id)));
   while (
     activeRuns.size > 0 ||
-    pendingRetry() ||
-    (executedCount < maxTasks && Date.now() - startedAt < maxMs)
+    (!runBudgetStopped &&
+      (pendingRetry() || (executedCount < maxTasks && Date.now() - startedAt < maxMs)))
   ) {
     if (signal?.aborted) {
       queue = await saveQueue(analysis.rootPath, { ...queue, status: "stopped" });
@@ -4086,6 +4151,28 @@ ${collapsed.tasks[0].checklist
     // disjoint files can proceed together.
     if (Date.now() - startedAt < maxMs) {
       while (activeRuns.size < maxParallel && Date.now() - startedAt < maxMs) {
+        const used = runBudgetReached();
+        if (used) {
+          runBudgetStopped = true;
+          if (!runBudgetLogged) {
+            runBudgetLogged = true;
+            emit({
+              type: "log",
+              entry: {
+                id: `log-${Date.now()}-run-budget`,
+                at: nowIso(),
+                level: "warn",
+                label: "Run budget reached",
+                detail: `${used.tokens.toLocaleString()} tokens${
+                  options.runTokenBudget !== undefined
+                    ? ` of ${options.runTokenBudget.toLocaleString()}`
+                    : ""
+                }${used.costUsd > 0 ? ` · ${formatUsd(used.costUsd)}` : ""}. No new tasks will start; running tasks finish.`,
+              },
+            });
+          }
+          break;
+        }
         const allowNew = executedCount < maxTasks;
         if (!allowNew && !pendingRetry()) break;
         let nextTask = nextSchedulableTask(allowNew);
@@ -5414,6 +5501,9 @@ ${collapsed.tasks[0].checklist
   const stages = queue.stageUsage;
   if (stages) {
     const tokens = (usage: { totalTokens: number } | undefined) => usage?.totalTokens ?? 0;
+    const runTotals = stageUsageTotals(stages);
+    const runTokens = Math.max(0, runTotals.tokens - runStartUsage.tokens);
+    const runCost = Math.max(0, runTotals.costUsd - runStartUsage.costUsd);
     emit({
       type: "log",
       entry: {
@@ -5421,9 +5511,11 @@ ${collapsed.tasks[0].checklist
         at: nowIso(),
         level: "info",
         label: "Stage cost",
-        detail: `intent ${tokens(stages.intent)} · planner ${tokens(stages.planner)} · planReview ${tokens(stages.planReview)} · agent ${tokens(stages.agent)} · reviewer ${tokens(stages.reviewer)} tokens · verify ${stages.verify?.checks ?? 0} checks/${stages.verify?.durationMs ?? 0}ms${
-          stages.costUsd ? ` · ${formatUsd(stages.costUsd)}` : ""
-        }`,
+        detail: `intent ${tokens(stages.intent)} · planner ${tokens(stages.planner)} · planReview ${tokens(stages.planReview)} · agent ${tokens(stages.agent)} · reviewer ${tokens(stages.reviewer)} tokens · verify ${stages.verify?.checks ?? 0} checks/${stages.verify?.durationMs ?? 0}ms · run ${runTokens.toLocaleString()} tokens${
+          options.runTokenBudget !== undefined
+            ? `/${options.runTokenBudget.toLocaleString()}`
+            : ""
+        }${runCost > 0 ? ` · ${formatUsd(runCost)}` : ""}${runBudgetStopped ? " · budget stopped new tasks" : ""}`,
       },
     });
   }
