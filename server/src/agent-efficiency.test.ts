@@ -16,6 +16,7 @@ import {
   taskLooksLikeInspection,
   taskLooksLikeVerification,
   taskLooksLikeWrite,
+  mergeOverlappingTasks,
   reconcileVerifiedTasks,
   summaryAllowsNoChanges,
   summaryClaimsAlreadyPresent,
@@ -140,6 +141,52 @@ test("verified no-change summaries are accepted as completion", () => {
 });
 
 
+
+test("same-file planner tasks merge into one focused task", () => {
+  const analysis = {
+    projectName: "demo",
+    rootPath: "/tmp/demo",
+    files: [
+      { path: "index.html", bytes: 10 },
+      { path: "styles.css", bytes: 10 },
+      { path: "app.js", bytes: 10 },
+    ],
+    symbols: [],
+    nodes: [],
+    edges: [],
+  } as never;
+  const task = (id: string, title: string, detail: string) => ({
+    id,
+    title,
+    detail,
+    acceptance: `${title} verified.`,
+    status: "pending",
+    effort: "standard",
+    role: "main",
+    action: "update",
+    surface: "ui",
+    dependsOn: [],
+    attempts: 0,
+    changedFiles: [],
+    commands: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const queue = {
+    goal: "todo",
+    status: "pending",
+    tasks: [
+      task("task-1", "Style the list", "Edit styles.css for the list layout."),
+      task("task-2", "Style completed rows", "Edit styles.css for completed rows."),
+      task("task-3", "Wire app.js", "Edit app.js for persistence."),
+    ],
+  } as never;
+  const merged = mergeOverlappingTasks(queue, analysis);
+  assert.equal((merged as unknown as { tasks: unknown[] }).tasks.length, 2);
+  const first = (merged as unknown as { tasks: { title: string; detail: string }[] }).tasks[0];
+  assert.match(first.detail, /list layout/);
+  assert.match(first.detail, /completed rows/);
+});
 test("verified tasks are reconciled out of failed/blocked states", () => {
   const base = {
     id: "task-1",

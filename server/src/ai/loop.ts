@@ -1221,6 +1221,55 @@ export function taskTargetFiles(
   return [...found].slice(0, 8);
 }
 
+export function mergeOverlappingTasks(
+  queue: ProjectTaskQueue,
+  analysis: AnalysisResult,
+): ProjectTaskQueue {
+  const merged: ProjectTask[] = [];
+  for (const task of queue.tasks) {
+    if (task.readOnly || task.verificationOnly || task.action === "verify") {
+      merged.push(task);
+      continue;
+    }
+    const files = new Set(taskTargetFiles(analysis, task));
+    if (files.size === 0) {
+      merged.push(task);
+      continue;
+    }
+    const index = merged.findIndex((candidate) => {
+      if (candidate.readOnly || candidate.verificationOnly || candidate.action === "verify") {
+        return false;
+      }
+      if (candidate.surface !== task.surface) return false;
+      const other = taskTargetFiles(analysis, candidate);
+      if (other.length === 0) return false;
+      const shared = other.filter((file) => files.has(file));
+      if (shared.length === 0) return false;
+      const union = new Set([...other, ...files]);
+      return union.size <= 3;
+    });
+    if (index < 0) {
+      merged.push(task);
+      continue;
+    }
+    const previous = merged[index];
+    merged[index] = {
+      ...previous,
+      title: `${previous.title} + ${task.title}`.slice(0, 180),
+      detail: `${previous.detail}\n\n${task.detail}`.slice(0, 4_000),
+      acceptance: [previous.acceptance, task.acceptance].filter(Boolean).join("\n\n").slice(0, 2_000),
+      changedFiles: [...new Set([...previous.changedFiles, ...task.changedFiles])],
+      commands: [...new Set([...previous.commands, ...task.commands])],
+      dependsOn: [...new Set([...previous.dependsOn, ...task.dependsOn])].filter(
+        (dependency) => dependency !== task.id,
+      ),
+      updatedAt: nowIso(),
+    };
+  }
+  if (merged.length === queue.tasks.length) return queue;
+  return { ...queue, tasks: merged, updatedAt: nowIso() };
+}
+
 function tightenLocalizedTaskEffort(
   queue: ProjectTaskQueue,
   analysis: AnalysisResult,
@@ -3470,6 +3519,22 @@ ${collapsed.tasks[0].checklist
     }
   }
 
+  const beforeMerge = queue.tasks.length;
+  if (plannedNow) queue = mergeOverlappingTasks(queue, analysis);
+  if (queue.tasks.length !== beforeMerge) {
+    emit({
+      type: "log",
+      entry: {
+        id: `log-${Date.now()}-merge-tasks`,
+        at: nowIso(),
+        level: "info",
+        label: "Merged overlapping tasks",
+        detail: `${beforeMerge} tasks → ${queue.tasks.length}; same-file behaviors run in one focused task.`,
+      },
+    });
+    queue = await saveQueue(analysis.rootPath, queue);
+    emit({ type: "task", queue });
+  }
   queue = tightenLocalizedTaskEffort(queue, analysis, intent);
   queue = await saveQueue(analysis.rootPath, queue);
   emit({ type: "task", queue });
