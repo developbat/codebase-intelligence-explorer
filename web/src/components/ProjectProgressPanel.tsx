@@ -35,6 +35,7 @@ interface ProjectProgressPanelProps {
   queue: ProjectTaskQueue | null;
   history?: ProjectTaskHistoryEntry[];
   busy?: boolean;
+  runActive?: boolean;
   onRefresh: () => void;
   onClose: () => void;
   onRetryFailed?: () => void;
@@ -169,6 +170,7 @@ export function ProjectProgressPanel({
   queue,
   history = [],
   busy = false,
+  runActive = false,
   onRefresh,
   onClose,
   onRetryFailed,
@@ -191,6 +193,7 @@ export function ProjectProgressPanel({
   const [planContent, setPlanContent] = useState("");
   const [planBusy, setPlanBusy] = useState(false);
   useEffect(() => {
+    if (tab !== "plan") return;
     let cancelled = false;
     setPlanBusy(true);
     void api.plans
@@ -219,7 +222,7 @@ export function ProjectProgressPanel({
     return () => {
       cancelled = true;
     };
-  }, [analysis.id]);
+  }, [analysis.id, tab, queue?.updatedAt, busy, runActive]);
   useEffect(() => {
     if (tab !== "brain" || brain) return;
     let cancelled = false;
@@ -313,6 +316,10 @@ export function ProjectProgressPanel({
   }, [tasks]);
 
   const total = tasks.length;
+  const coverage = queue?.planMeta?.coverage;
+  const coveredCount = coverage
+    ? coverage.items.filter((item) => item.coveredBy.length > 0).length
+    : 0;
   const percent = total === 0 ? 0 : Math.round((done.length / total) * 100);
   const languages = Object.keys(analysis.languages ?? {})
     .slice(0, 3)
@@ -943,8 +950,65 @@ export function ProjectProgressPanel({
         </div>
       ) : (
         <div className="pp-plan">
+          {tasks.length > 0 ? (
+            <section className="pp-current-plan">
+              <div className="pp-current-plan-head">
+                <div>
+                  <strong>{t("Current task plan")}</strong>
+                  <small>
+                    {queue?.planMeta?.requirements?.length
+                      ? queue.planMeta.requirements.join(" · ")
+                      : queue?.goal ?? ""}
+                  </small>
+                </div>
+                <b>
+                  {done.length}/{tasks.length}
+                </b>
+              </div>
+              {coverage ? (
+                <div className={`task-queue-coverage ${coverage.missing.length > 0 ? "is-warning" : "is-ok"}`}>
+                  <span>
+                    {t("Coverage")}: <b>{coveredCount}/{coverage.items.length}</b>
+                  </span>
+                  {coverage.missing.length > 0 ? (
+                    <details>
+                      <summary>
+                        {coverage.missing.length} {t("missing")}
+                      </summary>
+                      <ul>
+                        {coverage.missing.slice(0, 8).map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="pp-plan-items">
+                {tasks.map((task) => (
+                  <details key={task.id} open={task.status === "in_progress"}>
+                    <summary>
+                      <strong>{task.title}</strong>
+                      <small className={`is-${task.status}`}>{t(task.status)}</small>
+                    </summary>
+                    <p>{task.detail}</p>
+                    {task.acceptance ? (
+                      <p>
+                        <b>{t("Acceptance")}:</b> {task.acceptance}
+                      </p>
+                    ) : null}
+                  </details>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           {plans.length > 0 ? (
-            <>
+            <section className="pp-saved-plan">
+              <div className="pp-current-plan-head">
+                <strong>{t("Saved plans")}</strong>
+                <small>{plans.length}</small>
+              </div>
               <select
                 value={planName}
                 disabled={planBusy}
@@ -973,14 +1037,16 @@ export function ProjectProgressPanel({
                   <strong>{planBusy ? t("Loading…") : t("No plan content")}</strong>
                 </div>
               )}
-            </>
-          ) : (
+            </section>
+          ) : null}
+
+          {tasks.length === 0 && plans.length === 0 ? (
             <div className="pp-todos-empty">
               <FileText size={17} />
               <strong>{t("No saved plan yet")}</strong>
               <span>{t("Use Plan mode to inspect the project and save a plan.")}</span>
             </div>
-          )}
+          ) : null}
         </div>
       )}
     </div>

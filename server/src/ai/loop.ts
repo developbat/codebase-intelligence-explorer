@@ -2415,13 +2415,7 @@ function aggregateResult(
     commands.length > 0 ? `- Commands: ${commands.map((command) => `\`${command}\``).join(", ")}` : "",
     planPath ? `- Plan: \`${planPath}\`` : "",
     "",
-    "### Tasks",
-    ...queue.tasks.map(
-      (task) =>
-        `- ${task.status === "done" ? "✅" : task.status === "failed" ? "❌" : task.status === "blocked" ? "⏸" : "⏳"} \`${task.id}\` ${task.title} · ${task.role}/${task.effort}${
-          task.resultSummary ? ` — ${task.resultSummary}` : ""
-        }`,
-    ),
+    "The full task plan, per-task status and verification evidence are in the Progress tab.",
   ].filter(Boolean);
 
   return {
@@ -2547,6 +2541,10 @@ export function splitGoalSections(goal: string, verification?: string): ProjectT
 
 const BUILD_SESSION_MAX_FILES = 12;
 const BUILD_SESSION_MAX_BYTES = 40_000;
+// Step-by-step execution is the default: each plan task gets its own agent run,
+// visible progress and its own budget. Set CIE_BUILD_SESSION=1 to opt back into
+// the older "one session for all small-project tasks" optimization.
+const BUILD_SESSION_ENABLED = process.env.CIE_BUILD_SESSION === "1";
 
 export function isSmallProjectForBuildSession(analysis: AnalysisResult): boolean {
   const files = analysis.files.filter(
@@ -3347,6 +3345,7 @@ export async function runProjectLoop(
   // Phase 1 orchestration: one build session for a small/medium project.
   // The plan tasks become a checklist; they are not separate agent sessions.
   if (
+    BUILD_SESSION_ENABLED &&
     plannedNow &&
     workspaceMode === "build" &&
     queue &&
@@ -3769,8 +3768,11 @@ ${collapsed.tasks[0].checklist
         activeFile: options.activeFile,
         provider: taskConfig.id,
         model: taskConfig.model,
-        workspaceMode: inspectionRun ? "ask" : workspaceMode,
-        mode: inspectionRun ? "ask" : "auto",
+        // Plan mode must reach the agent as "plan" even when the plan request
+        // looks like an inspection; otherwise the plan artifact is never saved.
+        workspaceMode:
+          workspaceMode === "plan" ? "plan" : inspectionRun ? "ask" : workspaceMode,
+        mode: workspaceMode === "plan" ? "auto" : inspectionRun ? "ask" : "auto",
         allowWrite: options.allowWrite === true && !inspectionRun && !extractionTask,
         allowCommands: options.allowCommands === true && !inspectionRun && !extractionTask,
         language: options.language,

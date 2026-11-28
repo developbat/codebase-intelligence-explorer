@@ -27046,3 +27046,123 @@ button.canvas-stat {
   padding-left: 14px;
   color: #9fb3cc;
 }
+
+.studio-user-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 7px;
+  background: rgba(148, 163, 184, 0.1);
+  color: #9fb3cc;
+}
+
+.studio-user-status.is-running {
+  color: #8ec5ff;
+}
+
+.studio-user-status.is-done {
+  color: #8ed3b6;
+}
+
+.studio-user-status.is-stopped {
+  color: #f0b46a;
+}
+
+.studio-user-status.is-failed {
+  color: #e59aa6;
+}
+
+.studio-footer-tabs button.is-live::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin-left: 3px;
+  border-radius: 999px;
+  background: #f0b46a;
+  animation: cie-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes cie-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.pp-current-plan,
+.pp-saved-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pp-current-plan-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pp-current-plan-head div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pp-current-plan-head strong {
+  color: #dbe7f7;
+  font-size: 9px;
+}
+
+.pp-current-plan-head small {
+  color: var(--muted-2);
+  font-size: 7.5px;
+}
+
+.pp-current-plan-head b {
+  color: #8ed3b6;
+  font-size: 9px;
+}
+
+.pp-plan-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pp-plan-items details {
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.025);
+}
+
+.pp-plan-items summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.pp-plan-items summary strong {
+  font-size: 8px;
+  color: #cfe0f5;
+}
+
+.pp-plan-items summary small {
+  font-size: 7px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-2);
+}
+
+.pp-plan-items p {
+  margin: 4px 0 0;
+  color: #9fb3cc;
+  font-size: 8px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}

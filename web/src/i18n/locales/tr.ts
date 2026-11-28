@@ -2141,6 +2141,8 @@ export const tr: Dictionary = {
   "Could not create the test file": "Test dosyası oluşturulamadı",
   "Running": "Çalışıyor",
   "Stopped": "Durduruldu",
+  "Working…": "Çalışıyor…",
+  "Current task plan": "Mevcut görev planı",
   "URL": "Adres",
   "Open in Preview": "Önizlemede aç",
   "Show command input": "Komut girişini göster",

@@ -158,9 +158,7 @@ import { modelSupportsStudio } from "../../../shared/modelCapabilities";
 import { updateStudioPrefs, useStudioPrefs } from "../lib/prefs";
 import { AgentPermissionDialog } from "./AgentPermissionDialog";
 import type { SettingsTab } from "./SettingsScreen";
-import { AgentPlanCard } from "./AgentPlanCard";
 import { ShellTerminalView } from "./ShellTerminalView";
-import { TaskQueueCard } from "./TaskQueueCard";
 import { LibraryPicker } from "./LibraryPicker";
 import type {
   ProjectTaskHistoryEntry,
@@ -329,62 +327,6 @@ function languageExtension(filePath: string) {
 function agentStepTarget(step: AiAgentStep): string {
   const value = step.args.path ?? step.args.query ?? step.args.command;
   return typeof value === "string" ? value : "";
-}
-
-const MOOD_ACTIONS: Record<string, string> = {
-  search_code: "searching",
-  find_in_file: "searching",
-  find_symbols: "searching",
-  count_matches: "searching",
-  project_search: "searching",
-  search_document: "searching",
-  search_notes: "searching",
-  search_conversations: "searching",
-  list_items: "searching",
-  read_file: "reading",
-  read_symbol: "reading",
-  read_document: "reading",
-  read_note: "reading",
-  list_files: "reading",
-  json_query: "reading",
-  sqlite_query: "reading",
-  csv_query: "reading",
-  git_blame: "reading",
-  git_info: "reading",
-  diagnostics: "reading",
-  lsp_hover: "reading",
-  lsp_completion: "reading",
-  write_file: "editing",
-  replace_in_file: "editing",
-  replace_many: "editing",
-  append_text: "editing",
-  rename_path: "editing",
-  delete_file: "editing",
-  format_file: "editing",
-  placeholder_asset: "editing",
-  transform_image: "editing",
-  convert_document: "editing",
-  run_command: "running",
-  install_toolchain: "running",
-  run_project_tool: "running",
-  run_skill_script: "running",
-  compress_video: "running",
-  browser_check: "testing",
-  run_test_scenario: "testing",
-  game_check: "testing",
-  graphic_check: "testing",
-  mobile_check: "testing",
-  mobile_screenshot: "testing",
-  mobile_logs: "testing",
-  install_mobile_app: "testing",
-  launch_mobile_app: "testing",
-  boot_mobile_device: "testing",
-  open_mobile_url: "testing",
-  finish: "finishing",
-};
-
-function agentMoodForAction(action: string): string {
-  return MOOD_ACTIONS[action] ?? (action === "invalid" ? "thinking" : "working");
 }
 
 const FILE_TEMPLATES = [
@@ -865,6 +807,7 @@ export function CodeStudio({
     role: "user" | "assistant";
     content: string;
     note?: boolean;
+    status?: "running" | "stopped" | "failed" | "done";
     evidence?: { path: string; startLine?: number }[];
     steps?: AiAgentStep[];
     logs?: AiAgentLogEntry[];
@@ -901,7 +844,6 @@ export function CodeStudio({
   const [checkpointMessage, setCheckpointMessage] = useState<string | null>(null);
   const [progressRefreshing, setProgressRefreshing] = useState(false);
   const rightMoreRef = useRef<HTMLDetailsElement | null>(null);
-  const [dismissedQueueAt, setDismissedQueueAt] = useState<string | null>(null);
   const [clarification, setClarification] = useState<{
     request: ClarificationRequest;
     original: string;
@@ -916,7 +858,6 @@ export function CodeStudio({
     reason: string;
   } | null>(null);
   const lastIntentRef = useRef<IntentAnalysis | null>(null);
-  const [waitSeconds, setWaitSeconds] = useState(0);
   const chatLiveLogsRef = useRef<AiAgentLogEntry[]>([]);
   const lastIndexedChatRef = useRef<Record<string, string>>({});
   const chatHydratedRef = useRef(false);
@@ -1607,98 +1548,17 @@ export function CodeStudio({
   const activeSaved = activeFile ? savedContents[activeFile] ?? "" : "";
   const dirty = Boolean(activeFile && activeContent !== activeSaved);
   const activeLanguage = activeFile?.split(".").pop()?.toUpperCase() ?? "";
-
-  const liveTokens = chatLiveSteps.reduce(
-    (total, step) => total + (step.tokenUsage?.totalTokens ?? 0),
-    0,
-  );
   const checkGroups = [
     { label: t("Typecheck"), commands: analysis.tooling?.typecheckCommands ?? [] },
     { label: t("Lint"), commands: analysis.tooling?.lintCommands ?? [] },
     { label: t("Format check"), commands: analysis.tooling?.formatCommands ?? [] },
     { label: t("Build"), commands: analysis.tooling?.buildCommands ?? [] },
   ];
-  const liveStep = chatLiveSteps[chatLiveSteps.length - 1];
-  const liveLog = chatLiveLogs[chatLiveLogs.length - 1];
-  const liveActivity = (() => {
-    if (!chatBusy) return null;
-    const receiving = liveLog?.label.startsWith("Receiving response") === true;
-    if (liveStep && liveStep.ok === false && !receiving) {
-      return {
-        label: t("Retrying after a tool error…"),
-        target: agentStepTarget(liveStep),
-        mood: "error",
-      };
-    }
-    if (liveLog && (!liveStep || receiving || liveLog.level === "model")) {
-      const isModel = liveLog.level === "model";
-      return {
-        label: t(liveLog.label),
-        target: isModel
-          ? receiving
-            ? liveLog.detail ?? ""
-            : `${t("Waiting for model response")} · ${waitSeconds}s`
-          : liveLog.detail ?? "",
-        mood:
-          liveLog.level === "error"
-            ? "error"
-            : receiving
-              ? "writing"
-              : isModel
-                ? "thinking"
-                : "working",
-      };
-    }
-    if (!liveStep) {
-      return {
-        label: t("Understanding your request…"),
-        target: "",
-        mood: "thinking",
-      };
-    }
-    const target = agentStepTarget(liveStep);
-    const labels: Record<string, string> = {
-      list_files: t("Listing project files…"),
-      search_code: t("Searching the project…"),
-      read_file: t("Reading a file…"),
-      find_in_file: t("Searching inside a file…"),
-      count_matches: t("Counting matches…"),
-      json_query: t("Inspecting JSON…"),
-      find_symbols: t("Searching symbols…"),
-      sqlite_query: t("Querying SQLite…"),
-      csv_query: t("Querying CSV…"),
-      git_blame: t("Reading git blame…"),
-      write_file: t("Editing a file…"),
-      replace_in_file: t("Editing a file…"),
-      run_command: t("Running a command…"),
-      finish: t("Writing the answer…"),
-      invalid: t("Thinking…"),
-    };
-    return {
-      label: labels[liveStep.action] ?? t("Thinking…"),
-      target,
-      mood: liveStep.ok === false ? "error" : agentMoodForAction(liveStep.action),
-    };
-  })();
 
   useEffect(() => {
     const element = workflowScrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [chatMessages, chatLiveSteps, chatBusy, rightTab, chatLiveLogs]);
-
-  useEffect(() => {
-    if (!chatBusy) {
-      setWaitSeconds(0);
-      return;
-    }
-    const started = Date.now();
-    setWaitSeconds(0);
-    const timer = window.setInterval(
-      () => setWaitSeconds(Math.floor((Date.now() - started) / 1000)),
-      1_000,
-    );
-    return () => window.clearInterval(timer);
-  }, [chatBusy]);
 
   useEffect(() => {
     setPathOverrides({});
@@ -2782,20 +2642,6 @@ export function CodeStudio({
     return files.some((file) => /\.(?:html?|css|jsx?|tsx?|vue|svelte|php)$/i.test(file));
   }
 
-  function workspaceUpdateNote(files: string[], visual: boolean): string {
-    const shown = files.slice(0, 3).join(", ");
-    const more = files.length > 3 ? ` (+${files.length - 3})` : "";
-    return t(
-      "Files changed on disk: {files}. {preview} The code graph refreshes in the background; use the workspace banner when you want to reload the analysis. The workspace page itself was not reloaded.",
-      {
-        files: `${shown}${more}`,
-        preview: visual
-          ? t("The preview was refreshed in place.")
-          : t("The change report is ready in the right panel."),
-      },
-    );
-  }
-
   async function refreshChangeReport(openChanges = true) {
     setChangeReportBusy(true);
     setChangeReportError(null);
@@ -3185,6 +3031,19 @@ export function CodeStudio({
     });
   }
 
+  function setLastUserStatus(status: StudioChatMessage["status"]) {
+    setChatMessages((current) => {
+      for (let index = current.length - 1; index >= 0; index -= 1) {
+        if (current[index].role === "user" && !current[index].note) {
+          return current.map((message, messageIndex) =>
+            messageIndex === index ? { ...message, status } : message,
+          );
+        }
+      }
+      return current;
+    });
+  }
+
   async function askProject(
     question = chatInput,
     appendUser = true,
@@ -3208,7 +3067,7 @@ export function CodeStudio({
     const text = attachment
       ? `${baseText}${baseText ? "\n\n" : ""}Ek dosya: ${attachment.path}`
       : baseText;
-    const userMessage = { role: "user" as const, content: text };
+    const userMessage = { role: "user" as const, content: text, status: "running" as const };
     const sentAttachment = attachment;
     let history = chatMessages
       .filter((message) => !message.note)
@@ -3231,6 +3090,7 @@ export function CodeStudio({
     lastIntentRef.current = null;
     setIntentOpenIndex(null);
     setChatBusy(true);
+    if (!appendUser) setLastUserStatus("running");
     setChatError(null);
     setChatRetryQuestion(null);
     agentStopRequestedRef.current = false;
@@ -3262,7 +3122,6 @@ export function CodeStudio({
     const holder: { result: AiAgentResult | null } = { result: null };
     const useTaskLoop = true;
     setTaskQueue(null);
-    setDismissedQueueAt(null);
     setAgentChangeReport(null);
     setSelectedChangePath("");
 
@@ -3362,6 +3221,7 @@ export function CodeStudio({
       }
     } catch (requestError) {
       if (controller.signal.aborted && agentStopRequestedRef.current) {
+        setLastUserStatus("stopped");
         holder.result = {
           instruction: text,
           summary: t("Stopped by the user."),
@@ -3386,6 +3246,7 @@ export function CodeStudio({
         if (/failed to fetch|load failed|network|econnreset|terminated|connection/i.test(message)) {
           resumeTaskQueueSilently();
         } else {
+          setLastUserStatus("failed");
           setChatError(message);
           if (!runStarted) {
             restoreUnsentMessage();
@@ -3404,7 +3265,17 @@ export function CodeStudio({
 
     if (holder.result) {
       const result = holder.result;
-      setChatMessages((current) => [
+      const failedTasks =
+        result.taskQueue?.tasks.some(
+          (task) => task.status === "failed" || task.status === "blocked",
+        ) ?? false;
+      const stoppedByUser =
+        result.stoppedReason === "aborted" ||
+        /^stopped by the user\.?$/i.test(result.summary.trim());
+      setLastUserStatus(
+        stoppedByUser ? "stopped" : failedTasks ? "failed" : "done",
+      );
+      if (!stoppedByUser) setChatMessages((current) => [
         ...current,
         {
           role: "assistant",
@@ -3429,7 +3300,7 @@ export function CodeStudio({
           changedFiles: result.changedFiles,
         },
       ]);
-      if (result.changedFiles.length > 0) {
+      if (!stoppedByUser && result.changedFiles.length > 0) {
         const visual = isVisualChange(result.changedFiles);
         const destination = visual ? "preview" : "progress";
         await refreshAgentFiles(result.changedFiles);
@@ -3440,19 +3311,7 @@ export function CodeStudio({
         setRightTab(destination);
         if (visual) setPreviewKey((value) => value + 1);
         keepRightTabRef.current = true;
-        // Never start a full analysis/rescan here. It showed a blocking dark
-        // overlay and looked like a page reload. The file watcher refreshes the
-        // graph in the background; the info belongs in the conversation.
-        setChatMessages((current) => [
-          ...current,
-          {
-            role: "assistant",
-            model: t("Workspace"),
-            note: true,
-            content: workspaceUpdateNote(result.changedFiles, visual),
-            changedFiles: result.changedFiles,
-          },
-        ]);
+        // Progress and changed files live in the Progress tab, not the chat.
       }
     }
     setChatLiveSteps([]);
@@ -4147,9 +4006,6 @@ export function CodeStudio({
               const hasError =
                 workflowMessage.role === "assistant" &&
                 (workflowMessage.logs?.some((entry) => entry.level === "error") ?? false);
-              const previousUser = [...chatMessages.slice(0, index)]
-                .reverse()
-                .find((message) => message.role === "user");
               const modelUnavailable =
                 workflowMessage.role === "assistant" &&
                 /(?:error 410|end of life|no longer available|model .* unavailable)/i.test(
@@ -4216,6 +4072,38 @@ export function CodeStudio({
                             : t("Build")}
                     </span>
                   ) : null}
+                  {workflowMessage.role === "user" && workflowMessage.status ? (
+                    <span className={`studio-user-status is-${workflowMessage.status}`}>
+                      {workflowMessage.status === "running" ? (
+                        <Loader2 size={9} className="spin" />
+                      ) : workflowMessage.status === "stopped" ? (
+                        <Square size={8} />
+                      ) : workflowMessage.status === "failed" ? (
+                        <AlertTriangle size={9} />
+                      ) : (
+                        <CheckCircle2 size={9} />
+                      )}
+                      {workflowMessage.status === "running"
+                        ? t("Working…")
+                        : workflowMessage.status === "stopped"
+                          ? t("Stopped")
+                          : workflowMessage.status === "failed"
+                            ? t("Failed")
+                            : t("Done")}
+                    </span>
+                  ) : null}
+                  {workflowMessage.role === "user" &&
+                  (workflowMessage.status === "stopped" || workflowMessage.status === "failed") ? (
+                    <button
+                      className="studio-chat-retry"
+                      onClick={() =>
+                        void askProject(workflowMessage.content, false, { skipClarify: true })
+                      }
+                      disabled={chatBusy}
+                    >
+                      <RefreshCw size={9} /> {t("Retry")}
+                    </button>
+                  ) : null}
                   {workflowMessage.tokenUsage ? (
                     <span className="studio-token-badge">
                       {formatTokens(workflowMessage.tokenUsage.totalTokens)} {t("tokens")}
@@ -4227,15 +4115,6 @@ export function CodeStudio({
                       {workflowMessage.steps.length} {t("steps")}
                     </small>
                   ) : null}
-                  {hasError && previousUser && !modelUnavailable ? (
-                    <button
-                      className="studio-chat-retry"
-                      onClick={() => void askProject(previousUser.content, false, { skipClarify: true })}
-                      disabled={chatBusy}
-                    >
-                      <RefreshCw size={9} /> {t("Retry")}
-                    </button>
-                  ) : null}
                   {hasError ? (
                     <button
                       className="studio-chat-retry"
@@ -4245,46 +4124,6 @@ export function CodeStudio({
                     </button>
                   ) : null}
                 </div>
-                {workflowMessage.role === "assistant" && workflowMessage.plan ? (
-                  <AgentPlanCard
-                    plan={workflowMessage.plan}
-                    allowWrite={effectiveAllowWrite}
-                    allowCommands={effectiveAllowCommands}
-                  />
-                ) : null}
-                {workflowMessage.role === "assistant" && workflowMessage.planPath ? (
-                  <div className="studio-plan-result">
-                    <div className="studio-plan-result-head">
-                      <ListChecks size={14} />
-                      <div>
-                        <strong>{t("Plan saved")}</strong>
-                        <code>{workflowMessage.planPath}</code>
-                      </div>
-                    </div>
-                    <div className="studio-plan-result-actions">
-                      <button
-                        onClick={() => void openFile(workflowMessage.planPath ?? "")}
-                        title={t("Open plan")}
-                      >
-                        <FileCode2 size={12} /> {t("Open plan")}
-                      </button>
-                      <button
-                        className="primary-button"
-                        disabled={chatBusy}
-                        onClick={() => {
-                          setStudioMode("build");
-                          void askProject(
-                            `Execute this plan:\n\n${workflowMessage.content}`,
-                            true,
-                            { workspaceMode: "build", skipClarify: true },
-                          );
-                        }}
-                      >
-                        <Play size={12} /> {t("Run in Build")}
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
                 <div className="studio-workflow-text">
                   {workflowMessage.role === "assistant" ? (
                     <CollapsibleAnswer value={workflowMessage.content} />
@@ -4479,45 +4318,6 @@ export function CodeStudio({
                   <MarkdownText value={chatLiveAnswer} />
                 </div>
               ) : null}
-              {taskQueue && taskQueue.tasks.length > 0 ? (
-                <TaskQueueCard
-                  queue={taskQueue}
-                  defaultOpen
-                  liveStepCount={chatLiveSteps.length}
-                  onOpenFile={(path) => void openFile(path)}
-                  onRetryFailed={continueRemainingWork}
-                  onUpdateTask={updateQueueTask}
-                  onDeleteTask={deleteQueueTask}
-                  onMoveTask={moveQueueTask}
-                />
-              ) : null}
-              {chatLivePlan ? (
-                <AgentPlanCard
-                  plan={chatLivePlan}
-                  allowWrite={effectiveAllowWrite}
-                  allowCommands={effectiveAllowCommands}
-                  defaultOpen
-                />
-              ) : null}
-              {chatLiveLogs.length > 0 || chatLiveSteps.length > 0 ? (
-                <details className="studio-live-debug">
-                  <summary>
-                    {t("Debug stream")} · {chatLiveSteps.length} {t("steps")}
-                  </summary>
-                  <pre>
-                    {[
-                      ...chatLiveLogs.slice(-60).map((entry) => {
-                        const detail = entry.detail ? ` — ${entry.detail}` : "";
-                        return `${new Date(entry.at).toLocaleTimeString()} · ${entry.level} · ${entry.label}${detail}`;
-                      }),
-                      ...chatLiveSteps.map((step) => {
-                        const target = agentStepTarget(step);
-                        return `#${step.index} ${step.ok ? "ok" : "fail"} · ${step.action}${target ? ` · ${target}` : ""}`;
-                      }),
-                    ].join("\n")}
-                  </pre>
-                </details>
-              ) : null}
             </div>
           ) : null}
 
@@ -4678,14 +4478,6 @@ export function CodeStudio({
                     <Settings2 size={10} /> {t("Write settings")}
                   </button>
                 </>
-              ) : chatRetryQuestion ? (
-                <button
-                  className="studio-chat-retry"
-                  onClick={() => void askProject(chatRetryQuestion, false, { skipClarify: true })}
-                  disabled={chatBusy}
-                >
-                  <RefreshCw size={10} /> {t("Retry last message")}
-                </button>
               ) : null}
             </div>
           ) : null}
@@ -4707,151 +4499,6 @@ export function CodeStudio({
             </div>
             <button onClick={() => setModelNotice(null)} aria-label={t("Dismiss")}>
               <X size={12} />
-            </button>
-          </div>
-        ) : null}
-
-        {(() => {
-          if (!taskQueue || chatBusy || dismissedQueueAt === taskQueue.updatedAt) return null;
-          // A failed task can be retried inside the same run; do not show a
-          // "Continue" banner while the loop is still working.
-          if (
-            taskQueue.status === "running" ||
-            taskQueue.tasks.some((task) => task.status === "in_progress")
-          ) {
-            return null;
-          }
-          const failed = taskQueue.tasks.filter(
-            (task) => task.status === "failed" || task.status === "blocked",
-          );
-          if (failed.length === 0 && taskQueue.status !== "stopped") return null;
-          const firstFailure = failed[0];
-          const reason =
-            firstFailure?.notes ||
-            firstFailure?.resultSummary ||
-            firstFailure?.verification?.output ||
-            t("Stopped without a detailed error. Check the task trace below.");
-          const exhausted = failed.some((task) =>
-            /hard cost cap|not enough lifetime budget|retry refused/i.test(task.notes ?? ""),
-          );
-          return (
-            <div className="studio-continue is-global">
-              <div className="studio-continue-info">
-                <strong>{t("Task stopped")}</strong>
-                <span>
-                  {taskQueue.tasks.filter((task) => task.status === "done").length}/
-                  {taskQueue.tasks.length} {t("done")} · {failed.length}{" "}
-                  {t("blocked or failed")}
-                </span>
-                <small title={taskQueue.goal}>{reason.slice(0, 260)}</small>
-                <small className="studio-continue-hint">
-                  {t(
-                    "This task stopped on a verification or scope gate. Replaying the same goal is not offered; write a narrower task or open Reports instead.",
-                  )}
-                </small>
-              </div>
-              <div className="studio-continue-actions">
-                {exhausted ? null : (
-                  <button
-                    className="primary-button"
-                    onClick={continueRemainingWork}
-                    title={t("Resume incomplete work")}
-                  >
-                    <Play size={11} /> {t("Continue remaining work")}
-                  </button>
-                )}
-                <button
-                  className="ghost-button"
-                  onClick={() => openSettings("reports")}
-                  title={t("Open the task report")}
-                >
-                  <ListChecks size={11} /> {t("Reports")}
-                </button>
-                <button
-                  className="studio-continue-dismiss"
-                  onClick={() => setDismissedQueueAt(taskQueue.updatedAt)}
-                  aria-label={t("Dismiss")}
-                  title={t("Dismiss")}
-                >
-                  <X size={11} />
-                </button>
-              </div>
-            </div>
-          );
-        })()}
-
-        {chatBusy ? (
-          <div
-            className={`studio-run-status is-${liveActivity?.mood ?? "thinking"}`}
-            data-mood={liveActivity?.mood ?? "thinking"}
-            role="status"
-            aria-live="polite"
-          >
-            <div
-              key={`orb-${liveActivity?.mood ?? "thinking"}`}
-              className="studio-run-status-orb"
-              aria-hidden="true"
-            >
-              <span />
-              <span />
-              <span />
-              <i className="studio-run-status-spark" />
-              <Bot size={15} />
-            </div>
-            <div className="studio-run-status-body">
-              <strong
-                key={`label-${liveActivity?.label ?? "thinking"}`}
-                className="studio-run-status-label"
-              >
-                {liveActivity?.label ?? t("Thinking…")}
-              </strong>
-              <small className="studio-run-status-meta">
-                {active ? (
-                  <span className="run-chip is-model">
-                    <Server size={8} />
-                    {active.provider}/{active.model}
-                  </span>
-                ) : null}
-                {chatLiveSteps.length > 0 ? (
-                  <span key={`steps-${chatLiveSteps.length}`} className="run-chip is-steps">
-                    <ListChecks size={8} />
-                    {chatLiveSteps.length} {t("steps")}
-                  </span>
-                ) : null}
-                {liveTokens > 0 ? (
-                  <span key={`tokens-${Math.round(liveTokens / 500)}`} className="run-chip is-tokens">
-                    {formatTokens(liveTokens)} tok
-                  </span>
-                ) : null}
-                {liveActivity?.target ? (
-                  <span
-                    key={`target-${liveActivity.target}`}
-                    className="run-chip is-target"
-                    title={liveActivity.target}
-                  >
-                    <FileCode2 size={8} />
-                    <span>{liveActivity.target}</span>
-                  </span>
-                ) : null}
-                <span className="run-chip is-time">{waitSeconds}s</span>
-              </small>
-            </div>
-            <div className="studio-run-status-bars" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
-            </div>
-            <button
-              className="primary-button is-stop"
-              onClick={() => {
-                agentStopRequestedRef.current = true;
-                agentAbortRef.current?.abort();
-              }}
-              title={t("Stop agent")}
-            >
-              <Square size={12} /> {t("Stop")}
             </button>
           </div>
         ) : null}
@@ -4900,7 +4547,13 @@ export function CodeStudio({
               {footerGit && footerGit.files.length > 0 ? <b>{footerGit.files.length}</b> : null}
             </button>
             <button
-              className={rightTab === "progress" ? "is-active" : ""}
+              className={`${rightTab === "progress" ? "is-active" : ""} ${
+                chatBusy ||
+                taskQueue?.status === "running" ||
+                taskQueue?.tasks.some((task) => task.status === "in_progress")
+                  ? "is-live"
+                  : ""
+              }`}
               onClick={() =>
                 setRightTab((current) => (current === "progress" ? "preview" : "progress"))
               }
@@ -6202,6 +5855,7 @@ export function CodeStudio({
               queue={taskQueue}
               history={taskHistory}
               busy={progressRefreshing}
+              runActive={chatBusy}
               onRefresh={() => {
                 setProgressRefreshing(true);
                 void api.tasks
