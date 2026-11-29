@@ -11182,6 +11182,7 @@ button.canvas-stat {
 }
 
 .studio-workflow-text {
+  position: relative;
   max-width: 92%;
   padding: 8px 10px;
   border: 1px solid var(--line);
@@ -13386,20 +13387,42 @@ button.canvas-stat {
 }
 
 .studio-workflow-details {
-  border: 1px solid var(--line);
+  align-self: flex-end;
+  width: max-content;
+  max-width: 100%;
+  border: 1px solid rgba(110, 168, 254, 0.22);
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.08);
+}
+
+.studio-workflow-details[open] {
+  align-self: stretch;
+  width: 100%;
   border-radius: 6px;
+  border-color: var(--line);
   background: rgba(148, 163, 184, 0.025);
 }
 
 .studio-workflow-details > summary {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  padding: 5px 8px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 999px;
   cursor: pointer;
   list-style: none;
-  color: #8ba8ce;
+  color: #8fb7e8;
   font-size: 8px;
+}
+
+.studio-workflow-details[open] > summary {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 5px 8px;
+  border-radius: 6px 6px 0 0;
 }
 
 .studio-workflow-details > summary::-webkit-details-marker {
@@ -13417,10 +13440,6 @@ button.canvas-stat {
 .studio-workflow-details > summary > small {
   color: #7f9bbd;
   font-size: 7.5px;
-}
-
-.studio-workflow-details > summary .studio-token-badge {
-  margin-left: auto;
 }
 
 .studio-workflow-details[open] > summary {
@@ -20096,7 +20115,12 @@ button.canvas-stat {
   line-height: 1.65;
 }
 
-.studio-workflow-details > summary {
+.studio-workflow-details:not([open]) > summary {
+  padding: 0;
+  font-size: 9.5px;
+}
+
+.studio-workflow-details[open] > summary {
   padding: 7px 10px;
   font-size: 9.5px;
 }
@@ -21004,18 +21028,26 @@ button.canvas-stat {
 }
 
 .studio-answer-toggle {
-  align-self: flex-start;
-  margin-top: 4px;
+  position: absolute;
+  left: 10px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
   padding: 0;
-  border: 0;
-  background: transparent;
+  border: 1px solid rgba(110, 168, 254, 0.24);
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.1);
   color: #8fb7e8;
-  font-size: 9.5px;
-  text-decoration: underline;
   cursor: pointer;
+  z-index: 2;
 }
 
 .studio-answer-toggle:hover {
+  border-color: rgba(110, 168, 254, 0.45);
+  background: rgba(59, 130, 246, 0.18);
   color: #d6e8ff;
 }
 
@@ -22441,50 +22473,6 @@ button.canvas-stat {
 .studio-pipeline-row span {
   color: #d9e8f7;
   overflow-wrap: anywhere;
-}
-
-.studio-stage-report {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 6px;
-  margin-top: 4px;
-  border-top: 1px dashed var(--line);
-  color: #8fa9c9;
-  font-size: 8px;
-}
-
-.studio-stage-report b {
-  color: #c9dcf0;
-  font-weight: 600;
-}
-
-.studio-token-report {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 10px;
-  padding: 6px 7px;
-  border-radius: 7px;
-  background: rgba(148, 163, 184, 0.04);
-}
-
-.studio-token-report span {
-  color: #8ba8ce;
-  font-size: 8.5px;
-}
-
-.studio-token-report b {
-  color: #c5dcff;
-  font-family: var(--mono);
-  font-size: 8.5px;
-}
-
-.studio-token-report small {
-  flex-basis: 100%;
-  color: #fcd34d;
-  font-size: 8px;
-  line-height: 1.4;
 }
 
 .studio-intent-popover.is-inline {
@@ -27610,4 +27598,16 @@ a.cie-file-link code {
 
 .git-action-form .git-remote-hint {
   flex-basis: 100%;
+}
+
+/* Keep the details badge at the bottom-right and the show-less badge at the bottom-left. */
+.studio-workflow-message.assistant > .studio-workflow-text:has(.studio-answer-toggle),
+.studio-workflow-message.assistant:has(> .studio-workflow-details) > .studio-workflow-text {
+  padding-bottom: 34px;
+}
+
+.studio-workflow-message.assistant > .studio-workflow-details:not([open]) {
+  margin-top: -32px;
+  margin-right: 10px;
+  z-index: 2;
 }

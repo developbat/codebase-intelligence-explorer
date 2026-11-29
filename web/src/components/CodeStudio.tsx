@@ -524,8 +524,13 @@ function CollapsibleAnswer({
       <div className={`studio-answer-body ${open ? "is-expanded" : "is-collapsed"}`}>
         <MarkdownText value={display} files={files} onOpenFile={onOpenFile} />
       </div>
-      <button className="studio-answer-toggle" onClick={() => setOpen((current) => !current)}>
-        {open ? t("Show less") : t("Show full result")}
+      <button
+        className="studio-answer-toggle"
+        onClick={() => setOpen((current) => !current)}
+        title={open ? t("Show less") : t("Show full result")}
+        aria-label={open ? t("Show less") : t("Show full result")}
+      >
+        {open ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
       </button>
     </>
   );
@@ -4271,63 +4276,9 @@ export function CodeStudio({
                   (workflowMessage.evidence && workflowMessage.evidence.length > 0) ||
                   (workflowMessage.changedFiles && workflowMessage.changedFiles.length > 0)) ? (
                   <details className="studio-workflow-details" open={hasError ? true : undefined}>
-                    <summary>
-                      <span>{t("Details")}</span>
-                      {workflowMessage.steps && workflowMessage.steps.length > 0 ? (
-                        <small>
-                          {workflowMessage.steps.length} {t("steps")}
-                        </small>
-                      ) : null}
-                      {workflowMessage.tokenUsage ? (
-                        <span className="studio-token-badge">
-                          {formatTokens(workflowMessage.tokenUsage.totalTokens)} {t("tokens")}
-                          {workflowMessage.costUsd ? ` · ${formatUsd(workflowMessage.costUsd)}` : ""}
-                        </span>
-                      ) : null}
+                    <summary title={t("Details")} aria-label={t("Details")}>
+                      <Info size={11} />
                     </summary>
-                    {workflowMessage.tokenUsage ? (
-                      <div className="studio-token-report">
-                        <span>
-                          {t("Input")} <b>{formatTokens(workflowMessage.tokenUsage.inputTokens)}</b>
-                        </span>
-                        <span>
-                          {t("Output")} <b>{formatTokens(workflowMessage.tokenUsage.outputTokens)}</b>
-                        </span>
-                        <span>
-                          {t("Total")} <b>{formatTokens(workflowMessage.tokenUsage.totalTokens)}</b>
-                        </span>
-                        {workflowMessage.steps && workflowMessage.steps.length > 1 ? (
-                          <span>
-                            <b>
-                              {formatTokens(
-                                Math.round(
-                                  workflowMessage.tokenUsage.totalTokens /
-                                    workflowMessage.steps.length,
-                                ),
-                              )}
-                            </b>{" "}
-                            / {t("step")}
-                          </span>
-                        ) : null}
-                        {workflowMessage.tokenUsage.totalTokens > 120_000 ? (
-                          <small>
-                            {t(
-                              "High usage: most of this is re-sent context. Use a reasoner for planning and a cheaper model for small edits.",
-                            )}
-                          </small>
-                        ) : null}
-                        {workflowMessage.stages ? (
-                          <div className="studio-stage-report">
-                            <span>intent <b>{formatTokens(workflowMessage.stages.intent?.totalTokens ?? 0)}</b></span>
-                            <span>planner <b>{formatTokens(workflowMessage.stages.planner?.totalTokens ?? 0)}</b></span>
-                            <span>plan review <b>{formatTokens(workflowMessage.stages.planReview?.totalTokens ?? 0)}</b></span>
-                            <span>agent <b>{formatTokens(workflowMessage.stages.agent?.totalTokens ?? 0)}</b></span>
-                            <span>reviewer <b>{formatTokens(workflowMessage.stages.reviewer?.totalTokens ?? 0)}</b></span>
-                            <span>verify <b>{workflowMessage.stages.verify?.checks ?? 0}</b> checks · {workflowMessage.stages.verify?.durationMs ?? 0} ms</span>
-                          </div>
-                        ) : null}
-                      </div>
-                    ) : null}
                     <PipelineTrace message={workflowMessage} />
                     {workflowMessage.logs && workflowMessage.logs.length > 0 ? (
                       <details className="studio-workflow-trace">
