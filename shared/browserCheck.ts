@@ -137,6 +137,7 @@ const CANONICAL_ACTION: Record<string, BrowserCheckAction> = {
   presskeys: "pressKeys",
   reload: "reload",
   eval: "eval",
+  evaluate: "eval",
   storageget: "storageGet",
 };
 

@@ -59,6 +59,7 @@ test("browser steps accept model aliases before launch", () => {
       expected: "0",
     },
     { action: "expectStable", selector: ".score", maxChanges: 1, durationMs: 900 },
+    { action: "evaluate", value: "document.title" },
   ]);
   assert.equal(steps[0].action, "click");
   assert.equal(steps[1].action, "press");
@@ -70,6 +71,7 @@ test("browser steps accept model aliases before launch", () => {
   assert.equal(steps[4].value, "document.querySelector('#score').textContent");
   assert.equal(steps[4].expectText, "0");
   assert.equal(steps[5].maxChanges, 1);
+  assert.equal(steps[6].action, "eval");
 });
 
 test("browser steps normalize class and attribute assertions", () => {
