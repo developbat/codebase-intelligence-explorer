@@ -5,7 +5,11 @@ import type {
   SpecObservation,
   SpecRelation,
   SpecTier,
+  SpecBehaviorKind,
+  SpecControl,
 } from "../../../shared/spec";
+import { behaviorRelations } from "../../../shared/spec";
+import { lintSpec } from "./specLint";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { AnalysisResult } from "../../../shared/types";
@@ -113,20 +117,52 @@ function behavior(value: unknown, index: number): SpecBehavior | undefined {
   const record = value as Record<string, unknown>;
   const textValue = text(record.text, 240);
   if (!textValue) return undefined;
+  const kindValue =
+    record.kind === "target" || record.kind === "invariant"
+      ? (record.kind as SpecBehaviorKind)
+      : "interaction";
+  const covers = Array.isArray(record.covers)
+    ? [
+        ...new Set(
+          record.covers
+            .filter((item): item is string => typeof item === "string")
+            .map((item) => item.trim().slice(0, 80))
+            .filter(Boolean),
+        ),
+      ].slice(0, 20)
+    : undefined;
+  const relationList = (value: unknown): SpecRelation[] =>
+    Array.isArray(value)
+      ? value.map(relation).filter((item): item is SpecRelation => Boolean(item)).slice(0, 6)
+      : [];
   const given = Array.isArray(record.given)
     ? record.given.map(relation).filter((item): item is SpecRelation => Boolean(item)).slice(0, 6)
     : [];
   const when = Array.isArray(record.when)
     ? record.when.map(action).filter((item): item is SpecAction => Boolean(item)).slice(0, 6)
     : [];
-  const rawThen = Array.isArray(record.then)
-    ? record.then.map(relation).filter((item): item is SpecRelation => Boolean(item)).slice(0, 6)
-    : [];
+  const rawThen = relationList(record.then);
   // changed/unchanged needs a before/after action. Static build targets must
   // use eq/ne/visible/exists with a user literal instead.
   const then = when.length > 0
     ? rawThen
     : rawThen.filter((item) => item.op !== "changed" && item.op !== "unchanged");
+  const to = relationList(record.to).filter(
+    (item) => item.op !== "changed" && item.op !== "unchanged",
+  );
+  const holds = relationList(record.holds).filter(
+    (item) => item.op !== "changed" && item.op !== "unchanged",
+  );
+  const control: SpecControl | undefined =
+    record.control === "blank-dom" || record.control === "baseline"
+      ? record.control
+      : undefined;
+  const effectiveThen = kindValue === "interaction" ? then : [];
+  const effectiveWhen = kindValue === "interaction" ? when : [];
+  const effectiveTo = kindValue === "target" ? to : undefined;
+  const effectiveHolds = kindValue === "invariant" ? holds : undefined;
+  if (kindValue === "target" && (!effectiveTo || effectiveTo.length === 0)) return undefined;
+  if (kindValue === "invariant" && (!effectiveHolds || effectiveHolds.length === 0)) return undefined;
   const tier = typeof record.tier === "string" && TIERS.has(record.tier as SpecTier)
     ? (record.tier as SpecTier)
     : "core";
@@ -134,9 +170,14 @@ function behavior(value: unknown, index: number): SpecBehavior | undefined {
     id: text(record.id, 40) ?? `b${index + 1}`,
     text: textValue,
     tier,
+    kind: kindValue,
+    ...(covers && covers.length > 0 ? { covers } : {}),
     given,
-    when,
-    then,
+    when: effectiveWhen,
+    then: effectiveThen,
+    ...(effectiveTo ? { to: effectiveTo } : {}),
+    ...(effectiveHolds ? { holds: effectiveHolds } : {}),
+    ...(control ? { control } : {}),
     provenance: record.provenance === "user" ? "user" : "derived",
   };
 }
@@ -168,9 +209,14 @@ export function compactSpec(spec: Spec): string {
       id: item.id,
       text: item.text,
       tier: item.tier,
+      kind: item.kind ?? "interaction",
+      covers: item.covers,
       given: item.given,
       when: item.when,
       then: item.then,
+      ...(item.to ? { to: item.to } : {}),
+      ...(item.holds ? { holds: item.holds } : {}),
+      ...(item.control ? { control: item.control } : {}),
     })),
   });
 }
@@ -216,6 +262,7 @@ const SPEC_TOOL: NativeToolDefinition = {
                   id: { type: "string" },
                   text: { type: "string" },
                   tier: { type: "string", enum: ["core", "extended"] },
+                  covers: { type: "array", items: { type: "string" } },
                   given: {
                     type: "array",
                     items: { $ref: "#/$defs/relation" },
@@ -303,13 +350,18 @@ Rules:
 - Build/edit final state: when:[] and a static then relation is valid, but it MUST use eq/ne/gt/lt/visible/exists with a user literal. changed/unchanged is invalid without at least one action.
 - Interaction behavior: use when actions and changed/unchanged.
 - At most 3 behaviors. One assertion per relation.
+- "covers" lists the checklist item ids this behavior proves. Every core behavior must cover at least one item; every checklist item should be covered by exactly one core behavior.
 - Never put locator, selector, expectation, code or test-step fields in the spec.`;
 
 export async function planVerificationSpec(
   analysis: AnalysisResult,
   goal: string,
   intent?: IntentAnalysis,
-  options: { language?: string; signal?: AbortSignal } = {},
+  options: {
+    language?: string;
+    signal?: AbortSignal;
+    checklist?: Array<{ id: string; title: string }>;
+  } = {},
 ): Promise<{ spec: Spec; tokenUsage?: AiTokenUsage } | null> {
   const config = await resolveAgentRole("main").catch(() => null);
   if (!config) return null;
@@ -340,6 +392,11 @@ export async function planVerificationSpec(
         `Language: ${options.language ?? intent?.language ?? "en"}`,
         `User goal:\n${goal.trim()}`,
         intentFacts,
+        options.checklist?.length
+          ? `Checklist items (cover each id with exactly one core behavior):\n${options.checklist
+              .map((item) => `- ${item.id}: ${item.title}`)
+              .join("\n")}`
+          : "",
       ]
         .filter(Boolean)
         .join("\n\n"),
@@ -370,16 +427,30 @@ export async function planVerificationSpec(
   } catch {
     return null;
   }
-  let parsed = parseSpec((extractJson(text) as { spec?: unknown } | undefined)?.spec);
-  let usable = parsed
-    ? {
-        ...parsed,
-        behaviors: parsed.behaviors.filter((behavior) => behavior.then.length > 0),
-      }
-    : undefined;
-  if (!usable || usable.behaviors.length === 0) {
+  const normalize = (value: unknown): { usable?: Spec; errors: string[] } => {
+    const parsed = parseSpec(
+      (value as { spec?: unknown } | undefined)?.spec,
+    );
+    const usable = parsed
+      ? {
+          ...parsed,
+          behaviors: parsed.behaviors.filter(
+            (behavior) => behaviorRelations(behavior).length > 0,
+          ),
+        }
+      : undefined;
+    if (!usable || usable.behaviors.length === 0) {
+      return { errors: ["no usable behaviors"] };
+    }
+    return {
+      usable,
+      errors: lintSpec(usable, { requireCovers: Boolean(options.checklist?.length) }),
+    };
+  };
+  let result = normalize(extractJson(text));
+  if (!result.usable || result.errors.length > 0) {
     // The provider may ignore JSON-schema constraints. Ask once with the exact
-    // rejection so the same model can correct an empty then relation.
+    // lint errors so the same model can repair only the rejected parts.
     try {
       const corrected = await chat(
         config,
@@ -388,8 +459,8 @@ export async function planVerificationSpec(
           { role: "assistant", content: text },
           {
             role: "user",
-            content:
-              "Rejected: every behavior needs at least one then relation. For a static build target use when:[] and then:[{op:\"eq\",left:{read:\"text\",ref:\"Hint\"},right:{literal:\"value\",source:\"user\"}}]. For a runtime interaction use when:[{do:\"click\",ref:\"Go\"}] and then:[{op:\"changed\",left:{read:\"text\",ref:\"Hint\"}}]. Call emit_spec again. Do not return empty then.",
+            content: `Rejected: ${result.errors.slice(0, 4).join("; ")}.
+Fix only these issues and call emit_spec again. Set covers to the checklist item ids. For a static build target use kind:"target", when:[], and to:[{op:"eq",left:{read:"text",ref:"Hint"},right:{literal:"value",source:"user"}}]. For a runtime interaction use kind:"interaction", when:[{do:"click",ref:"Go"}], then:[{op:"changed",left:{read:"text",ref:"Hint"}}]. For an invariant use kind:"invariant", holds:[...], control:"blank-dom". Every behavior needs at least one relation and every literal needs source:"user".`,
           },
         ],
         {
@@ -402,18 +473,13 @@ export async function planVerificationSpec(
           onUsage: addTokens,
         },
       );
-      parsed = parseSpec((extractJson(corrected) as { spec?: unknown } | undefined)?.spec);
-      usable = parsed
-        ? {
-            ...parsed,
-            behaviors: parsed.behaviors.filter((behavior) => behavior.then.length > 0),
-          }
-        : undefined;
+      result = normalize(extractJson(corrected));
     } catch {
       return null;
     }
   }
-  if (!usable || usable.behaviors.length === 0) return null;
+  if (!result.usable || result.errors.length > 0) return null;
+  const usable = result.usable;
   if (tokenUsage) {
     await recordUsage({
       projectId: analysis.id,
@@ -449,7 +515,9 @@ export async function loadSpecFile(
         ? (bindingValue as SpecBinding)
         : undefined;
     return {
-      spec: spec?.behaviors.some((behavior) => behavior.then.length > 0) ? spec : undefined,
+      spec: spec?.behaviors.some((behavior) => behaviorRelations(behavior).length > 0)
+        ? spec
+        : undefined,
       binding,
     };
   } catch {

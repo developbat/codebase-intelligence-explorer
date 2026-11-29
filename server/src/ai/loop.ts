@@ -35,6 +35,7 @@ import {
 import { intentNeedsConfirmation, isContinuationInstruction } from "./intent";
 import { loadSpecFile, parseSpec, planVerificationSpec, SPEC_PLANNER_RULES } from "./specPlanner";
 import type { Spec, SpecBinding } from "../../../shared/spec";
+import { behaviorRelations } from "../../../shared/spec";
 import { ensureDevServerForRequest } from "../processes";
 import { checkFileSyntax } from "../syntax";
 import { pngStats } from "../pngStats";
@@ -924,7 +925,7 @@ export async function planProjectTasks(
       const raw = extractJson(text) as { tasks?: unknown; spec?: unknown } | undefined;
       if (options.specVerify) {
         const parsed = parseSpec(raw?.spec);
-        if (parsed?.behaviors.some((behavior) => behavior.then.length > 0)) {
+        if (parsed?.behaviors.some((behavior) => behaviorRelations(behavior).length > 0)) {
           plannedSpec = parsed;
         }
       }
@@ -975,7 +976,7 @@ export async function planProjectTasks(
       const minimalRaw = extractJson(minimalText) as { tasks?: unknown; spec?: unknown } | undefined;
       if (options.specVerify) {
         const parsed = parseSpec(minimalRaw?.spec);
-        if (parsed?.behaviors.some((behavior) => behavior.then.length > 0)) {
+        if (parsed?.behaviors.some((behavior) => behaviorRelations(behavior).length > 0)) {
           plannedSpec = parsed;
         }
       }
@@ -1082,6 +1083,7 @@ export async function planProjectTasks(
     const specResult = await planVerificationSpec(analysis, goal, options.intent, {
       language: options.language,
       signal: options.signal,
+      checklist: tasks.map((task) => ({ id: task.id, title: task.title })),
     }).catch(() => null);
     if (specResult?.spec) {
       plannedSpec = specResult.spec;
@@ -3736,6 +3738,7 @@ export async function runProjectLoop(
           const specResult = await planVerificationSpec(analysis, goal, intent, {
             language: options.language,
             signal,
+            checklist: queue.tasks.map((task) => ({ id: task.id, title: task.title })),
           }).catch(() => null);
           if (specResult?.spec) queue.spec = specResult.spec;
         }

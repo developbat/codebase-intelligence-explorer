@@ -9,6 +9,7 @@ import type {
   SpecScenario,
   SpecVerdict,
 } from "../../../shared/spec";
+import { behaviorActions, behaviorRelations } from "../../../shared/spec";
 import { runBrowserCheck } from "../browserCheck";
 
 const SCHEMA_VERSION = 1;
@@ -44,10 +45,10 @@ function relationObservations(relation: SpecRelation): SpecObservation[] {
 
 function usedRefs(behavior: SpecBehavior): string[] {
   const refs = new Set<string>();
-  for (const relation of [...behavior.given, ...behavior.then]) {
+  for (const relation of [...behavior.given, ...behaviorRelations(behavior)]) {
     for (const observation of relationObservations(relation)) refs.add(observation.ref);
   }
-  for (const action of behavior.when) refs.add(action.ref);
+  for (const action of behaviorActions(behavior)) refs.add(action.ref);
   return [...refs];
 }
 
@@ -276,7 +277,7 @@ function afterScript(
 
 function actionSteps(binding: SpecBinding, behavior: SpecBehavior): BrowserCheckStep[] {
   const steps: BrowserCheckStep[] = [];
-  for (const action of behavior.when) {
+  for (const action of behaviorActions(behavior)) {
     const selector = binding.refs[action.ref]?.locator;
     if (!selector) throw new Error(`Spec action ref is not bound: ${action.ref}`);
     if (action.do === "click") {
@@ -308,10 +309,12 @@ export function compileSpec(
   behaviorId: string,
 ): SpecScenario {
   const behavior = behaviorFor(spec, behaviorId);
+  const relations = behaviorRelations(behavior);
+  const actions = behaviorActions(behavior);
   const refs = usedRefs(behavior);
   const observations = [
     ...new Map(
-      [...behavior.given, ...behavior.then]
+      [...behavior.given, ...relations]
         .flatMap(relationObservations)
         .map((observation) => [observationKey(observation), observation]),
     ).values(),
@@ -319,24 +322,24 @@ export function compileSpec(
   const steps: BrowserCheckStep[] = [
     { action: "eval", value: l1Script(binding, refs), expectText: "PASS" },
   ];
-  if (behavior.given.length > 0 || behavior.then.length > 0) {
+  if (behavior.given.length > 0 || relations.length > 0) {
     steps.push({
       action: "eval",
       value: baselineScript(
         binding,
         observations,
         behavior.given,
-        behavior.then,
-        behavior.when.length > 0,
+        relations,
+        actions.length > 0,
       ),
       expectText: "PASS",
     });
   }
   steps.push(...actionSteps(binding, behavior));
-  if (behavior.then.length > 0) {
+  if (relations.length > 0) {
     steps.push({
       action: "eval",
-      value: afterScript(binding, observations, behavior.then),
+      value: afterScript(binding, observations, relations),
       expectText: "PASS",
     });
   }
@@ -365,6 +368,7 @@ export interface VerifySpecOptions {
 
 export async function verifySpec(options: VerifySpecOptions): Promise<SpecVerdict> {
   const behavior = behaviorFor(options.spec, options.behaviorId);
+  const relations = behaviorRelations(behavior);
   const scenario = compileSpec(options.spec, options.binding, options.behaviorId);
   if (options.binding.specRev !== options.spec.rev) {
     return {
@@ -418,7 +422,7 @@ export async function verifySpec(options: VerifySpecOptions): Promise<SpecVerdic
       fingerprint: scenario.hash,
     };
   }
-  if (behavior.then.length === 0) {
+  if (relations.length === 0) {
     return {
       scenario,
       status: "observed",

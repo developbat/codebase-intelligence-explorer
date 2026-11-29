@@ -55,6 +55,47 @@ test("planner spec parsing drops invented literals and empty behaviors", () => {
   assert.equal(parseSpec({ behaviors: [{ text: "" }] }), undefined);
 });
 
+test("target and invariant behaviors parse with covers", () => {
+  const target = parseSpec({
+    behaviors: [
+      {
+        kind: "target",
+        text: "The hint reads Hazır",
+        covers: ["item-1", "item-1", "item-2"],
+        to: [
+          {
+            op: "eq",
+            left: { read: "text", ref: "Hint" },
+            right: { literal: "Hazır", source: "user" },
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(target?.behaviors[0]?.kind, "target");
+  assert.deepEqual(target?.behaviors[0]?.covers, ["item-1", "item-2"]);
+  assert.equal(target?.behaviors[0]?.to?.length, 1);
+  assert.equal(target?.behaviors[0]?.then.length, 0);
+
+  const invariant = parseSpec({
+    behaviors: [
+      {
+        kind: "invariant",
+        text: "The hint is visible",
+        holds: [
+          {
+            op: "eq",
+            left: { read: "visible", ref: "Hint" },
+            right: { literal: true, source: "user" },
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(invariant?.behaviors[0]?.kind, "invariant");
+  assert.equal(invariant?.behaviors[0]?.holds?.length, 1);
+});
+
 test("selectors and expectations are not accepted in a planner spec", () => {
   const spec = parseSpec({
     behaviors: [

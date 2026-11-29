@@ -3,6 +3,8 @@ import type { BrowserCheckStep } from "./browserCheck";
 /** A structured verification spec produced by the planner, never by the executor. */
 export type SpecTier = "core" | "extended";
 export type SpecProvenance = "user" | "derived";
+export type SpecBehaviorKind = "interaction" | "target" | "invariant";
+export type SpecControl = "blank-dom" | "baseline";
 export type SpecRead = "text" | "count" | "attr" | "style" | "visible" | "exists";
 export type SpecRelationOperator =
   | "eq"
@@ -47,10 +49,36 @@ export interface SpecBehavior {
   id: string;
   text: string;
   tier: SpecTier;
+  /** Checklist atom ids covered by this behavior. */
+  covers?: string[];
+  /**
+   * interaction: when + then; target: final-state to; invariant: holds.
+   * Omitted kind is treated as interaction for older specs.
+   */
+  kind?: SpecBehaviorKind;
   given: SpecRelation[];
   when: SpecAction[];
   then: SpecRelation[];
+  /** Target final-state relations; changed/unchanged are invalid here. */
+  to?: SpecRelation[];
+  /** Invariant relations; changed/unchanged are invalid here. */
+  holds?: SpecRelation[];
+  /** Admission control for an invariant. */
+  control?: SpecControl;
   provenance: SpecProvenance;
+}
+
+/** Relations that decide completion for a behavior, by kind. */
+export function behaviorRelations(behavior: SpecBehavior): SpecRelation[] {
+  if (behavior.kind === "target") return behavior.to ?? [];
+  if (behavior.kind === "invariant") return behavior.holds ?? [];
+  return behavior.then;
+}
+
+/** Actions that precede the relations. Target/invariant behaviors have none. */
+export function behaviorActions(behavior: SpecBehavior): SpecAction[] {
+  if (behavior.kind === "target" || behavior.kind === "invariant") return [];
+  return behavior.when;
 }
 
 export interface Spec {

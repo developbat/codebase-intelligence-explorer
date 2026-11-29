@@ -210,6 +210,42 @@ test("a static final-state relation is valid when there is no action", async () 
   assert.equal(verdict.layer, "L3");
 });
 
+test("a target behavior checks final-state relations without an action", async () => {
+  const target: Spec = spec({
+    behaviors: [
+      {
+        id: "b1",
+        text: "The hint reads Hazır",
+        tier: "core",
+        kind: "target",
+        given: [],
+        when: [],
+        then: [],
+        to: [
+          {
+            op: "eq",
+            left: { read: "text", ref: "Hint" },
+            right: { literal: "Hazır", source: "user" },
+          },
+        ],
+        provenance: "user",
+      },
+    ],
+  });
+  const verdict = await withPage(PAGE, (url) =>
+    verifySpec({
+      spec: target,
+      binding: binding(),
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(verdict.status, "pass");
+  assert.equal(verdict.layer, "L3");
+});
+
 test("a behavior without a then relation is observed, not failed", async () => {
   const observed = spec({
     behaviors: [
