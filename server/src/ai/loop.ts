@@ -3513,9 +3513,10 @@ export async function runProjectLoop(
   // spending the whole budget on one monolithic task.
   const lowConfidenceLargeGoal =
     goal.trim().length >= 800 && (intent?.confidence ?? 1) < 0.8;
-  const needsIntentConfirmation = intent
-    ? intentNeedsConfirmation(intent, goal).needed
-    : false;
+  const needsIntentConfirmation =
+    intent && options.confirmed !== true
+      ? intentNeedsConfirmation(intent, goal).needed
+      : false;
   const patchGoal =
     workspaceMode === "build" &&
     !isContinuationInstruction(goal) &&

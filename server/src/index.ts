@@ -3090,6 +3090,7 @@ app.post("/api/projects/:id/ai/loop/stream", async (req, res) => {
         replan: req.body?.replan === true,
         retryFailed,
         clarified,
+        confirmed: req.body?.confirmed === true,
         workspaceMode:
           chatPlan?.mode === "research" &&
           (!req.body?.workspaceMode || req.body.workspaceMode === "build")

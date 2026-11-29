@@ -194,6 +194,8 @@ export interface ProjectTaskLoopOptions {
   retryFailed?: boolean;
   /** The user already answered a plan/intent clarification. */
   clarified?: boolean;
+  /** The user confirmed the intent, so a small single-behavior edit may skip diagnosis/planning. */
+  confirmed?: boolean;
   intent?: IntentAnalysis;
   history?: { role: "user" | "assistant"; content: string }[];
   /** Show the local browser window while a verification check runs. */
