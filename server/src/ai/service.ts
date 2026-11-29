@@ -4256,6 +4256,8 @@ export async function runAgentTask(
     microEdit?: boolean;
     /** A focused single-file task; use a tighter read budget but keep normal steps. */
     tightReads?: boolean;
+    /** A collapsed build session; prefer focused context over a project-wide dump. */
+    buildSession?: boolean;
     /** Current relevant code included by the loop so the agent does not re-read it. */
     codeContext?: string;
     /** Files this task owns; reads of an unchanged owned file are allowed after an edit. */
@@ -4628,7 +4630,9 @@ export async function runAgentTask(
     plan.needsWrite &&
     writeIntent &&
     (options.intent?.scope === "trivial" || options.intent?.scope === "small");
-  const contextMode = options.intent?.context ?? "project";
+  const contextMode = options.buildSession
+    ? "focused"
+    : options.intent?.context ?? "project";
   const historyMode = options.intent?.history ?? "recent";
   const workBriefSource = actionPlanSource;
   const inventoryReadOnly =

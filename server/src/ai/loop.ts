@@ -4327,6 +4327,7 @@ ${collapsed.tasks[0].checklist
         liveBrowser: options.liveBrowser === true,
         microEdit,
         tightReads,
+        buildSession: current.buildSession === true,
         requiredScenario: requiredScenario
           ? {
               name: requiredScenario.name,
