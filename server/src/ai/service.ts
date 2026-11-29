@@ -2446,6 +2446,21 @@ const CHECK_ASSERTION_ACTIONS = new Set([
   "expectStable",
 ]);
 
+/** Full skill bodies are expensive per turn; the index plus load_skill is enough unless a skill matched. */
+export function shouldIncludeSkillBodies(state: {
+  testTask: boolean;
+  microEdit: boolean;
+  mentioned: boolean;
+  selected: boolean;
+  relevant: boolean;
+}): boolean {
+  return (
+    !state.testTask &&
+    !state.microEdit &&
+    (state.mentioned || state.selected || state.relevant)
+  );
+}
+
 export function countCheckAssertions(steps: ReadonlyArray<unknown> | undefined): number {
   return (steps ?? []).filter((raw) => {
     if (!raw || typeof raw !== "object") return false;
@@ -4804,10 +4819,13 @@ export async function runAgentTask(
   // Full skill bodies are expensive on every turn. Load them only when the
   // user/model selected them; otherwise ship the index and let load_skill
   // pull the body once it is actually needed.
-  const includeSkills =
-    !testTask &&
-    options.microEdit !== true &&
-    (fastTask || mentionedSkill || selectedSkill);
+  const includeSkills = shouldIncludeSkillBodies({
+    testTask,
+    microEdit: options.microEdit === true,
+    mentioned: mentionedSkill,
+    selected: selectedSkill,
+    relevant: relevantSkill,
+  });
   const skillsPrompt = includeSkills ? renderSkillsForPrompt(enabledSkills) : "";
   const projectRules = await loadProjectRules(analysis.rootPath).catch(() => null);
   if (projectRules) {

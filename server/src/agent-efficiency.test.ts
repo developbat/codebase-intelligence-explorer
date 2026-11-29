@@ -59,6 +59,7 @@ import {
   reportsRemainingWork,
   finishReportsRemainingWork,
   countCheckAssertions,
+  shouldIncludeSkillBodies,
   looksLikePlanningText,
   auditUnreferencedAssets,
   projectUsesDevServer,
@@ -755,6 +756,16 @@ test("short next-step finish notes are treated as planning text", () => {
     looksLikePlanningText("Updated ui.js with Unicode glyphs and verified the page."),
     false,
   );
+});
+
+test("full skill bodies load only for an actual skill match", () => {
+  const base = { testTask: false, microEdit: false, mentioned: false, selected: false, relevant: false };
+  assert.equal(shouldIncludeSkillBodies(base), false);
+  assert.equal(shouldIncludeSkillBodies({ ...base, relevant: true }), true);
+  assert.equal(shouldIncludeSkillBodies({ ...base, selected: true }), true);
+  assert.equal(shouldIncludeSkillBodies({ ...base, mentioned: true }), true);
+  assert.equal(shouldIncludeSkillBodies({ ...base, relevant: true, microEdit: true }), false);
+  assert.equal(shouldIncludeSkillBodies({ ...base, relevant: true, testTask: true }), false);
 });
 
 test("browser eval assertions count only with an expected value", () => {

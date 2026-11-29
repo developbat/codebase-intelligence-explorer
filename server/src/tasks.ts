@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { AiAgentEvent } from "../../shared/ai";
+import type { AiAgentEvent, AiTokenUsage } from "../../shared/ai";
 import type {
   ProjectTask,
   ProjectTaskHistoryEntry,
@@ -283,6 +283,8 @@ export interface AgentRunStepRecord {
   observation: string;
   args?: string;
   durationMs?: number;
+  /** Input/output tokens spent on the model turn that produced this step. */
+  tokenUsage?: AiTokenUsage;
 }
 
 export interface AgentRunRecord {
@@ -387,7 +389,15 @@ export async function appendAgentRunEvent(
 export async function saveAgentRun(
   rootPath: string,
   record: Omit<AgentRunRecord, "version" | "createdAt" | "steps" | "failedSteps"> & {
-    steps: { index: number; action: string; ok: boolean; observation: string; args?: unknown; durationMs?: number }[];
+    steps: {
+      index: number;
+      action: string;
+      ok: boolean;
+      observation: string;
+      args?: unknown;
+      durationMs?: number;
+      tokenUsage?: AiTokenUsage;
+    }[];
   },
 ): Promise<string> {
   const steps: AgentRunStepRecord[] = record.steps.slice(-160).map((step) => ({
@@ -397,6 +407,7 @@ export async function saveAgentRun(
     observation: clip(step.observation, 1_600),
     args: step.args === undefined ? undefined : clip(step.args, 600),
     durationMs: step.durationMs,
+    tokenUsage: step.tokenUsage,
   }));
   const failedSteps = steps.filter(
     (step) => !step.ok && step.action !== "invalid" && step.action !== "finish",
