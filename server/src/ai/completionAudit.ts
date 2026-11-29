@@ -65,7 +65,7 @@ function hasAssertion(step: AiAgentStep): boolean {
     );
     const assertion = steps.some(
       (item) =>
-        ["expectText", "expectValue", "expectCount", "expectStable", "waitForText"].includes(
+        ["expectText", "expectValue", "expectClass", "expectAttribute", "expectCount", "expectStable", "waitForText"].includes(
           String(item.action ?? ""),
         ) ||
         (String(item.action ?? "") === "eval" && typeof item.expectText === "string"),
@@ -79,7 +79,7 @@ function hasAssertion(step: AiAgentStep): boolean {
   // confirm it was a real interaction plus assertion, not an empty smoke call.
   const interaction = /"action"\s*:\s*"(?:click|fill|press|pressKeys|eval)"/.test(raw);
   const assertion =
-    /"action"\s*:\s*"(?:expectText|expectValue|expectCount|expectStable|waitForText)"/.test(raw) ||
+    /"action"\s*:\s*"(?:expectText|expectValue|expectClass|expectAttribute|expectCount|expectStable|waitForText)"/.test(raw) ||
     /"expectText"\s*:/.test(raw);
   return interaction && assertion;
 }

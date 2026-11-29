@@ -590,7 +590,7 @@ export function isUsableDiagnosisScenario(diagnosis: ProjectDiagnosis | null): b
   );
   const assertion = steps.some(
     (step) =>
-      ["expectText", "expectValue", "expectCount", "expectStable", "waitForText"].includes(step.action) ||
+      ["expectText", "expectValue", "expectClass", "expectAttribute", "expectCount", "expectStable", "waitForText"].includes(step.action) ||
       (step.action === "eval" && Boolean(step.expectText ?? step.contains ?? step.expected)),
   );
   return interaction && assertion;

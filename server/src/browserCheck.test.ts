@@ -68,6 +68,30 @@ test("browser steps accept model aliases before launch", () => {
   assert.equal(steps[5].maxChanges, 1);
 });
 
+test("browser steps normalize class and attribute assertions", () => {
+  const steps = normalizeBrowserSteps([
+    { action: "expectClass", selector: "#piece", className: ".selected" },
+    {
+      action: "expectAttribute",
+      selector: "#piece",
+      name: "data-team",
+      value: "white",
+    },
+    {
+      action: "expectClass",
+      selector: "#piece",
+      className: "hidden",
+      present: false,
+    },
+  ]);
+  assert.equal(steps[0].action, "expectClass");
+  assert.equal(steps[0].className, "selected");
+  assert.equal(steps[1].action, "expectAttribute");
+  assert.equal(steps[1].name, "data-team");
+  assert.equal(steps[1].value, "white");
+  assert.equal(steps[2].present, false);
+});
+
 test("browser steps report every invalid step with the accepted shape", () => {
   assert.throws(
     () =>

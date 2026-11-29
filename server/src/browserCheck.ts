@@ -235,6 +235,8 @@ function stepTimeout(step: BrowserCheckStep): number {
     "waitForSelector",
     "expectText",
     "expectValue",
+    "expectClass",
+    "expectAttribute",
     "expectVisible",
     "expectCount",
     "expectStable",
@@ -287,7 +289,7 @@ async function runStep(page: Page, step: BrowserCheckStep): Promise<string> {
   const selector = step.selector?.trim();
   const value = step.value ?? "";
   if (
-    ["click", "fill", "press", "expectText", "expectValue", "expectVisible", "expectCount", "expectStable"].includes(
+    ["click", "fill", "press", "expectText", "expectValue", "expectClass", "expectAttribute", "expectVisible", "expectCount", "expectStable"].includes(
       step.action,
     )
   ) {
@@ -320,6 +322,43 @@ async function runStep(page: Page, step: BrowserCheckStep): Promise<string> {
       throw new Error(`Expected value "${expected}" in ${selector}, got "${actual.slice(0, 160)}".`);
     }
     return `Value matched in ${selector}`;
+  }
+  if (step.action === "expectClass") {
+    const expected = (step.className ?? step.value ?? step.text ?? "").replace(/^\./, "");
+    if (!expected) throw new Error("className is required for expectClass.");
+    const present = step.present !== false;
+    const has = await page
+      .locator(selector!)
+      .first()
+      .evaluate((element, className) => element.classList.contains(className), expected);
+    if (has !== present) {
+      throw new Error(
+        present
+          ? `Expected ${selector} to have class "${expected}", but it does not.`
+          : `Expected ${selector} not to have class "${expected}", but it does.`,
+      );
+    }
+    return `${selector} ${present ? "has" : "does not have"} class "${expected}"`;
+  }
+  if (step.action === "expectAttribute") {
+    const name = (step.name ?? step.key ?? "").trim();
+    if (!name) throw new Error("name is required for expectAttribute.");
+    const expected = step.value ?? step.text;
+    const present = step.present !== false;
+    const actual = await page.locator(selector!).first().getAttribute(name);
+    if (!present) {
+      if (actual !== null) {
+        throw new Error(`Expected ${selector} not to have attribute "${name}", got "${actual}".`);
+      }
+      return `${selector} has no attribute "${name}"`;
+    }
+    if (actual === null) {
+      throw new Error(`Expected ${selector} to have attribute "${name}", but it is missing.`);
+    }
+    if (expected !== undefined && actual !== expected) {
+      throw new Error(`Expected ${selector} attribute "${name}" to be "${expected}", got "${actual}".`);
+    }
+    return `${selector} attribute "${name}" is ${expected !== undefined ? `"${actual}"` : "present"}`;
   }
   if (step.action === "expectVisible") {
     // SPAs and Streamlit dashboards render after the initial load event; wait

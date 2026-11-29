@@ -1214,6 +1214,44 @@ test("intentTask adds conventional UI checks for a terse prompt", () => {
   assert.match(task.acceptance ?? "", /Verification \(npm run build\) passes/i);
 });
 
+test("a multi-file small edit is not downgraded to a one-file patch", () => {
+  const intent: IntentAnalysis = {
+    kind: "edit",
+    understanding: "Keep the same cat shape and distinguish teams by color",
+    language: "tr",
+    needsClarification: false,
+    scope: "small",
+    mode: "single",
+    areas: ["ui.js", "styles.css", "engine.js"],
+    verification: "browser",
+    context: "focused",
+    history: "none",
+    toolGroups: ["edit", "browser"],
+    approach: "",
+    needsExhaustiveEvidence: false,
+    assumptions: [],
+    behaviors: [
+      {
+        id: "b1",
+        action: "update",
+        surface: "ui",
+        target: "piece rendering",
+        details: "Same glyph per type; teams differ only by color.",
+        acceptance: "Same glyph and different team color are visible.",
+      },
+    ],
+  };
+  const task = intentTask(
+    "her iki takımda aynı kedi tipi olsun, takım farkı renkle verilsin",
+    intent,
+    "browser_check",
+    "build",
+  );
+  assert.equal(task.patch, undefined);
+  assert.equal(task.effort, "standard");
+  assert.equal(task.stepBudget, undefined);
+});
+
 test("summarizes successful verification steps for the stage trace", () => {
   const steps = [
     { index: 1, action: "browser_check", args: {}, observation: "", ok: true, durationMs: 1200 },

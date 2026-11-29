@@ -4,6 +4,8 @@ export type BrowserCheckAction =
   | "press"
   | "expectText"
   | "expectValue"
+  | "expectClass"
+  | "expectAttribute"
   | "expectVisible"
   | "expectCount"
   | "expectStable"
@@ -21,6 +23,12 @@ export interface BrowserCheckStep {
   text?: string;
   /** Expected substring of the page script result for an eval step. */
   expectText?: string;
+  /** expectClass: class name to assert. */
+  className?: string;
+  /** expectAttribute: attribute name to assert. */
+  name?: string;
+  /** expectClass/expectAttribute: require presence (default true) or absence. */
+  present?: boolean;
   key?: string;
   count?: number;
   timeoutMs?: number;
@@ -96,6 +104,8 @@ const BROWSER_ACTIONS: BrowserCheckAction[] = [
   "press",
   "expectText",
   "expectValue",
+  "expectClass",
+  "expectAttribute",
   "expectVisible",
   "expectCount",
   "expectStable",
@@ -113,6 +123,8 @@ const CANONICAL_ACTION: Record<string, BrowserCheckAction> = {
   press: "press",
   expecttext: "expectText",
   expectvalue: "expectValue",
+  expectclass: "expectClass",
+  expectattribute: "expectAttribute",
   expectvisible: "expectVisible",
   expectcount: "expectCount",
   expectstable: "expectStable",
@@ -185,6 +197,8 @@ export function normalizeBrowserSteps(raw: unknown): BrowserCheckStep[] {
       "fill",
       "expectText",
       "expectValue",
+      "expectClass",
+      "expectAttribute",
       "expectVisible",
       "expectCount",
       "expectStable",
@@ -221,6 +235,28 @@ export function normalizeBrowserSteps(raw: unknown): BrowserCheckStep[] {
         return;
       }
       step.value = expected;
+    } else if (action === "expectClass") {
+      const expected = stepText(input.className ?? input.text ?? input.value ?? input.contains);
+      if (expected === undefined) {
+        errors.push(
+          `${label} (expectClass): "className" is required, e.g. {"action":"expectClass","selector":"#piece","className":"selected"}.`,
+        );
+        return;
+      }
+      step.className = expected.replace(/^\./, "");
+      if (typeof input.present === "boolean") step.present = input.present;
+    } else if (action === "expectAttribute") {
+      const name = stepText(input.name ?? input.key);
+      if (name === undefined) {
+        errors.push(
+          `${label} (expectAttribute): "name" is required, e.g. {"action":"expectAttribute","selector":"#piece","name":"data-team","value":"white"}.`,
+        );
+        return;
+      }
+      step.name = name;
+      const expected = stepText(input.value ?? input.text ?? input.expected);
+      if (expected !== undefined) step.value = expected;
+      if (typeof input.present === "boolean") step.present = input.present;
     } else if (action === "expectCount") {
       const count = Number(input.count);
       if (!Number.isFinite(count) || count < 0) {

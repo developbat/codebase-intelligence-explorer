@@ -267,7 +267,7 @@ const TOOL_SPECS: AgentToolSpec[] = [
     example:
       '{"action":"browser_check","args":{"path":"index.html","steps":[{"action":"fill","selector":"#task-input","value":"Test"},{"action":"click","selector":"#add-task"},{"action":"expectText","selector":"#task-list","text":"Test"}]}}',
     description:
-      "Drive the real preview or a running dev server in a browser and assert UI state. Use `url` for a live server (for example http://127.0.0.1:8501); `path` is only for a static project file. A URL placed in `path` is treated as `url`. For keyboard/canvas games use a pressKeys step (for example keys: [\"3\",\"0\",\"*\",\"1\",\"Enter\"]) followed by expectText on the score/HUD.",
+      "Drive the real preview or a running dev server in a browser and assert UI state. Use `url` for a live server (for example http://127.0.0.1:8501); `path` is only for a static project file. A URL placed in `path` is treated as `url`. Use expectText only for visible text; use expectClass/expectAttribute for CSS classes and attributes. For keyboard/canvas games use a pressKeys step (for example keys: [\"3\",\"0\",\"*\",\"1\",\"Enter\"]) followed by expectText on the score/HUD.",
     whenToUse: "Use for UI/game behavior, clicks, forms and console errors; prefer DOM-visible checks over unknown globals.",
     inputSchema: {
       type: "object",
@@ -289,6 +289,8 @@ const TOOL_SPECS: AgentToolSpec[] = [
                   "press",
                   "expectText",
                   "expectValue",
+                  "expectClass",
+                  "expectAttribute",
                   "expectVisible",
                   "expectCount",
                   "expectStable",
@@ -307,11 +309,24 @@ const TOOL_SPECS: AgentToolSpec[] = [
               value: {
                 type: "string",
                 description:
-                  "Value for fill/press/eval/expectValue. For eval this is the JavaScript expression (aliases expression/code/script are accepted).",
+                  "Value for fill/press/eval/expectValue/expectAttribute. For eval this is the JavaScript expression (aliases expression/code/script are accepted).",
               },
               text: {
                 type: "string",
-                description: "Expected text for expectText/waitForText.",
+                description:
+                  "Expected visible text for expectText/waitForText. Do not use it to test a CSS class or attribute.",
+              },
+              className: {
+                type: "string",
+                description: "expectClass: class name to require on the selector (for example selected).",
+              },
+              name: {
+                type: "string",
+                description: "expectAttribute: attribute name to require (for example data-team or aria-selected).",
+              },
+              present: {
+                type: "boolean",
+                description: "expectClass/expectAttribute: false asserts absence; default true.",
               },
               key: { type: "string", description: "localStorage key for storageGet." },
               count: { type: "number", description: "Expected element count for expectCount." },

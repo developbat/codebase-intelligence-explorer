@@ -1776,7 +1776,7 @@ function taskInstruction(
       : "",
     extractionTask ? "" : "Do not re-read files already fully read by a previous task unless the current task needs exact content after a change.",
     extractionTask ? "" : "Batch up to 4 independent read-only calls in one reply (read_file, find_in_file, search_code, list_files). One context round-trip per batch instead of one per read.",
-    extractionTask ? "" : "Put all UI assertions into one browser_check call (up to 12 steps). Each call starts a fresh browser context, so localStorage does not carry across calls: put reset/seed state, clicks, the reload step and every assertion in the same call. Use the reload step (not location.reload inside eval). Run the verification command once after the final edit; do not repeat a successful check unless code changed.",
+    extractionTask ? "" : "Put all UI assertions into one browser_check call (up to 12 steps). Each call starts a fresh browser context, so localStorage does not carry across calls: put reset/seed state, clicks, the reload step and every assertion in the same call. Use the reload step (not location.reload inside eval). Use expectText only for visible text; assert CSS classes and attributes with expectClass/expectAttribute or eval. Run the verification command once after the final edit; do not repeat a successful check unless code changed.",
     extractionTask ? "" : "Do not create .cie/agent/checks or .cie/agent/scenarios files for a one-off verification; use the existing tests and browser_check.",
     extractionTask ? "" : "Do not add window.__debug/test hooks or test-only globals to runtime code. Verify with browser_check eval on existing state/data or DOM/canvas observations; if a value is not reachable, observe the rendered result instead of changing production code for the test.",
     extractionTask ? "" : "Before the first edit, search for the exact feature name, symbol or label. If it already exists, verify presence + shape + placement + acceptance with file:line and rendered evidence before finishing; a selector, icon constant or element id alone is not proof.",
@@ -2107,7 +2107,7 @@ export function isInteractiveUiCheck(step: AiAgentStep): boolean {
   );
   const hasAssertion =
     actions.some((action) =>
-      ["expectText", "expectValue", "expectVisible", "expectCount", "expectStable"].includes(action),
+      ["expectText", "expectValue", "expectClass", "expectAttribute", "expectVisible", "expectCount", "expectStable"].includes(action),
     ) ||
     steps.some(
       (item) =>
@@ -2120,7 +2120,7 @@ export function isInteractiveUiCheck(step: AiAgentStep): boolean {
   // Older observations may not retain args; use their PASS/FAIL detail.
   return (
     /\b(click|fill|press|eval)\b/i.test(step.observation ?? "") &&
-    /\b(expectText|expectValue|expectVisible|expectCount|expectStable)\b/i.test(
+    /\b(expectText|expectValue|expectClass|expectAttribute|expectVisible|expectCount|expectStable)\b/i.test(
       step.observation ?? "",
     )
   );
@@ -2163,7 +2163,7 @@ export function isGeometryEvidenceCheck(step: AiAgentStep): boolean {
   });
   const hasAssertion =
     steps.some((item) =>
-      ["expectText", "expectValue", "expectVisible", "expectCount", "expectStable"].includes(
+      ["expectText", "expectValue", "expectClass", "expectAttribute", "expectVisible", "expectCount", "expectStable"].includes(
         String(item.action ?? ""),
       ),
     ) ||
@@ -2179,7 +2179,7 @@ export function isGeometryEvidenceCheck(step: AiAgentStep): boolean {
     /getBoundingClientRect|getImageData|getClientRects|bounding box|pixel|canvas|fontSize=|font-size=|counterW=|btnH=|gap\w*=|overlap=|offsetWidth|offsetHeight|clientWidth|clientHeight/i.test(
       observation,
     ) &&
-    /expectText|expectValue|expectVisible|expectCount|expectStable|PASS/i.test(observation)
+    /expectText|expectValue|expectClass|expectAttribute|expectVisible|expectCount|expectStable|PASS/i.test(observation)
   );
 }
 
@@ -2252,7 +2252,7 @@ function evalScriptText(item: Record<string, unknown>): string {
 function hasBehaviorAssertion(steps: Record<string, unknown>[]): boolean {
   return steps.some((item) => {
     const action = String(item.action ?? "");
-    if (["expectText", "expectValue", "expectCount", "expectStable"].includes(action)) {
+    if (["expectText", "expectValue", "expectClass", "expectAttribute", "expectCount", "expectStable"].includes(action)) {
       return true;
     }
     return action === "eval" && typeof item.expectText === "string";
@@ -2281,7 +2281,7 @@ export function isSpawnPlacementEvidenceCheck(step: AiAgentStep): boolean {
   return (
     /rewards?|collectible|pickup|pellet|gem|blue|ball|mavi|top|item|gained|respawn/i.test(observation) &&
     /isWall|reachable|walkable|duvar|geçilebilir|floor|wall|zemin|map|walk|notSpecial/i.test(observation) &&
-    /PASS|expectText|expectValue|expectCount|expectStable/i.test(observation)
+    /PASS|expectText|expectValue|expectClass|expectAttribute|expectCount|expectStable/i.test(observation)
   );
 }
 
@@ -2336,7 +2336,7 @@ export function isRandomStartEvidenceCheck(step: AiAgentStep): boolean {
   const observation = step.observation ?? "";
   return (
     /random|rastgele|levels?\s*[:=]|bölüm|\d+\/\d+/i.test(observation) &&
-    /PASS|expectText|expectValue|expectStable/i.test(observation)
+    /PASS|expectText|expectValue|expectClass|expectAttribute|expectStable/i.test(observation)
   );
 }
 
@@ -2433,7 +2433,7 @@ function evidenceHasAssertion(step: AiAgentStep): boolean {
   if (isInteractiveUiCheck(step)) return true;
   const text = stepEvidenceText(step);
   return (
-    /"action"\s*:\s*"(?:expectText|expectValue|expectCount|expectStable|waitForText)"/.test(text) ||
+    /"action"\s*:\s*"(?:expectText|expectValue|expectClass|expectAttribute|expectCount|expectStable|waitForText)"/.test(text) ||
     /"expectText"\s*:/.test(text)
   );
 }
@@ -2977,6 +2977,7 @@ export function intentTask(
   // first write. Keep a standard floor for multi-feature build tasks.
   const multiFeatureGoal =
     (intent.behaviors?.length ?? 0) > 1 ||
+    intent.areas.length > 1 ||
     goal.trim().length >= 800 ||
     intent.scope === "large";
   const plannedEffort: ProjectTaskEffort =
@@ -2994,6 +2995,10 @@ export function intentTask(
     intent.kind === "edit" &&
     (intent.scope === "trivial" || intent.scope === "small") &&
     (intent.behaviors?.length ?? 0) <= 1 &&
+    // A multi-file change is not a one-file patch, even when the intent model
+    // calls the scope small. Patch mode's 8-turn/80k budget cannot cover a
+    // second file that the acceptance explicitly requires.
+    intent.areas.length <= 1 &&
     goal.trim().length < 400;
   const effort: ProjectTaskEffort = patch ? "simple" : plannedEffort;
   const assumptions = intent.assumptions.filter(
@@ -4381,10 +4386,17 @@ ${collapsed.tasks[0].checklist
     const failedToolNote = lastFailedTool
       ? /Read budget exhausted/i.test(lastFailedTool.observation)
         ? "The previous attempt kept reading and was stopped. Do not re-read. Apply the smallest edit now with replace_in_file or write_file, or report the exact blocker. If the task contains several independent changes, split it into smaller tasks."
-        : `The previous attempt's ${lastFailedTool.action} call failed: ${lastFailedTool.observation.slice(
-            0,
-            500,
-          )}. Correct the arguments and re-issue the same tool; the file path key is "path" and the text key is "content". Do not stop while a correctable tool call is failing.`
+        : ["browser_check", "game_check", "run_test_scenario"].includes(lastFailedTool.action)
+          ? `The previous attempt's ${lastFailedTool.action} failed after editing ${
+              result.changedFiles.join(", ") || "the project"
+            }: ${lastFailedTool.observation.slice(
+              0,
+              700,
+            )}. This is a concrete verification failure, not a no-change state. If the assertion shows a real app mismatch, apply the smallest fix to the relevant file. If the step itself was invalid (for example expectText used for a CSS class), re-run with expectClass/expectAttribute/eval. Do not finish with "no change needed" until a corrected check passes.`
+          : `The previous attempt's ${lastFailedTool.action} call failed: ${lastFailedTool.observation.slice(
+              0,
+              500,
+            )}. Correct the arguments and re-issue the same tool; the file path key is "path" and the text key is "content". Do not stop while a correctable tool call is failing.`
       : "";
     const runLogNote = runLogPath ? ` Full step log: ${runLogPath}` : "";
     const verificationLogs =
