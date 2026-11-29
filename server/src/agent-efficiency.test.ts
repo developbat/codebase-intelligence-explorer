@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import type { IntentAnalysis } from "../../shared/intent";
 import type { AiAgentStep } from "../../shared/ai";
 import { softBudgetAction } from "./ai/service";
@@ -55,6 +58,9 @@ import {
   reportsIncompleteWiring,
   reportsRemainingWork,
   finishReportsRemainingWork,
+  countCheckAssertions,
+  auditUnreferencedAssets,
+  projectUsesDevServer,
   resolveWorkBriefForPlan,
 } from "./ai/service";
 import {
@@ -695,6 +701,67 @@ Levels now start at a random level when the game is launched without an explicit
   );
   assert.equal(verdict.ok, false);
   assert.match(verdict.reason, /shape or placement/i);
+});
+
+test("framework assets are loaded through module imports and dev servers", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "bad-assets-"));
+  try {
+    await fs.mkdir(path.join(root, "src"), { recursive: true });
+    await fs.writeFile(
+      path.join(root, "index.html"),
+      '<div id="root"></div><script type="module" src="/src/main.tsx"></script>',
+    );
+    await fs.writeFile(
+      path.join(root, "src/main.tsx"),
+      'import "./styles.css";\nexport default 1;\n',
+    );
+    await fs.writeFile(path.join(root, "src/styles.css"), "h1 { color: red; }\n");
+    await fs.writeFile(path.join(root, "src/extra.css"), "p { color: blue; }\n");
+    const analysis = {
+      rootPath: root,
+      files: [
+        { path: "index.html", bytes: 80 },
+        { path: "package.json", bytes: 80 },
+        { path: "src/main.tsx", bytes: 40 },
+        { path: "src/styles.css", bytes: 20 },
+        { path: "src/extra.css", bytes: 20 },
+      ],
+      frameworks: ["Node.js", "React"],
+      tooling: { buildCommands: ["npm run build"] },
+    } as never;
+    assert.equal(projectUsesDevServer(analysis), true);
+    assert.deepEqual(await auditUnreferencedAssets(analysis, ["src/styles.css"]), []);
+    const warnings = await auditUnreferencedAssets(analysis, ["src/extra.css"]);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /not imported by a loaded module/);
+    assert.equal(
+      projectUsesDevServer({
+        files: [{ path: "index.html" }],
+        frameworks: [],
+        tooling: { buildCommands: [] },
+      } as never),
+      false,
+    );
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("browser eval assertions count only with an expected value", () => {
+  assert.equal(
+    countCheckAssertions([{ action: "eval", value: "getComputedStyle(x).color" }]),
+    0,
+  );
+  assert.equal(
+    countCheckAssertions([
+      { action: "eval", value: "getComputedStyle(x).color", expectText: "rgb(255, 0, 0)" },
+    ]),
+    1,
+  );
+  assert.equal(
+    countCheckAssertions([{ action: "expectText", selector: "#x", text: "ok" }]),
+    1,
+  );
 });
 
 test("structured finish status overrides prose remaining-work scanning", () => {

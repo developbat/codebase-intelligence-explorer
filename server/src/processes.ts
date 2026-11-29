@@ -66,12 +66,20 @@ function projectJobs(projectId: string): Map<string, JobInternal> {
 const LOCAL_URL_PATTERN =
   /(?:https?:\/\/)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|\[::\])(?::\d+)?(?:\/[^\s"'<>]*)?/gi;
 
+const ANSI_ESCAPE = /\x1b\[[0-9;]*m/g;
+
+/** Vite and other CLIs color the port digits, which breaks URL parsing. */
+export function stripAnsi(value: string): string {
+  return value.replace(ANSI_ESCAPE, "");
+}
+
 export function extractLocalUrls(output: string): string[] {
+  const clean = stripAnsi(output);
   const seen = new Set<string>();
-  for (const match of output.matchAll(LOCAL_URL_PATTERN)) {
+  for (const match of clean.matchAll(LOCAL_URL_PATTERN)) {
     // Server access logs look like `127.0.0.1:64646 - "GET /health"`; that is
     // a client address, not a preview URL.
-    const following = output.slice((match.index ?? 0) + match[0].length);
+    const following = clean.slice((match.index ?? 0) + match[0].length);
     if (/^\s+-\s+"/u.test(following)) continue;
     let url = match[0].replace(/[),.;]+$/, "");
     if (!/^https?:\/\//i.test(url)) url = `http://${url}`;
@@ -91,7 +99,20 @@ export function extractLocalUrls(output: string): string[] {
     }
     seen.add(url);
   }
-  return [...seen].slice(0, 6);
+  const urls = [...seen].map((url) => ({
+    url,
+    port: (() => {
+      try {
+        return new URL(url).port;
+      } catch {
+        return "";
+      }
+    })(),
+  }));
+  // A command echo such as `vite --host 127.0.0.1` matches without a port.
+  // Prefer explicit-port URLs so the background job exposes the real server.
+  const withPort = urls.filter((entry) => entry.port.length > 0);
+  return (withPort.length > 0 ? withPort : urls).slice(0, 6).map((entry) => entry.url);
 }
 
 function publicJob(job: JobInternal): BackgroundJob {
@@ -117,10 +138,12 @@ function killJob(job: JobInternal): void {
       // already gone
     }
   }
+  const pid = job.child.pid;
   setTimeout(() => {
-    if (job.status !== "running") return;
+    // Escalate even after status becomes "stopped": wrappers such as npm can
+    // exit on SIGTERM while their real dev-server child keeps the port open.
     try {
-      if (process.platform !== "win32" && job.child.pid) process.kill(-job.child.pid, "SIGKILL");
+      if (process.platform !== "win32" && pid) process.kill(-pid, "SIGKILL");
       else job.child.kill("SIGKILL");
     } catch {
       // already gone

@@ -61,6 +61,7 @@ import { lspCompletion, lspDiagnostics, lspHover } from "../lsp";
 import { queryCsvFile, querySqliteFile } from "../dataQuery";
 import { runBrowserCheck } from "../browserCheck";
 import {
+  ensureDevServerForRequest,
   isDevServerCommand,
   listBackgroundProcesses,
   startBackgroundProcess,
@@ -2438,8 +2439,16 @@ const CHECK_ASSERTION_ACTIONS = new Set([
   "expectStable",
 ]);
 
-export function countCheckAssertions(steps: { action: string }[] | undefined): number {
-  return (steps ?? []).filter((step) => CHECK_ASSERTION_ACTIONS.has(step.action)).length;
+export function countCheckAssertions(steps: ReadonlyArray<unknown> | undefined): number {
+  return (steps ?? []).filter((raw) => {
+    if (!raw || typeof raw !== "object") return false;
+    const step = raw as Record<string, unknown>;
+    if (CHECK_ASSERTION_ACTIONS.has(String(step.action ?? ""))) return true;
+    if (String(step.action ?? "") !== "eval") return false;
+    return ["expectText", "expected", "contains"].some(
+      (key) => typeof step[key] === "string" && String(step[key]).trim().length > 0,
+    );
+  }).length;
 }
 
 function toolArgHint(action: string): string {
@@ -3455,18 +3464,58 @@ export async function auditUnreferencedAssets(
     }
   }
   if (referenced.size === 0) return [];
+  const sourceFiles = analysis.files
+    .map((file) => file.path)
+    .filter(
+      (file) =>
+        /\.(?:[cm]?[jt]sx?|vue|svelte)$/i.test(file) &&
+        !/^(?:\.cie|node_modules|dist|build|\.git)\//.test(file),
+    )
+    .slice(0, 120);
+  const importedBySource = async (filePath: string): Promise<boolean> => {
+    const base = path.basename(filePath);
+    const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pattern = new RegExp(
+      `(?:from\\s+|import\\s+|import\\s*\\(|require\\s*\\(|@import\\s+)[\"'][^\"']*${escaped}[\"']`,
+    );
+    for (const source of sourceFiles) {
+      const known = analysis.files.find((file) => file.path === source);
+      if (known && known.bytes > 120_000) continue;
+      try {
+        const content = await readSourceFile(analysis.rootPath, source);
+        if (pattern.test(content.content)) return true;
+      } catch {
+        // unreadable source; keep checking the others
+      }
+    }
+    return false;
+  };
   const warnings: string[] = [];
   for (const filePath of changedFiles) {
-    if (!/\.(?:js|mjs|cjs|css)$/i.test(filePath)) continue;
+    if (!/\.(?:js|mjs|cjs|css|scss|sass|less)$/i.test(filePath)) continue;
     if (filePath.startsWith(".cie/") || filePath.includes("node_modules/")) continue;
     const normalized = filePath.replace(/^\.\//, "");
     const fileName = path.basename(normalized);
     if (referenced.has(normalized) || referenced.has(fileName)) continue;
+    if (await importedBySource(normalized)) continue;
     warnings.push(
-      `${normalized} is not loaded by any HTML (no <script src> or <link href> points to it).`,
+      `${normalized} is not loaded by any HTML link/script and is not imported by a loaded module.`,
     );
   }
   return warnings.slice(0, 8);
+}
+
+/** Framework/build projects need their dev server, not a static file URL. */
+export function projectUsesDevServer(analysis: AnalysisResult): boolean {
+  const hasPackage = analysis.files.some((file) => file.path === "package.json");
+  if (!hasPackage) return false;
+  const framework = (analysis.frameworks ?? []).some((name) =>
+    /react|vue|svelte|next|nuxt|vite|angular|solid/i.test(name),
+  );
+  const build = (analysis.tooling?.buildCommands ?? []).some((command) =>
+    /vite|webpack|next|nuxt|react-scripts|ng build/i.test(command),
+  );
+  return framework || build;
 }
 
 export function resolveToolGroups(
@@ -6371,9 +6420,6 @@ export async function runAgentTask(
         !/(?:no (?:file|change)|not applied|not changed|already (?:present|exists|implemented|applied|there|complete)|no changes? (?:are )?(?:needed|required)|nothing to change|uygulanamadı|değişiklik yapılmadı|hiçbir değişiklik|zaten (?:var|mevcut|tamam)|değişiklik gerekmiyor)/i.test(
           rawSummary,
         );
-      const claimsVerified =
-        /(?:doğrulandı|doğruladım|verified|tested|passed|geçti|✅)/i.test(rawSummary) &&
-        !/(?:not verified|unverified|doğrulanamadı|test edilemedi)/i.test(rawSummary);
       const explainedNoCheck =
         /(?:tarayıcı (?:yok|kullanılamıyor)|browser (?:is )?(?:not available|unavailable)|cannot run (?:a )?browser|mümkün değil)/i.test(
           rawSummary,
@@ -6439,7 +6485,7 @@ export async function runAgentTask(
         !mappedChangeVerified &&
         verifyNudges < 2 &&
         uiFilesChanged &&
-        claimsVerified &&
+        !steps.some((step) => step.action === "game_check" && step.ok) &&
         realCheckAssertions === 0 &&
         !explainedNoCheck
       ) {
@@ -7611,9 +7657,19 @@ export async function runAgentTask(
           log("info", "Live browser opened", `${browserPath} · ${rawSteps.length} steps`);
         }
         const syntheticCheck = isSyntheticCheckPath(browserPath);
+        let browserUrl = typeof args.url === "string" ? args.url : undefined;
+        if (!browserUrl && !syntheticCheck && projectUsesDevServer(analysis)) {
+          const started = await ensureDevServerForRequest(analysis.id, analysis.rootPath).catch(
+            () => null,
+          );
+          if (started?.url) {
+            browserUrl = started.url;
+            log("info", "Browser check uses project dev server", started.url);
+          }
+        }
         const result = await runBrowserCheck(analysis.id, analysis.rootPath, {
           path: browserPath,
-          url: typeof args.url === "string" ? args.url : undefined,
+          url: browserUrl,
           steps: rawSteps,
           mobile: args.mobile === true,
           screenshot: args.screenshot === true,

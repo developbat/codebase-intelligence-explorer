@@ -28,6 +28,24 @@ test("extractLocalUrls finds and normalizes dev server addresses", () => {
   );
 });
 
+test("extractLocalUrls prefers the real port over a command echo", () => {
+  const output = [
+    "> vite --host 127.0.0.1",
+    "  VITE v5.4.0  ready in 200 ms",
+    "  ➜  Local:   http://127.0.0.1:5174/",
+  ].join("\n");
+  assert.deepEqual(extractLocalUrls(output), ["http://127.0.0.1:5174"]);
+});
+
+test("extractLocalUrls strips ANSI color codes around the port", () => {
+  const output = [
+    "> vite --host 127.0.0.1",
+    "  \u001b[32m\u001b[1mVITE\u001b[22m v5.4.21",
+    "  \u001b[36mhttp://127.0.0.1:\u001b[1m5173\u001b[22m/\u001b[39m",
+  ].join("\n");
+  assert.deepEqual(extractLocalUrls(output), ["http://127.0.0.1:5173"]);
+});
+
 test("detectDevCommands prefers a plain Node server over the static fallback", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "cie-dev-"));
   try {

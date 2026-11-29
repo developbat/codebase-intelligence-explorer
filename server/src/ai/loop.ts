@@ -4720,13 +4720,14 @@ ${collapsed.tasks[0].checklist
     const projectHasUi =
       analysis.files.some((file) => /\.(?:html?|jsx|tsx|vue|svelte)$/i.test(file.path)) ||
       result.changedFiles.some((file) => /\.(?:html?|jsx|tsx|vue|svelte)$/i.test(file));
-    // "Already present" is only accepted with presence + shape + placement +
-    // acceptance evidence, never from a symbol/icon/selector match alone. This
-    // also applies when another requirement in the same task did change a file.
+    // "Already present" is only meaningful when nothing was written. A changed
+    // owned file proves the task edited the project, and a preservation sentence
+    // such as "the other styles did not change" must not turn it into a no-change
+    // claim. Presence/shape/placement evidence still applies when no file changed.
     const noChangeClaim =
       result.finishOutcome === "already-present" ||
-      summaryClaimsAlreadyPresent(result.summary) ||
-      (task.buildSession === true && result.changedFiles.length === 0);
+      (result.changedFiles.length === 0 &&
+        (summaryClaimsAlreadyPresent(result.summary) || task.buildSession === true));
     const scenarioPassed = result.logs?.some((entry) => entry.label === "Required scenario passed") === true;
     const noChangeEvidence = noChangeClaim
       ? noChangeCompletionEvidence(task, result, projectHasUi, scenarioPassed)
