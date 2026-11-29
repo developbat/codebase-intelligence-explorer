@@ -232,6 +232,7 @@ Rules:
 - Small mechanical edits are "simple"; normal implementation is "standard"; broad refactors/debugging are "hard".
 - Fold verification into the last behavior task. Do not create a separate verification-only task; the executor runs the project's verification command itself.
 - For game/canvas score verification, put the exact browser_check steps in the acceptance: a pressKeys step with the public key sequence (for example ["3","0","*","1","Enter"]) followed by expectText on the score/HUD. Never tell the executor to call startRound, round, state or other closure internals.
+- For game win/loss/flag/random checks, require a hidden read-only test hook (for example window.__gameTest) with deterministic actions, and use it in the browser_check instead of fragile synthetic right-click or long-press sequences. Keep the hook out of the visible UI; it must not change game rules.
 - Do not invent files that do not exist; inspect is allowed later by the executor.
 - Use the project map and goal-relevant symbols to name the correct file/function. If a symbol hint points to a file, use that file as the primary edit target. Prefer files loaded by the HTML entry or imported by it. Do not add runtime behavior to a file that is not loaded; verify an import before using an unreferenced file.
 - Do not invent cleanup/dedup tasks unless the project map or a concrete duplicate shows it is needed. Verify first.

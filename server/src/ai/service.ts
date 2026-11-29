@@ -4941,6 +4941,7 @@ export async function runAgentTask(
     "\n- For non-color value changes (button labels, import paths, env keys), use apply_mapped_changes(kind=text) or replace_many; verify with a text extraction or search that the old value is gone." +
     "\n- Mappings are applied simultaneously, so color swaps like {\"#fff\":\"#000\",\"#000\":\"#fff\"} are safe. Use dryRun:true to preview a multi-file mapping before writing. If a mapped change was wrong, call undo_change with the file path to restore its latest backup." +
     "\n- For each new item or effect, prove the effect itself with a runtime step (state before/after, expectText/expectStable, canvas/state probe); an event counter alone is not proof." +
+    "\n- For games, add a hidden read-only test hook (for example window.__gameTest) that exposes state and deterministic test actions (open a cell, toggle a flag, open all safe cells, reset). Use it in browser_check for win/loss/flag/random checks instead of fragile synthetic right-click or long-press sequences; keep the hook out of the visible UI." +
     "\n- If PROJECT_MAP reports code files missing from the index, call rescan_project before trusting symbol search." +
     "\n- Test-only artifacts (debug hooks, stable markers, scenario files) must never change the visible game UI. Keep them hidden or under .cie/." +
     "\n- Preserve the direction of a frequency request: if the user says the layer is too sparse, make it more frequent and report the before → after intervals." +
@@ -5156,6 +5157,7 @@ export async function runAgentTask(
   let assetNudges = 0;
   let browserCheckCalls = 0;
   let browserCheckRepairRequired: string | null = null;
+  let finalCoreCheckUsed = false;
   const BROWSER_REPAIR_BLOCKED_ACTIONS = new Set([
     "read_file",
     "read_symbol",
@@ -7733,10 +7735,17 @@ export async function runAgentTask(
           );
         }
         if (browserCheckCalls >= maxBrowserChecks) {
-          browserCheckBlocked = true;
-          throw new Error(
-            `Browser check budget exhausted for this task (${maxBrowserChecks} calls). Do not call browser_check again; report the exact blocker or finish with the evidence you already have.`,
-          );
+          if (!finalCoreCheckUsed && rawSteps.length <= 5) {
+            finalCoreCheckUsed = true;
+            browserCheckBlocked = false;
+          } else {
+            browserCheckBlocked = true;
+            throw new Error(
+              finalCoreCheckUsed
+                ? `Browser check budget exhausted for this task (${maxBrowserChecks} calls). Do not call browser_check again; report the exact blocker or finish with the evidence you already have.`
+                : `The browser check budget is exhausted. This is the final core check and it must use at most 5 steps: page render, element count, and the single changed behavior. Simplify the check; do not include complex win/flag/random scenarios.`,
+            );
+          }
         }
         browserCheckCalls += 1;
         const liveBrowser = options.liveBrowser === true || args.visible === true;
@@ -7808,6 +7817,9 @@ export async function runAgentTask(
             : "",
           authoringError
             ? `${authoringError} Correct the browser_check steps (selector/value) and rerun. Do not read or edit project files to investigate; this failure is in the test, not the app.`
+            : "",
+          finalCoreCheckUsed && browserCheckCalls > maxBrowserChecks
+            ? "This was the final core check. It must prove only the page render, the element count and the single changed behavior; do not repeat complex interaction scenarios."
             : "",
           syntheticCheck
             ? "Note: this check ran a synthetic page under .cie/, not the project entry page. It does not prove the real app."
