@@ -136,6 +136,7 @@ import { readLatestProjectPlan, savePlan } from "../plans";
 import type {
   AgentToolGroup,
   IntentAnalysis,
+  IntentContext,
   IntentHistory,
 } from "../../../shared/intent";
 import { AGENT_TOOL_GROUPS } from "../../../shared/intent";
@@ -2468,6 +2469,15 @@ const CHECK_ASSERTION_ACTIONS = new Set([
   "expectStable",
 ]);
 
+/** A blank build session needs the project-wide prompt; existing code can use focused context. */
+export function buildSessionContextMode(state: {
+  buildSession: boolean;
+  hasExistingCode: boolean;
+  intentContext: IntentContext;
+}): IntentContext {
+  return state.buildSession && state.hasExistingCode ? "focused" : state.intentContext;
+}
+
 /** Full skill bodies are expensive per turn; the index plus load_skill is enough unless a skill matched. */
 export function shouldIncludeSkillBodies(state: {
   testTask: boolean;
@@ -4630,9 +4640,16 @@ export async function runAgentTask(
     plan.needsWrite &&
     writeIntent &&
     (options.intent?.scope === "trivial" || options.intent?.scope === "small");
-  const contextMode = options.buildSession
-    ? "focused"
-    : options.intent?.context ?? "project";
+  const hasExistingCode = analysis.files.some((file) =>
+    /\.(?:html?|css|scss|sass|less|js|mjs|cjs|jsx|ts|tsx|vue|svelte|py|rb|go|rs|java|kt|cs|php)$/i.test(
+      file.path,
+    ),
+  );
+  const contextMode = buildSessionContextMode({
+    buildSession: options.buildSession === true,
+    hasExistingCode,
+    intentContext: options.intent?.context ?? "project",
+  });
   const historyMode = options.intent?.history ?? "recent";
   const workBriefSource = actionPlanSource;
   const inventoryReadOnly =

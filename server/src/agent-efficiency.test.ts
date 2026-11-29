@@ -63,6 +63,7 @@ import {
   countCheckAssertions,
   shouldIncludeSkillBodies,
   browserCheckAuthoringError,
+  buildSessionContextMode,
   looksLikePlanningText,
   auditUnreferencedAssets,
   projectUsesDevServer,
@@ -802,6 +803,33 @@ test("framework assets are loaded through module imports and dev servers", async
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
+});
+
+test("blank build sessions keep project context", () => {
+  assert.equal(
+    buildSessionContextMode({
+      buildSession: true,
+      hasExistingCode: false,
+      intentContext: "project",
+    }),
+    "project",
+  );
+  assert.equal(
+    buildSessionContextMode({
+      buildSession: true,
+      hasExistingCode: true,
+      intentContext: "project",
+    }),
+    "focused",
+  );
+  assert.equal(
+    buildSessionContextMode({
+      buildSession: false,
+      hasExistingCode: true,
+      intentContext: "project",
+    }),
+    "project",
+  );
 });
 
 test("a done task does not keep a failed-attempt summary", () => {
