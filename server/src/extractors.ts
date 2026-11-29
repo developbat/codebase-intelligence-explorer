@@ -2,26 +2,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import fg from "fast-glob";
 import type { AnalysisResult } from "../../shared/types";
+import type { IntentInventoryKind } from "../../shared/intent";
 import { isWithin } from "./scanner";
 
-export type EntityKind =
-  | "color"
-  | "input"
-  | "button"
-  | "link"
-  | "function"
-  | "class"
-  | "component"
-  | "env"
-  | "todo"
-  | "route"
-  | "import"
-  | "selector"
-  | "asset"
-  | "markdown"
-  | "document"
-  | "file"
-  | "text";
+export type EntityKind = IntentInventoryKind;
 
 export interface EntityItem {
   key: string;
@@ -57,6 +41,8 @@ export interface EntityRequest {
 export interface WorkBrief {
   mode: "extract" | "change";
   kind: EntityKind;
+  /** Optional project-relative files/directories for an explicit inventory. */
+  scope?: string[];
 }
 
 const KIND_ALIASES: { kind: EntityKind; words: RegExp }[] = [

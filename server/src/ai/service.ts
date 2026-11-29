@@ -172,6 +172,7 @@ import {
   resolveWorkBrief,
   type EntityKind,
   type EntityResult,
+  type WorkBrief,
 } from "../extractors";
 import {
   createSkill,
@@ -3513,38 +3514,6 @@ export function agentToolCatalog(
   return renderAgentToolCatalog(readOnly, writeApproved, commandsApproved, groups, projectTools);
 }
 
-const COLOR_VALUE_PATTERN = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/g;
-
-async function auditColorCoverage(
-  analysis: AnalysisResult,
-  steps: AiAgentStep[],
-  summary: string,
-): Promise<{ path: string; total: number; missing: string[] } | null> {
-  const cssStep = [...steps]
-    .reverse()
-    .find(
-      (step) =>
-        step.action === "read_file" &&
-        typeof step.args.path === "string" &&
-        /\.css$/i.test(step.args.path),
-    );
-  const filePath =
-    (cssStep?.args.path as string | undefined) ??
-    (analysis.files.some((file) => file.path === "styles.css") ? "styles.css" : undefined);
-  if (!filePath) return null;
-  const file = await readSourceFile(analysis.rootPath, filePath).catch(() => null);
-  if (!file) return null;
-  const colors = [...new Set([...file.content.matchAll(COLOR_VALUE_PATTERN)].map((match) => match[0]))];
-  if (colors.length < 3) return null;
-  const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, "");
-  const answer = normalize(summary);
-  return {
-    path: filePath,
-    total: colors.length,
-    missing: colors.filter((color) => !answer.includes(normalize(color))),
-  };
-}
-
 interface ColorEntry {
   line: number;
   selector: string;
@@ -4111,6 +4080,22 @@ export function continuationFindings(
   return text.length > 8_000 ? `${text.slice(0, 8_000)}\n[prior answer truncated]` : text;
 }
 
+/**
+ * A keyword-inferred extraction brief must not hijack a write plan. Only an
+ * explicit inventory (read-only by definition) may force extraction then.
+ */
+export function resolveWorkBriefForPlan(input: {
+  needsWrite: boolean;
+  inventoryBrief?: WorkBrief | null;
+  inferredBrief?: WorkBrief | null;
+}): WorkBrief | null {
+  if (input.inventoryBrief) return input.inventoryBrief;
+  const inferred = input.inferredBrief;
+  if (!inferred) return null;
+  if (input.needsWrite && inferred.mode === "extract") return null;
+  return inferred;
+}
+
 export async function runAgentTask(
   projectId: string,
   instruction: string,
@@ -4520,22 +4505,44 @@ export async function runAgentTask(
   const contextMode = options.intent?.context ?? "project";
   const historyMode = options.intent?.history ?? "recent";
   const workBriefSource = actionPlanSource;
-  const workBrief =
+  const inventoryReadOnly =
+    (options.intent?.kind === "question" || options.intent?.kind === "analyze") &&
+    !(options.intent?.behaviors ?? []).some((behavior) =>
+      ["create", "update", "remove", "move", "run"].includes(behavior.action),
+    );
+  const inventoryBrief: WorkBrief | null =
+    options.intent?.inventory && inventoryReadOnly
+      ? {
+          mode: "extract",
+          kind: options.intent.inventory.kind,
+          scope: options.intent.inventory.scope,
+        }
+      : null;
+  const inferredWorkBrief =
     contextMode !== "none" &&
     options.forceWrite !== true &&
     workspaceMode !== "plan" &&
     workspaceMode !== "research"
       ? resolveWorkBrief(workBriefSource)
       : null;
+  const workBrief = resolveWorkBriefForPlan({
+    needsWrite: plan.needsWrite,
+    inventoryBrief,
+    inferredBrief: inferredWorkBrief,
+  });
   const extractionBrief = workBrief?.mode === "extract";
   const compoundChange =
     workBrief?.mode === "change" &&
     /\b(ekle|ekley|eklen|oluştur|olustur|add|create|implement|refactor|yeniden düzenle)\w*/i.test(
       instruction,
     );
+  const workBriefScope =
+    workBrief?.scope && workBrief.scope.length > 0
+      ? ` Use scope ${JSON.stringify(workBrief.scope)}.`
+      : " Omit scope to scan the whole project unless the user restricted specific files.";
   const workBriefText = workBrief
     ? workBrief.mode === "extract"
-      ? `Work brief: complete extraction task (kind=${workBrief.kind}). Call extract_entities with kind="${workBrief.kind}". Omit scope to scan the whole project unless the user restricted specific files. This is a read-only list task: ignore any generic task-loop boilerplate about reading context files, editing or browser checks. Do not use shell/grep, list_items or browser_check. Do not manually enumerate. Finish with every item in a table written in the user's language; do not summarize or omit entries.`
+      ? `Work brief: complete extraction task (kind=${workBrief.kind}). Call extract_entities with kind="${workBrief.kind}".${workBriefScope} This is a read-only list task: ignore any generic task-loop boilerplate about reading context files, editing or browser checks. Do not use shell/grep, list_items or browser_check. Do not manually enumerate. Finish with every item in a table written in the user's language; do not summarize or omit entries.`
       : `Work brief: change task (kind=${workBrief.kind}). First call extract_entities with kind="${workBrief.kind}" to identify the current targets; then apply the requested change with replace_many or apply_mapped_changes and verify it. Do not rewrite whole files or invent existing items. After apply_mapped_changes reports Verification with 0 remaining, call finish immediately; do not chase rgb/rgba equivalents, variable names or visual variants unless the user explicitly asked for them.`
     : "";
   const instructionHasProjectBrain = /Persistent project brain/i.test(instruction);
@@ -5036,7 +5043,6 @@ export async function runAgentTask(
   let inspectionNudged = false;
   let verificationNudged = false;
   let inspectionReadRejections = 0;
-  let colorNudges = 0;
   let completeColorList: ColorList | null = null;
   let completeExtraction: EntityResult | null = null;
   let lastExtraction: ExtractionTable | null = null;
@@ -5784,7 +5790,15 @@ export async function runAgentTask(
     if (extractionBrief && workBrief && !completeExtraction && action !== "extract_entities") {
       extractionRejections += 1;
       step.ok = false;
-      step.observation = `This is a complete ${workBrief.kind} list request. Call extract_entities with {"kind":"${workBrief.kind}"} now instead of searching or reading manually. Omit scope to scan the whole project unless the user restricted specific files.`;
+      step.observation = `This is a complete ${workBrief.kind} list request. Call extract_entities with {"kind":"${workBrief.kind}"${
+        workBrief.scope && workBrief.scope.length > 0
+          ? `,"scope":${JSON.stringify(workBrief.scope)}`
+          : ""
+      }} now instead of searching or reading manually.${
+        workBrief.scope && workBrief.scope.length > 0
+          ? ""
+          : " Omit scope to scan the whole project unless the user restricted specific files."
+      }`;
       step.durationMs = Date.now() - started;
       recordStep(step);
       transcript.push({
@@ -5793,7 +5807,10 @@ export async function runAgentTask(
       });
       log("warn", "Extraction tool required", workBrief.kind);
       if (extractionRejections >= 2) {
-        const extracted = await extractEntities(analysis, { kind: workBrief.kind });
+        const extracted = await extractEntities(analysis, {
+          kind: workBrief.kind,
+          scope: workBrief.scope,
+        });
         stoppedReason = "finished";
         summary = buildEntityAnswer(extracted, options.language ?? "en");
         log("warn", "Finished from the fallback extraction", `${workBrief.kind} · ${extracted.total}`);
@@ -5802,7 +5819,7 @@ export async function runAgentTask(
       continue;
     }
     if (
-      askMode &&
+      (askMode || Boolean(inventoryBrief)) &&
       (extractionBrief ||
         (options.intent?.needsExhaustiveEvidence && workBrief?.mode !== "change")) &&
       completeSource &&
@@ -5873,56 +5890,6 @@ export async function runAgentTask(
         });
         transcript.push({ role: "user", content: `Observation (step ${index}) [invalid]: ${observation}` });
         continue;
-      }
-
-      const colorRequest =
-        Boolean(options.intent?.needsExhaustiveEvidence) &&
-        /(?:renk|color)/i.test(
-          `${instruction} ${options.intent?.understanding ?? ""}`,
-        );
-      if (colorRequest) {
-        const coverage = await auditColorCoverage(analysis, steps, rawSummary);
-        if (coverage && coverage.missing.length > 0) {
-          if (colorNudges < 2) {
-            colorNudges += 1;
-            const observation = `The color list is incomplete: ${coverage.missing.length}/${
-              coverage.total
-            } unique codes from ${coverage.path} are missing (${coverage.missing
-              .slice(0, 20)
-              .join(
-                ", ",
-              )}). Call list_colors on ${coverage.path} and include every occurrence and unique code in the final answer. Write the entire answer in the user's language; do not summarize or omit entries.`;
-            log("warn", "Finish rejected: incomplete color list", `${coverage.missing.length} missing`);
-            recordStep({
-              index,
-              action: "invalid",
-              args: {},
-              observation,
-              ok: false,
-              durationMs: Date.now() - started,
-              tokenUsage: stepUsage,
-            });
-            transcript.push({ role: "user", content: `Observation (step ${index}) [colors]: ${observation}` });
-            continue;
-          }
-          if (completeColorList) {
-            stoppedReason = "finished";
-            summary = buildColorAnswer(completeColorList);
-            log("warn", "Finished from the complete color list", `${completeColorList.unique.length} unique colors`);
-            break;
-          }
-          if (completeExtraction?.kind === "color") {
-            stoppedReason = "finished";
-            summary = buildEntityAnswer(completeExtraction, options.language ?? "en");
-            log("warn", "Finished from the extracted color list", `${completeExtraction.unique} unique colors`);
-            break;
-          }
-          stoppedReason = "error";
-          summary = `Stopped: the complete color list was not produced. ${coverage.missing.length}/${coverage.total} codes from ${coverage.path} are still missing. Run list_colors and include every code in the answer.`;
-          errorMessage = summary;
-          log("error", "Stopped with an incomplete color list", `${coverage.missing.length} missing`);
-          break;
-        }
       }
 
       if (
@@ -6110,7 +6077,7 @@ export async function runAgentTask(
         continue;
       }
 
-      if (options.intent?.needsExhaustiveEvidence && evidenceNudges < 3) {
+      if (!plan.needsWrite && options.intent?.needsExhaustiveEvidence && evidenceNudges < 3) {
         const lastTruncated = steps.reduce(
           (max, item) =>
             /truncated|cut off|only part|not all/i.test(item.observation) &&
@@ -6522,7 +6489,7 @@ export async function runAgentTask(
         }
       }
 
-      if (askMode && completeExtraction && completeExtraction.total > 0) {
+      if ((askMode || inventoryBrief) && completeExtraction && completeExtraction.total > 0) {
         const answerText = rawSummary.toLowerCase();
         const missing = completeExtraction.items.filter((item) => {
           const primary =

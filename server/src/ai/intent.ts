@@ -23,6 +23,9 @@ import type {
   IntentBehavior,
   IntentContext,
   IntentHistory,
+  IntentInventory,
+  IntentInventoryKind,
+  IntentInventoryMode,
   IntentKind,
   IntentMode,
   IntentOption,
@@ -33,6 +36,8 @@ import {
   AGENT_TOOL_GROUPS,
   INTENT_CONTEXTS,
   INTENT_HISTORIES,
+  INTENT_INVENTORY_KINDS,
+  INTENT_INVENTORY_MODES,
   INTENT_KINDS,
   INTENT_MODES,
   INTENT_SCOPES,
@@ -123,7 +128,7 @@ function systemPrompt(): string {
   return `You are the intent analyst for a coding agent. Read the user request in any language (typos are possible) and the project facts. Return JSON only. Never write code.
 
 Schema:
-{"kind":"edit|question|run|scaffold|analyze","workQuery":"planned|recent|none","understanding":"one sentence in the user's language","language":"tr|en|zh|...","needsClarification":true|false,"question":"question in the user's language","options":[{"label":"short option in the user's language","suffix":"text appended to the user's original instruction when this option is chosen"}],"normalizedRequest":"canonical English restatement","behaviors":[{"id":"b1","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other","target":"what changes","details":"exact requested details","acceptance":"observable check"}],"constraints":["explicit user constraint"],"ambiguities":[{"id":"a1","question":"one product decision","impact":"high|low","options":[{"label":"option","suffix":"text appended to the original request"}]}],"confidence":0.0,"scope":"trivial|small|medium|large","mode":"single|loop","areas":["exact project-relative file paths"],"verification":"none|browser|test|build","context":"none|focused|project","history":"none|recent|extended","toolGroups":["core","edit","command","document","web","git","browser","skills","media","mobile","notes","tools"],"skills":["skill-slug"],"approach":"one-sentence strategy using tools and how to verify completeness","needsExhaustiveEvidence":true|false,"assumptions":["short assumptions"]}
+{"kind":"edit|question|run|scaffold|analyze","workQuery":"planned|recent|none","understanding":"one sentence in the user's language","language":"tr|en|zh|...","needsClarification":true|false,"question":"question in the user's language","options":[{"label":"short option in the user's language","suffix":"text appended to the user's original instruction when this option is chosen"}],"normalizedRequest":"canonical English restatement","behaviors":[{"id":"b1","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other","target":"what changes","details":"exact requested details","acceptance":"observable check"}],"constraints":["explicit user constraint"],"ambiguities":[{"id":"a1","question":"one product decision","impact":"high|low","options":[{"label":"option","suffix":"text appended to the original request"}]}],"confidence":0.0,"scope":"trivial|small|medium|large","mode":"single|loop","areas":["exact project-relative file paths"],"verification":"none|browser|test|build","context":"none|focused|project","history":"none|recent|extended","toolGroups":["core","edit","command","document","web","git","browser","skills","media","mobile","notes","tools"],"skills":["skill-slug"],"approach":"one-sentence strategy using tools and how to verify completeness","inventory":{"kind":"color|input|button|link|function|class|component|env|todo|route|import|selector|asset|markdown|document|file|text","mode":"list|count|audit","scope":["optional project-relative files/directories"]},"needsExhaustiveEvidence":true|false,"assumptions":["short assumptions"]}
 
 Rules:
 - Return one compact JSON object. Include only fields with meaningful values; omit empty arrays, empty strings and optional fields.
@@ -156,7 +161,8 @@ Rules:
 - "toolGroups": choose the minimum tool families the executor needs. Core read/search tools are always available, so omit "core". Use edit for writing, command for running/verifying, document for attachments/PDF/Office/CSV/images, web for HTTP/web research, git for Git operations, browser for browser verification, skills for saved tools/skills, media for graphics/video, mobile for simulators, notes for saved research, tools for toolchain installation. If a capability is genuinely needed, include its group; when unsure, include it rather than omitting a required tool. For a greeting or general chat return [].
 - "skills": choose 0-3 slugs from the Available skills list only when the task clearly matches. Prefer an empty array over a weak match. Never invent a slug.
 - "approach": choose the most efficient evidence strategy for this request. For complete lists/counts/audits, propose searching for the relevant markers and collecting all matches with count/offset; do not rely on a partial read.
-- "needsExhaustiveEvidence": true when the user asks for a complete list, count, audit or "all" items; otherwise false.
+- "inventory": set it only for a read-only request that asks to list, count or audit a specific entity kind (for example "list every color in styles.css"). Use the narrowest scope the user named. Never set inventory for an edit/scaffold, and never because a change request happens to mention colors, buttons, files or "all types"/"both teams"; those are constraints or behavior requirements, not an inventory request.
+- "needsExhaustiveEvidence": true only when inventory is present or the user explicitly asks for a complete document/code answer; otherwise false. Do not set it from incidental words such as "all", "every", "both" or "tüm" inside a change request.
 - If the project already has an implementation for the requested feature (the existing-symbol hints show it), do not ask how that feature should work. Extend the existing behavior; ask only about a genuinely new product choice.
 - Preserve prohibitions exactly: "do not re-add", "don't change X", "remove nothing", "mevcut itemleri yeniden ekleme" are constraints. Never turn a prohibition into a positive action.
 - Do not strengthen "use X" or "X kullan" into "only X" / "exactly X"; add exactly/only only when the user says so. Likewise, do not turn "test it" into extra accessibility, geometry, resource-timing or console requirements.
@@ -618,6 +624,30 @@ function parseAmbiguities(value: unknown): IntentAmbiguity[] {
     .slice(0, 2);
 }
 
+function parseInventory(value: unknown): IntentInventory | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const kind =
+    typeof record.kind === "string" &&
+    (INTENT_INVENTORY_KINDS as readonly string[]).includes(record.kind)
+      ? (record.kind as IntentInventoryKind)
+      : undefined;
+  if (!kind) return undefined;
+  const mode = pickEnum(record.mode, INTENT_INVENTORY_MODES, "list");
+  const scope = Array.isArray(record.scope)
+    ? [
+        ...new Set(
+          record.scope
+            .filter((item): item is string => typeof item === "string")
+            .map(safeArea)
+            .filter((item): item is string => Boolean(item))
+            .slice(0, 8),
+        ),
+      ]
+    : [];
+  return { kind, mode, scope: scope.length > 0 ? scope : undefined };
+}
+
 export function parseIntentResponse(
   raw: string,
   analysis: AnalysisResult,
@@ -657,7 +687,6 @@ export function parseIntentResponse(
     typeof parsed.approach === "string" && parsed.approach.trim()
       ? parsed.approach.trim().slice(0, 800)
       : "";
-  const needsExhaustiveEvidence = parsed.needsExhaustiveEvidence === true;
   const normalizedRequest =
     typeof parsed.normalizedRequest === "string" && parsed.normalizedRequest.trim()
       ? parsed.normalizedRequest.trim().slice(0, 800)
@@ -722,6 +751,20 @@ export function parseIntentResponse(
   const hasWriteBehavior = behaviors.some((behavior) =>
     ["create", "update", "remove", "move", "run"].includes(behavior.action),
   );
+  // An inventory is a read-only answer over a specific entity kind. A change
+  // request that merely mentions colors/buttons/files must never become one.
+  const parsedInventory = parseInventory(parsed.inventory);
+  const inventory =
+    parsedInventory &&
+    (kind === "question" || kind === "analyze") &&
+    !hasWriteBehavior
+      ? parsedInventory
+      : undefined;
+  const needsExhaustiveEvidence =
+    Boolean(inventory) ||
+    (parsed.needsExhaustiveEvidence === true &&
+      !hasWriteBehavior &&
+      (kind === "question" || kind === "analyze" || kind === "run"));
   // Work-record questions are read-only by definition. An action intent always
   // follows the normal task path, even if the model also labeled it planned.
   const workQuery =
@@ -767,6 +810,7 @@ export function parseIntentResponse(
       ambiguities,
       confidence,
       approach,
+      inventory,
       needsExhaustiveEvidence,
       assumptions,
     },

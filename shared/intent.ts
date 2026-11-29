@@ -6,6 +6,32 @@ export type IntentVerification = "none" | "browser" | "test" | "build";
 export type IntentContext = "none" | "focused" | "project";
 /** How much earlier conversation the request actually needs. */
 export type IntentHistory = "none" | "recent" | "extended";
+/** Entity kinds that have a deterministic project inventory extractor. */
+export type IntentInventoryKind =
+  | "color"
+  | "input"
+  | "button"
+  | "link"
+  | "function"
+  | "class"
+  | "component"
+  | "env"
+  | "todo"
+  | "route"
+  | "import"
+  | "selector"
+  | "asset"
+  | "markdown"
+  | "document"
+  | "file"
+  | "text";
+export type IntentInventoryMode = "list" | "count" | "audit";
+export interface IntentInventory {
+  kind: IntentInventoryKind;
+  mode: IntentInventoryMode;
+  /** Optional project-relative files/directories to scan. */
+  scope?: string[];
+}
 /** Optional tool families for the executor; core read/search tools are always included. */
 export type AgentToolGroup =
   | "core"
@@ -97,6 +123,12 @@ export interface IntentAnalysis {
   /** Intent confidence from 0 to 1. */
   confidence?: number;
   approach: string;
+  /**
+   * A read-only complete inventory request. Present only when the user asks to
+   * list/count/audit a specific entity kind; never for an edit that merely
+   * mentions that kind (for example team colors in a styling change).
+   */
+  inventory?: IntentInventory;
   needsExhaustiveEvidence: boolean;
   assumptions: string[];
 }
@@ -108,6 +140,26 @@ export interface ClarificationRequest {
 }
 
 export const INTENT_KINDS: IntentKind[] = ["edit", "question", "run", "scaffold", "analyze"];
+export const INTENT_INVENTORY_KINDS: IntentInventoryKind[] = [
+  "color",
+  "input",
+  "button",
+  "link",
+  "function",
+  "class",
+  "component",
+  "env",
+  "todo",
+  "route",
+  "import",
+  "selector",
+  "asset",
+  "markdown",
+  "document",
+  "file",
+  "text",
+];
+export const INTENT_INVENTORY_MODES: IntentInventoryMode[] = ["list", "count", "audit"];
 export const INTENT_SCOPES: IntentScope[] = ["trivial", "small", "medium", "large"];
 export const INTENT_MODES: IntentMode[] = ["single", "loop"];
 export const INTENT_VERIFICATIONS: IntentVerification[] = ["none", "browser", "test", "build"];

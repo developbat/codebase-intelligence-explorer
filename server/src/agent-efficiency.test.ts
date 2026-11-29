@@ -46,6 +46,7 @@ import {
   readRangeCovered,
   reportsIncompleteWiring,
   reportsRemainingWork,
+  resolveWorkBriefForPlan,
 } from "./ai/service";
 import {
   extractNumberedListIntent,
@@ -1243,4 +1244,36 @@ test("structured task fields override legacy text heuristics", () => {
   assert.equal(taskLooksLikeInspection({ ...base, action: "verify", readOnly: true }), true);
   assert.equal(taskLooksLikeVerification({ ...base, action: "verify", verificationOnly: true }), true);
   assert.equal(isMicroEditTask({ ...base, microEdit: true, detail: "unrelated" }), true);
+});
+
+test("a keyword-inferred inventory cannot hijack a write plan", () => {
+  assert.equal(
+    resolveWorkBriefForPlan({
+      needsWrite: true,
+      inferredBrief: { mode: "extract", kind: "color" },
+    }),
+    null,
+  );
+  assert.deepEqual(
+    resolveWorkBriefForPlan({
+      needsWrite: true,
+      inferredBrief: { mode: "change", kind: "color" },
+    }),
+    { mode: "change", kind: "color" },
+  );
+  assert.deepEqual(
+    resolveWorkBriefForPlan({
+      needsWrite: false,
+      inferredBrief: { mode: "extract", kind: "button" },
+    }),
+    { mode: "extract", kind: "button" },
+  );
+  assert.deepEqual(
+    resolveWorkBriefForPlan({
+      needsWrite: true,
+      inventoryBrief: { mode: "extract", kind: "color", scope: ["styles.css"] },
+      inferredBrief: { mode: "extract", kind: "color" },
+    }),
+    { mode: "extract", kind: "color", scope: ["styles.css"] },
+  );
 });

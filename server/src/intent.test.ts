@@ -174,6 +174,64 @@ test("document checkbox operations are preserved", () => {
   assert.equal(intent.needsExhaustiveEvidence, true);
 });
 
+test("an explicit inventory is parsed only for a read-only list request", () => {
+  const listIntent = parseIntentResponse(
+    JSON.stringify({
+      kind: "question",
+      understanding: "List every color in the stylesheet",
+      needsClarification: false,
+      scope: "small",
+      mode: "single",
+      areas: ["css/styles.css"],
+      verification: "none",
+      inventory: {
+        kind: "color",
+        mode: "audit",
+        scope: ["css/styles.css", "../secret", "/etc/passwd"],
+      },
+      needsExhaustiveEvidence: true,
+    }),
+    analysis,
+    "styles.css dosyasındaki tüm renkleri listele",
+  );
+  assert.deepEqual(listIntent.inventory, {
+    kind: "color",
+    mode: "audit",
+    scope: ["css/styles.css"],
+  });
+  assert.equal(listIntent.needsExhaustiveEvidence, true);
+});
+
+test("an edit that mentions colors never becomes a color inventory", () => {
+  const editIntent = parseIntentResponse(
+    JSON.stringify({
+      kind: "edit",
+      understanding: "Use team color styling while keeping the same cat glyphs",
+      needsClarification: false,
+      scope: "small",
+      mode: "single",
+      areas: ["styles.css"],
+      verification: "browser",
+      behaviors: [
+        {
+          id: "b1",
+          action: "update",
+          surface: "ui",
+          target: "styles.css team colors",
+          details: "Keep the same glyph; distinguish teams with color.",
+          acceptance: "Both teams use the same glyph.",
+        },
+      ],
+      inventory: { kind: "color", mode: "audit", scope: ["styles.css"] },
+      needsExhaustiveEvidence: true,
+    }),
+    analysis,
+    "her iki takımda da aynı kedi tipi olsun, takım farkı renk ile verilsin",
+  );
+  assert.equal(editIntent.inventory, undefined);
+  assert.equal(editIntent.needsExhaustiveEvidence, false);
+});
+
 test("context, history and tool groups are parsed", () => {
   const intent = parseIntentResponse(
     JSON.stringify({
