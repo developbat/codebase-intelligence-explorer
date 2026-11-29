@@ -2621,6 +2621,12 @@ export function isInspectionAnswer(summary: string): boolean {
   );
 }
 
+export function buildAgentAnswer(goal: string, outcome: string): string {
+  const outcomeText =
+    outcome.trim().length > 4_000 ? `${outcome.trim().slice(0, 3_999)}…` : outcome.trim();
+  return outcomeText ? `**${goal.trim()}**\n\n${outcomeText}` : `**${goal.trim()}**`;
+}
+
 function aggregateResult(
   goal: string,
   queue: ProjectTaskQueue,
@@ -2659,16 +2665,13 @@ function aggregateResult(
       .find((task) => task.resultSummary?.trim())
       ?.resultSummary?.replace(/\s+/g, " ")
       .trim() ?? "";
-  const outcomeText = outcome.length > 4_000 ? `${outcome.slice(0, 3_999)}…` : outcome;
   // The chat bubble is the product answer. Task counts, changed files, cost and
   // plan navigation are UI metadata; keep them out of the prose.
-  const lines = [
-    outcomeText ? `**${goal}**\n\n${outcomeText}` : `**${goal}**`,
-  ];
+  const summary = buildAgentAnswer(goal, outcome);
 
   return {
     instruction: goal,
-    summary: lines.join("\n"),
+    summary,
     steps,
     changedFiles,
     ranCommands: commands,

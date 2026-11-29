@@ -6,6 +6,7 @@ import { softBudgetAction } from "./ai/service";
 import {
   blockDependentsOf,
   intentTask,
+  buildAgentAnswer,
   isInspectionAnswer,
   isMicroEditTask,
   shouldRetryWithEditFirst,
@@ -390,6 +391,14 @@ test("a team-color requirement needs CSS or computed-style evidence", () => {
     true,
   );
 });
+test("the visible answer is the goal plus the full outcome, not UI metadata", () => {
+  const answer = buildAgentAnswer("Test goal", "  ## Sonuç\n\nGerçek sonuç metni.  ");
+  assert.match(answer, /Test goal/);
+  assert.match(answer, /Gerçek sonuç metni/);
+  assert.doesNotMatch(answer, /completed|verified|Changed:|Full plan|Progress tab/i);
+  assert.equal(buildAgentAnswer("Only goal", "   "), "**Only goal**");
+});
+
 test("a provider failure after a write requires verification instead of completion", () => {
   assert.equal(
     providerFailureRequiresVerification(
