@@ -427,6 +427,26 @@ test("a provider failure after a write requires verification instead of completi
   );
 });
 
+test("a negated size constraint does not request rendered geometry", () => {
+  const task = {
+    id: "task-1",
+    title: "Use Unicode chess glyphs",
+    detail: "",
+    acceptance:
+      "Tahta boyutunu, kare düzenini, seçim/hamle vurgularını veya tıklama davranışını değiştirme; yalnızca glif görünürlüğünü iyileştir.",
+    status: "done",
+    effort: "standard",
+    role: "main",
+    dependsOn: [],
+    attempts: 1,
+    changedFiles: ["styles.css"],
+    commands: [],
+    createdAt: "",
+    updatedAt: "",
+  } as never;
+  assert.equal(taskRequestsVisualShapeOrPlacement(task), false);
+});
+
 test("visual shape/placement requests classify and require rendered geometry evidence", () => {
   const task = {
     id: "task-1",

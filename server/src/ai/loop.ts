@@ -2215,9 +2215,15 @@ export function isInteractiveUiCheck(step: AiAgentStep): boolean {
 const VISUAL_SHAPE_PLACEMENT =
   /\b(?:shape|shaped|drawn|draw|canvas|pixel|bounding|position|align(?:ed|ment)?|top[-\s]?left|left[-\s]?top|top[-\s]?right|right[-\s]?top|bottom[-\s]?left|bottom[-\s]?right|corner|width|height|size)\b|şekil(?:inde|li)?|sol[-\s]?üst|üst[-\s]?sol|sağ[-\s]?üst|üst[-\s]?sağ|sol[-\s]?alt|sağ[-\s]?alt|köşe|hizala|çiz|boyut|konum/i;
 
+const VISUAL_NEGATION_LINE =
+  /\b(?:do not|don't|without|no need to|preserve|keep|değiştirme|degistirme|bozma|dokunma|koru|korun)\b/i;
+
 /** True when the request is about how something looks or where it sits. */
 export function taskRequestsVisualShapeOrPlacement(task: ProjectTask): boolean {
-  return VISUAL_SHAPE_PLACEMENT.test(`${task.title}\n${task.detail}\n${task.acceptance ?? ""}`);
+  const visualLines = `${task.title}\n${task.detail}\n${task.acceptance ?? ""}`
+    .split(/\r?\n/)
+    .filter((line) => !(VISUAL_NEGATION_LINE.test(line) && VISUAL_SHAPE_PLACEMENT.test(line)));
+  return visualLines.some((line) => VISUAL_SHAPE_PLACEMENT.test(line));
 }
 
 /** A real file:line reference, not just a bare symbol or file name. */
