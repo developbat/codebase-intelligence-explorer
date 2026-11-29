@@ -33,8 +33,8 @@ import {
   shouldReviewPlan,
 } from "./planReview";
 import { intentNeedsConfirmation, isContinuationInstruction } from "./intent";
-import { parseSpec, planVerificationSpec, SPEC_PLANNER_RULES } from "./specPlanner";
-import type { Spec } from "../../../shared/spec";
+import { loadSpecFile, parseSpec, planVerificationSpec, SPEC_PLANNER_RULES } from "./specPlanner";
+import type { Spec, SpecBinding } from "../../../shared/spec";
 import { ensureDevServerForRequest } from "../processes";
 import { checkFileSyntax } from "../syntax";
 import { pngStats } from "../pngStats";
@@ -757,6 +757,11 @@ export async function planProjectTasks(
   } = {},
 ): Promise<ProjectTaskQueue> {
   const analysis = await loadAnalysis(projectId);
+  const specFile = options.specVerify
+    ? await loadSpecFile(analysis.rootPath).catch(() => null)
+    : null;
+  let plannedSpec: Spec | undefined = specFile?.spec;
+  let plannedSpecBinding: SpecBinding | undefined = specFile?.binding;
   const verification = preferredVerificationCommand(analysis.tooling);
   const config = await resolveAgentRole("planner");
   const [projectMap, preflightHints, skillLoad, projectBrainBrief, taskBrief] = await Promise.all([
@@ -885,7 +890,6 @@ export async function planProjectTasks(
   ];
   let tokenUsage: AiTokenUsage | undefined;
   let tasks: ProjectTask[] | undefined;
-  let plannedSpec: Spec | undefined;
   let plannerError: string | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -1097,6 +1101,7 @@ export async function planProjectTasks(
       ...emptyQueue(projectId, goal.trim()),
       tasks,
       spec: plannedSpec,
+      specBinding: plannedSpecBinding,
       updatedAt: nowIso(),
       stageUsage: tokenUsage ? { planner: tokenUsage } : undefined,
       planMeta,
@@ -1106,6 +1111,7 @@ export async function planProjectTasks(
   const queue = await createQueue(analysis.rootPath, projectId, goal.trim(), tasks);
   queue.intent = options.intent;
   if (plannedSpec) queue.spec = plannedSpec;
+  if (plannedSpecBinding) queue.specBinding = plannedSpecBinding;
   queue.planMeta = createPlanMeta(goal);
   if (coverageResult) {
     queue.planMeta.coverage = coverageResult.plan;
@@ -3703,6 +3709,9 @@ export async function runProjectLoop(
           score: 0,
         }
       : null;
+  const intentSpecFile = options.specVerify
+    ? await loadSpecFile(analysis.rootPath).catch(() => null)
+    : null;
   let plannedNow = false;
   if (
     !queue ||
@@ -3720,11 +3729,16 @@ export async function runProjectLoop(
       queue.intent = intent;
       queue.planMeta = createPlanMeta(goal);
       if (options.specVerify) {
-        const specResult = await planVerificationSpec(analysis, goal, intent, {
-          language: options.language,
-          signal,
-        }).catch(() => null);
-        if (specResult?.spec) queue.spec = specResult.spec;
+        if (intentSpecFile?.spec) {
+          queue.spec = intentSpecFile.spec;
+          if (intentSpecFile.binding) queue.specBinding = intentSpecFile.binding;
+        } else {
+          const specResult = await planVerificationSpec(analysis, goal, intent, {
+            language: options.language,
+            signal,
+          }).catch(() => null);
+          if (specResult?.spec) queue.spec = specResult.spec;
+        }
       }
       await appendTaskContext(
         analysis.rootPath,
@@ -4385,6 +4399,7 @@ ${collapsed.tasks[0].checklist
         history: options.history?.slice(-8),
         liveBrowser: options.liveBrowser === true,
         spec: queue.spec,
+        specBinding: queue.specBinding,
         microEdit,
         tightReads,
         buildSession: current.buildSession === true,

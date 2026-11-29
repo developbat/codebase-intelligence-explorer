@@ -4271,6 +4271,8 @@ export async function runAgentTask(
     tightReads?: boolean;
     /** Planner-owned verification spec; the executor only supplies bindings. */
     spec?: Spec;
+    /** Pre-bound selectors for a test fixture or planner-assisted run. */
+    specBinding?: SpecBinding;
     /** A collapsed build session; prefer focused context over a project-wide dump. */
     buildSession?: boolean;
     /** Current relevant code included by the loop so the agent does not re-read it. */
@@ -4983,7 +4985,7 @@ export async function runAgentTask(
         : "\n\nThis is a micro edit. After the smallest exact edit, call finish immediately. Do not call browser_check: the server runs a deterministic real-page smoke check (page load, console errors, interaction) after your edit. Only run a saved scenario if the task explicitly names one."
       : "") +
     (options.spec
-      ? `\n\nPlanner verification spec (authoritative; the executor must not edit it or add expectations):\n${compactSpec(options.spec)}\nDo not use browser_check as a substitute. For every core behavior, bind its semantic refs to selectors and call verify_spec before finish. Required call shape: {"action":"verify_spec","args":{"behaviorId":"b1","binding":{"specRev":1,"refs":{"Hint":{"locator":"#hint","cardinality":1}}}}}. Do not put specRev/refs at the top level. If the verdict blames binding, fix the binding; if it blames app, fix the code; if it is observed, report that behavior as observed.`
+      ? `\n\nPlanner verification spec (authoritative; the executor must not edit it or add expectations):\n${compactSpec(options.spec)}\nDo not use browser_check as a substitute. For every core behavior, bind its semantic refs to selectors and call verify_spec before finish. Required call shape: {"action":"verify_spec","args":{"behaviorId":"b1","binding":{"specRev":1,"refs":{"Hint":{"locator":"#hint","cardinality":1}}}}}. Do not put specRev/refs at the top level. If the verdict blames binding, fix the binding; if it blames app, fix the code; if it is observed, report that behavior as observed.${options.specBinding ? ` Pre-bound binding (use this exact fixture binding): ${JSON.stringify(options.specBinding)}` : ""}`
       : "");
   log(
     "info",
@@ -5189,6 +5191,8 @@ export async function runAgentTask(
   let browserCheckCalls = 0;
   let browserCheckRepairRequired: string | null = null;
   let finalCoreCheckUsed = false;
+  let specVerified = false;
+  let specNudges = 0;
   const browserAssertionFailureCounts = new Map<string, number>();
   const BROWSER_REPAIR_BLOCKED_ACTIONS = new Set([
     "read_file",
@@ -6567,6 +6571,36 @@ export async function runAgentTask(
 
       if (
         !readOnlyMode &&
+        options.spec &&
+        options.spec.behaviors.some(
+          (behavior) => behavior.tier === "core" && behavior.then.length > 0,
+        ) &&
+        !specVerified &&
+        specNudges < 2 &&
+        modelTurns < maxSteps
+      ) {
+        specNudges += 1;
+        const observation =
+          "A planner verification spec is present. Call verify_spec for the core behavior before finishing; browser_check is not a substitute. Use the provided binding when present, and do not invent expected values.";
+        log("warn", "Finish rejected: spec not verified", "verify_spec required");
+        recordStep({
+          index,
+          action: "invalid",
+          args: {},
+          observation,
+          ok: false,
+          durationMs: Date.now() - started,
+          tokenUsage: stepUsage,
+        });
+        transcript.push({
+          role: "user",
+          content: `Observation (step ${index}) [spec]: ${observation}`,
+        });
+        continue;
+      }
+
+      if (
+        !readOnlyMode &&
         !mappedChangeVerified &&
         verifyNudges < 1 &&
         projectHasHtml &&
@@ -7756,6 +7790,16 @@ export async function runAgentTask(
         ok = result.ok;
         if (ok && !scenarioSynthetic) verificationPassed = true;
       } else if (action === "browser_check") {
+        if (
+          options.spec &&
+          options.spec.behaviors.some(
+            (behavior) => behavior.tier === "core" && behavior.then.length > 0,
+          )
+        ) {
+          throw new Error(
+            "A planner verification spec is present. Use verify_spec for core behaviors; browser_check is disabled for this run because the verifier owns the checks.",
+          );
+        }
         const browserPath = typeof args.path === "string" ? args.path : "index.html";
         // Validate and normalize before consuming the per-task browser budget.
         // A bad step shape is a retryable argument error, not a spent check.
@@ -7923,6 +7967,8 @@ export async function runAgentTask(
         ok = verdict.status === "pass";
         if (verdict.status === "pass") {
           verificationPassed = true;
+          specVerified = true;
+          realBrowserChecks += 1;
           realCheckAssertions += 1;
         }
         observation = [

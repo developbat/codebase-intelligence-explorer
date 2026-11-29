@@ -6,9 +6,12 @@ import type {
   SpecRelation,
   SpecTier,
 } from "../../../shared/spec";
+import fs from "node:fs/promises";
+import path from "node:path";
 import type { AnalysisResult } from "../../../shared/types";
 import type { IntentAnalysis } from "../../../shared/intent";
 import type { AiTokenUsage } from "../../../shared/ai";
+import type { SpecBinding } from "../../../shared/spec";
 import { chat, type NativeToolDefinition } from "./providers";
 import { resolveAgentRole } from "./settings";
 import { recordUsage } from "./usage";
@@ -423,4 +426,33 @@ export async function planVerificationSpec(
     }).catch(() => undefined);
   }
   return { spec: usable, tokenUsage };
+}
+
+
+/** Test/fixture hook: a pre-seeded spec and binding under .cie/agent/spec.json. */
+export async function loadSpecFile(
+  rootPath: string,
+): Promise<{ spec?: Spec; binding?: SpecBinding } | null> {
+  try {
+    const raw = JSON.parse(
+      await fs.readFile(path.join(rootPath, ".cie", "agent", "spec.json"), "utf8"),
+    ) as { spec?: unknown; binding?: unknown };
+    const spec = parseSpec(raw.spec ?? raw);
+    const bindingValue = raw.binding;
+    const binding =
+      bindingValue &&
+      typeof bindingValue === "object" &&
+      !Array.isArray(bindingValue) &&
+      typeof (bindingValue as { specRev?: unknown }).specRev === "number" &&
+      (bindingValue as { refs?: unknown }).refs &&
+      typeof (bindingValue as { refs?: unknown }).refs === "object"
+        ? (bindingValue as SpecBinding)
+        : undefined;
+    return {
+      spec: spec?.behaviors.some((behavior) => behavior.then.length > 0) ? spec : undefined,
+      binding,
+    };
+  } catch {
+    return null;
+  }
 }

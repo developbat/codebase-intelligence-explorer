@@ -6,7 +6,7 @@ import type {
   IntentEvidenceKind,
 } from "./intent";
 import type { ProjectDiagnosis } from "./diagnosis";
-import type { Spec } from "./spec";
+import type { Spec, SpecBinding } from "./spec";
 
 export type ProjectTaskStatus = "pending" | "in_progress" | "done" | "failed" | "blocked";
 
@@ -142,6 +142,8 @@ export interface ProjectTaskQueue {
   intent?: IntentAnalysis;
   /** Optional planner-owned verification spec; the executor only binds refs. */
   spec?: Spec;
+  /** Optional pre-bound selectors for a test fixture or planner-assisted run. */
+  specBinding?: SpecBinding;
   /** Read-only diagnosis generated before planning; reused on resume. */
   diagnosis?: ProjectDiagnosis;
   diagnosisPath?: string;
