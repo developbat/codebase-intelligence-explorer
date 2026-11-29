@@ -13,6 +13,8 @@ test("tool registry drives group-filtered catalogs", () => {
   assert.match(catalog, /"action":"replace_in_file"/);
   assert.match(catalog, /"action":"read_symbol"/);
   assert.match(catalog, /"action":"finish"/);
+  const verify = renderAgentToolCatalog(false, true, true, ["verify"]);
+  assert.match(verify, /"action":"verify_spec"/);
   assert.doesNotMatch(catalog, /"action":"web_fetch"/);
   assert.doesNotMatch(catalog, /"action":"read_document"/);
   assert.doesNotMatch(catalog, /"action":"run_command"/);

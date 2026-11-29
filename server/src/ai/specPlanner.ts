@@ -1,0 +1,282 @@
+import type {
+  Spec,
+  SpecAction,
+  SpecBehavior,
+  SpecObservation,
+  SpecRelation,
+  SpecTier,
+} from "../../../shared/spec";
+import type { AnalysisResult } from "../../../shared/types";
+import type { IntentAnalysis } from "../../../shared/intent";
+import type { AiTokenUsage } from "../../../shared/ai";
+import { chat } from "./providers";
+import { resolveAgentRole } from "./settings";
+import { recordUsage } from "./usage";
+
+export const SPEC_PLANNER_RULES = `IMPORTANT: when spec verification is enabled, the top-level JSON object must contain a "spec" field in addition to "tasks". A reply without "spec" is invalid.
+When spec verification is enabled, also return a "spec" object:
+{"spec":{"behaviors":[{"id":"b1","text":"observable behavior","tier":"core","given":[],"when":[{"do":"click","ref":"Go"}],"then":[{"op":"changed","left":{"read":"text","ref":"Hint"}}],"provenance":"user"}],"preserve":[],"oracles":[]}}
+Spec rules:
+- "ref" is a semantic name, never a CSS selector. The executor binds it to the DOM later.
+- Observation read: text | count | attr | style | visible | exists. Relation op: eq | ne | gt | lt | changed | unchanged.
+- A literal is allowed only as right:{literal: value, source:"user"} when the user explicitly stated that exact value. Never invent a literal.
+- Prefer changed/unchanged relations over exact values. One assertion per relation. At most 3 behaviors.
+- Every behavior must have at least one "then" relation. If no reliable relation exists, omit the behavior instead of returning an empty one.
+- For a build/edit with no runtime trigger, use "when":[] and a static target relation, for example {"when":[],"then":[{"op":"eq","left":{"read":"text","ref":"Hint"},"right":{"literal":"Hazır","source":"user"}}]}. A static then is a final-state assertion, not a vacuous check.
+- Never put locator, selector, expectation or code fields in the spec.`;
+
+const READS = new Set<SpecObservation["read"]>([
+  "text",
+  "count",
+  "attr",
+  "style",
+  "visible",
+  "exists",
+]);
+const OPS = new Set<SpecRelation["op"]>([
+  "eq",
+  "ne",
+  "gt",
+  "lt",
+  "changed",
+  "unchanged",
+]);
+const ACTIONS = new Set<SpecAction["do"]>(["click", "rclick", "fill", "press"]);
+const TIERS = new Set<SpecTier>(["core", "extended"]);
+
+function text(value: unknown, limit: number): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim().slice(0, limit) : undefined;
+}
+
+function semanticRef(value: unknown): string | undefined {
+  const ref = text(value, 80);
+  if (!ref) return undefined;
+  // The executor binds semantic names; a selector in the spec is an executor
+  // leak, not a binding.
+  if (/[#.\[\]>+~:\s]/.test(ref)) return undefined;
+  return ref;
+}
+
+function observation(value: unknown): SpecObservation | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const read = typeof record.read === "string" ? (record.read as SpecObservation["read"]) : null;
+  const ref = semanticRef(record.ref);
+  if (!read || !READS.has(read) || !ref) return undefined;
+  const name = text(record.name, 80);
+  return { read, ref, ...(name ? { name } : {}) };
+}
+
+function relation(value: unknown): SpecRelation | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const op = typeof record.op === "string" ? (record.op as SpecRelation["op"]) : null;
+  const left = observation(record.left);
+  if (!op || !OPS.has(op) || !left) return undefined;
+  if (op === "changed" || op === "unchanged") return { op, left };
+  const right = record.right;
+  if (!right || typeof right !== "object" || Array.isArray(right)) return undefined;
+  const rightRecord = right as Record<string, unknown>;
+  if (rightRecord.source === "user" && ["string", "number", "boolean"].includes(typeof rightRecord.literal)) {
+    return { op, left, right: { literal: rightRecord.literal as string | number | boolean, source: "user" } };
+  }
+  const rightObservation = observation(right);
+  return rightObservation ? { op, left, right: rightObservation } : undefined;
+}
+
+function action(value: unknown): SpecAction | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const doValue = typeof record.do === "string" ? (record.do as SpecAction["do"]) : null;
+  const ref = semanticRef(record.ref);
+  if (!doValue || !ACTIONS.has(doValue) || !ref) return undefined;
+  const valueText = text(record.value, 200);
+  const keys = Array.isArray(record.keys)
+    ? record.keys
+        .filter((key): key is string => typeof key === "string" && key.trim().length > 0)
+        .map((key) => key.trim().slice(0, 40))
+        .slice(0, 8)
+    : undefined;
+  return {
+    do: doValue,
+    ref,
+    ...(valueText ? { value: valueText } : {}),
+    ...(keys && keys.length > 0 ? { keys } : {}),
+  };
+}
+
+function behavior(value: unknown, index: number): SpecBehavior | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const textValue = text(record.text, 240);
+  if (!textValue) return undefined;
+  const given = Array.isArray(record.given)
+    ? record.given.map(relation).filter((item): item is SpecRelation => Boolean(item)).slice(0, 6)
+    : [];
+  const when = Array.isArray(record.when)
+    ? record.when.map(action).filter((item): item is SpecAction => Boolean(item)).slice(0, 6)
+    : [];
+  const rawThen = Array.isArray(record.then)
+    ? record.then.map(relation).filter((item): item is SpecRelation => Boolean(item)).slice(0, 6)
+    : [];
+  // changed/unchanged needs a before/after action. Static build targets must
+  // use eq/ne/visible/exists with a user literal instead.
+  const then = when.length > 0
+    ? rawThen
+    : rawThen.filter((item) => item.op !== "changed" && item.op !== "unchanged");
+  const tier = typeof record.tier === "string" && TIERS.has(record.tier as SpecTier)
+    ? (record.tier as SpecTier)
+    : "core";
+  return {
+    id: text(record.id, 40) ?? `b${index + 1}`,
+    text: textValue,
+    tier,
+    given,
+    when,
+    then,
+    provenance: record.provenance === "user" ? "user" : "derived",
+  };
+}
+
+/** Defensive parser: an invalid spec is omitted, never allowed to break planning. */
+export function parseSpec(value: unknown): Spec | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const behaviors = Array.isArray(record.behaviors)
+    ? record.behaviors
+        .map(behavior)
+        .filter((item): item is SpecBehavior => Boolean(item))
+        .slice(0, 3)
+    : [];
+  if (behaviors.length === 0) return undefined;
+  return {
+    id: text(record.id, 80) ?? "planner-spec",
+    rev: 1,
+    behaviors,
+    preserve: [],
+    oracles: [],
+  };
+}
+
+export function compactSpec(spec: Spec): string {
+  return JSON.stringify({
+    rev: spec.rev,
+    behaviors: spec.behaviors.map((item) => ({
+      id: item.id,
+      text: item.text,
+      tier: item.tier,
+      given: item.given,
+      when: item.when,
+      then: item.then,
+    })),
+  });
+}
+
+
+function extractJson(text: string): unknown {
+  const cleaned = text
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start < 0 || end <= start) return undefined;
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1));
+  } catch {
+    return undefined;
+  }
+}
+
+const SPEC_WRITER_PROMPT = `You are a formal verification spec writer. Return JSON only, no prose.
+The executor writes code but must never write checks or expected values. You write the spec it will be verified against.
+Shape:
+{"spec":{"behaviors":[{"id":"b1","text":"observable behavior","tier":"core","given":[],"when":[],"then":[{"op":"eq","left":{"read":"text","ref":"Hint"},"right":{"literal":"Hazır","source":"user"}}],"provenance":"user"}],"preserve":[],"oracles":[]}}
+Rules:
+- Semantic refs only, never CSS selectors or code. The executor binds refs to the DOM.
+- read: text | count | attr | style | visible | exists. op: eq | ne | gt | lt | changed | unchanged.
+- A literal may appear only in right:{literal:...,source:"user"} when the user explicitly stated that exact value.
+- Every behavior must have at least one then relation. Omit a behavior instead of returning an empty then.
+- Build/edit final state: when:[] and a static then relation is valid, but it MUST use eq/ne/gt/lt/visible/exists with a user literal. changed/unchanged is invalid without at least one action.
+- Interaction behavior: use when actions and changed/unchanged.
+- At most 3 behaviors. One assertion per relation.
+- Never put locator, selector, expectation, code or test-step fields in the spec.`;
+
+export async function planVerificationSpec(
+  analysis: AnalysisResult,
+  goal: string,
+  intent?: IntentAnalysis,
+  options: { language?: string; signal?: AbortSignal } = {},
+): Promise<{ spec: Spec; tokenUsage?: AiTokenUsage } | null> {
+  const config = await resolveAgentRole("main").catch(() => null);
+  if (!config) return null;
+  const intentFacts = intent
+    ? [
+        `Understanding: ${intent.understanding}`,
+        intent.normalizedRequest ? `Normalized request: ${intent.normalizedRequest}` : "",
+        intent.behaviors?.length
+          ? `Behaviors: ${JSON.stringify(
+              intent.behaviors.map((behavior) => ({
+                target: behavior.target,
+                details: behavior.details,
+                acceptance: behavior.acceptance,
+                evidence: behavior.evidence,
+              })),
+            )}`
+          : "",
+        intent.preserve ? `Preserve: ${JSON.stringify(intent.preserve)}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : "";
+  let text = "";
+  let tokenUsage: AiTokenUsage | undefined;
+  try {
+    text = await chat(
+      config,
+      [
+        { role: "system", content: SPEC_WRITER_PROMPT },
+        {
+          role: "user",
+          content: [
+            `Language: ${options.language ?? intent?.language ?? "en"}`,
+            `User goal:\n${goal.trim()}`,
+            intentFacts,
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
+        },
+      ],
+      {
+        maxTokens: 2_500,
+        temperature: 0.1,
+        timeoutMs: 90_000,
+        signal: options.signal,
+        onUsage: (usage) => {
+          tokenUsage = usage;
+        },
+      },
+    );
+  } catch {
+    return null;
+  }
+  const parsed = parseSpec((extractJson(text) as { spec?: unknown } | undefined)?.spec);
+  if (!parsed) return null;
+  const usable = {
+    ...parsed,
+    behaviors: parsed.behaviors.filter((behavior) => behavior.then.length > 0),
+  };
+  if (usable.behaviors.length === 0) return null;
+  if (tokenUsage) {
+    await recordUsage({
+      projectId: analysis.id,
+      provider: config.id,
+      model: config.model,
+      kind: "tasks.plan",
+      inputTokens: tokenUsage.inputTokens,
+      outputTokens: tokenUsage.outputTokens,
+      totalTokens: tokenUsage.totalTokens,
+    }).catch(() => undefined);
+  }
+  return { spec: usable, tokenUsage };
+}

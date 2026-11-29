@@ -45,7 +45,8 @@ export type AgentToolGroup =
   | "media"
   | "mobile"
   | "notes"
-  | "tools";
+  | "tools"
+  | "verify";
 
 export interface IntentOption {
   id: string;
@@ -205,4 +206,5 @@ export const AGENT_TOOL_GROUPS: AgentToolGroup[] = [
   "mobile",
   "notes",
   "tools",
+  "verify",
 ];

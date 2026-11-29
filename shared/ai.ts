@@ -617,6 +617,7 @@ export type AiAgentAction =
   | "csv_query"
   | "git_blame"
   | "browser_check"
+  | "verify_spec"
   | "run_test_scenario"
   | "rescan_project"
   | "list_project_tools"

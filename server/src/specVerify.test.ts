@@ -149,7 +149,7 @@ test("an already-true static expectation is rejected as a vacuous check", async 
         text: "The hint is Hazır",
         tier: "core",
         given: [],
-        when: [],
+        when: [{ do: "click", ref: "Go" }],
         then: [
           {
             op: "eq",
@@ -174,6 +174,40 @@ test("an already-true static expectation is rejected as a vacuous check", async 
   assert.equal(verdict.status, "fail");
   assert.equal(verdict.layer, "C");
   assert.equal(verdict.blame, "harness");
+});
+
+test("a static final-state relation is valid when there is no action", async () => {
+  const staticSpec = spec({
+    behaviors: [
+      {
+        id: "b1",
+        text: "The hint is Hazır",
+        tier: "core",
+        given: [],
+        when: [],
+        then: [
+          {
+            op: "eq",
+            left: { read: "text", ref: "Hint" },
+            right: { literal: "Hazır", source: "user" },
+          },
+        ],
+        provenance: "user",
+      },
+    ],
+  });
+  const verdict = await withPage(PAGE, (url) =>
+    verifySpec({
+      spec: staticSpec,
+      binding: binding(),
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(verdict.status, "pass");
+  assert.equal(verdict.layer, "L3");
 });
 
 test("a behavior without a then relation is observed, not failed", async () => {

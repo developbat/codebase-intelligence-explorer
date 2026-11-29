@@ -958,6 +958,17 @@ const TOOL_SPECS: AgentToolSpec[] = [
     permission: "command",
   },
   {
+    action: "verify_spec",
+    groups: ["verify"],
+    example:
+      '{"action":"verify_spec","args":{"behaviorId":"b1","binding":{"specRev":1,"refs":{"Go":{"locator":"#go","cardinality":1}}}}}',
+    description:
+      "Run the planner verification spec against the real page. The verifier compiles the relations; bind semantic refs to selectors only.",
+    whenToUse:
+      "Use only when a planner spec is present. Never add expected values or check steps; the verifier owns them.",
+    args: { required: [["behaviorId"], ["binding"]], types: { behaviorId: "string", binding: "object" } },
+  },
+  {
     action: "install_toolchain",
     groups: ["tools"],
     example: '{"action":"install_toolchain","args":{"id":"godot"}}',

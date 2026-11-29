@@ -33,6 +33,8 @@ import {
   shouldReviewPlan,
 } from "./planReview";
 import { intentNeedsConfirmation, isContinuationInstruction } from "./intent";
+import { parseSpec, planVerificationSpec, SPEC_PLANNER_RULES } from "./specPlanner";
+import type { Spec } from "../../../shared/spec";
 import { ensureDevServerForRequest } from "../processes";
 import { checkFileSyntax } from "../syntax";
 import { pngStats } from "../pngStats";
@@ -750,6 +752,8 @@ export async function planProjectTasks(
     diagnosis?: ProjectDiagnosis;
     /** Build a queue for inspection without writing it to the project. */
     dryRun?: boolean;
+    /** Ask the planner for a structured verification spec. */
+    specVerify?: boolean;
   } = {},
 ): Promise<ProjectTaskQueue> {
   const analysis = await loadAnalysis(projectId);
@@ -787,8 +791,13 @@ export async function planProjectTasks(
     title: goal,
     detail: goal,
   } as ProjectTask);
+  const specSchema =
+    '"spec":{"behaviors":[{"id":"b1","text":"observable behavior","tier":"core","given":[],"when":[{"do":"click","ref":"Go"}],"then":[{"op":"changed","left":{"read":"text","ref":"Hint"}}],"provenance":"user"}],"preserve":[],"oracles":[]}';
+  const plannerSystem = options.specVerify
+    ? `${PLANNER_SYSTEM.replace('Schema:\n{"tasks":[', `Schema:\n{${specSchema},"tasks":[`)} + "\n" + SPEC_PLANNER_RULES}`
+    : PLANNER_SYSTEM;
   const messages: ChatMessage[] = [
-    { role: "system", content: PLANNER_SYSTEM },
+    { role: "system", content: plannerSystem },
     {
       role: "user",
       content: [
@@ -876,6 +885,7 @@ export async function planProjectTasks(
   ];
   let tokenUsage: AiTokenUsage | undefined;
   let tasks: ProjectTask[] | undefined;
+  let plannedSpec: Spec | undefined;
   let plannerError: string | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -907,7 +917,8 @@ export async function planProjectTasks(
         outputTokens: attemptUsage.outputTokens,
         totalTokens: attemptUsage.totalTokens,
       });
-      const raw = extractJson(text) as { tasks?: unknown } | undefined;
+      const raw = extractJson(text) as { tasks?: unknown; spec?: unknown } | undefined;
+      if (options.specVerify) plannedSpec = parseSpec(raw?.spec) ?? plannedSpec;
       const usableRaw = usableRawPlannerTasks(raw);
       if (!usableRaw) {
         throw new Error("The planner reply did not contain a non-empty, non-placeholder tasks array.");
@@ -939,7 +950,7 @@ export async function planProjectTasks(
       const minimalText = await chat(
         config,
         [
-          { role: "system", content: PLANNER_SYSTEM },
+          { role: "system", content: plannerSystem },
           { role: "user", content: minimalPrompt },
         ],
         {
@@ -952,7 +963,8 @@ export async function planProjectTasks(
           },
         },
       );
-      const minimalRaw = extractJson(minimalText) as { tasks?: unknown } | undefined;
+      const minimalRaw = extractJson(minimalText) as { tasks?: unknown; spec?: unknown } | undefined;
+      if (options.specVerify) plannedSpec = parseSpec(minimalRaw?.spec) ?? plannedSpec;
       const usableMinimal = usableRawPlannerTasks(minimalRaw);
       if (usableMinimal) {
         tasks = normalizeTasks({ tasks: usableMinimal }, goal, verification);
@@ -1052,6 +1064,19 @@ export async function planProjectTasks(
     : null;
   if (coverageResult) tasks = coverageResult.tasks;
 
+  if (options.specVerify && !plannedSpec && tasks.length > 0) {
+    const specResult = await planVerificationSpec(analysis, goal, options.intent, {
+      language: options.language,
+      signal: options.signal,
+    }).catch(() => null);
+    if (specResult?.spec) {
+      plannedSpec = specResult.spec;
+      if (specResult.tokenUsage) {
+        tokenUsage = addUsage(tokenUsage ?? emptyUsage(), specResult.tokenUsage);
+      }
+    }
+  }
+
   if (options.dryRun) {
     const planMeta = createPlanMeta(goal);
     if (coverageResult) {
@@ -1061,6 +1086,7 @@ export async function planProjectTasks(
     return {
       ...emptyQueue(projectId, goal.trim()),
       tasks,
+      spec: plannedSpec,
       updatedAt: nowIso(),
       stageUsage: tokenUsage ? { planner: tokenUsage } : undefined,
       planMeta,
@@ -1069,6 +1095,7 @@ export async function planProjectTasks(
 
   const queue = await createQueue(analysis.rootPath, projectId, goal.trim(), tasks);
   queue.intent = options.intent;
+  if (plannedSpec) queue.spec = plannedSpec;
   queue.planMeta = createPlanMeta(goal);
   if (coverageResult) {
     queue.planMeta.coverage = coverageResult.plan;
@@ -3682,6 +3709,13 @@ export async function runProjectLoop(
       ]);
       queue.intent = intent;
       queue.planMeta = createPlanMeta(goal);
+      if (options.specVerify) {
+        const specResult = await planVerificationSpec(analysis, goal, intent, {
+          language: options.language,
+          signal,
+        }).catch(() => null);
+        if (specResult?.spec) queue.spec = specResult.spec;
+      }
       await appendTaskContext(
         analysis.rootPath,
         `Plan · ${new Date().toLocaleString()}`,
@@ -3702,6 +3736,7 @@ export async function runProjectLoop(
         intent,
         history: options.history,
         diagnosis: diagnosis ?? undefined,
+        specVerify: options.specVerify === true,
       });
     }
   }
@@ -4339,6 +4374,7 @@ ${collapsed.tasks[0].checklist
         codeContext,
         history: options.history?.slice(-8),
         liveBrowser: options.liveBrowser === true,
+        spec: queue.spec,
         microEdit,
         tightReads,
         buildSession: current.buildSession === true,

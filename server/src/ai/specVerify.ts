@@ -135,6 +135,24 @@ function relationEvaluator(): string {
     }
     return { ok: true, value: current[key] };
   }
+  function __color(value) {
+    const probe = document.createElement("span");
+    probe.style.color = String(value);
+    document.body.appendChild(probe);
+    const computed = getComputedStyle(probe).color;
+    probe.remove();
+    return computed;
+  }
+  function __compare(left, right, relation) {
+    if (
+      relation.left &&
+      relation.left.read === "style" &&
+      /color/i.test(String(relation.left.name || ""))
+    ) {
+      return __color(left) === __color(right);
+    }
+    return left === right;
+  }
   function __relation(relation, current, baseline) {
     if (relation.op === "changed" || relation.op === "unchanged") {
       const key = __key(relation.left);
@@ -157,8 +175,8 @@ function relationEvaluator(): string {
     if (!right) return { ok: false, kind: "spec", reason: "missing right operand" };
     if (!right.ok) return right;
     let ok = false;
-    if (relation.op === "eq") ok = left.value === right.value;
-    else if (relation.op === "ne") ok = left.value !== right.value;
+    if (relation.op === "eq") ok = __compare(left.value, right.value, relation);
+    else if (relation.op === "ne") ok = !__compare(left.value, right.value, relation);
     else if (relation.op === "gt") ok = Number(left.value) > Number(right.value);
     else if (relation.op === "lt") ok = Number(left.value) < Number(right.value);
     return ok
@@ -209,11 +227,13 @@ function baselineScript(
   observations: SpecObservation[],
   given: SpecRelation[],
   then: SpecRelation[],
+  hasActions: boolean,
 ): string {
   return `(() => {
     ${dataScript(binding, observations)}
     ${readHelpers()}
     ${relationEvaluator()}
+    const hasActions = ${hasActions ? "true" : "false"};
     const baseline = __readAll();
     window.__specBaseline = baseline;
     for (const relation of ${JSON.stringify(given)}) {
@@ -224,6 +244,7 @@ function baselineScript(
     const staticThen = thenRelations.filter((relation) => relation.op !== "changed" && relation.op !== "unchanged");
     if (
       thenRelations.length > 0 &&
+      hasActions &&
       staticThen.length === thenRelations.length &&
       staticThen.every((relation) => __relation(relation, baseline, baseline).ok)
     ) {
@@ -301,7 +322,13 @@ export function compileSpec(
   if (behavior.given.length > 0 || behavior.then.length > 0) {
     steps.push({
       action: "eval",
-      value: baselineScript(binding, observations, behavior.given, behavior.then),
+      value: baselineScript(
+        binding,
+        observations,
+        behavior.given,
+        behavior.then,
+        behavior.when.length > 0,
+      ),
       expectText: "PASS",
     });
   }

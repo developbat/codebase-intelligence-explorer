@@ -139,6 +139,9 @@ import type {
   IntentContext,
   IntentHistory,
 } from "../../../shared/intent";
+import type { Spec, SpecBinding } from "../../../shared/spec";
+import { compactSpec } from "./specPlanner";
+import { verifySpec } from "./specVerify";
 import { AGENT_TOOL_GROUPS } from "../../../shared/intent";
 import { pickAlternateAgentModel } from "./agents";
 import { getPrompt, renderPrompt } from "./prompts";
@@ -4266,6 +4269,8 @@ export async function runAgentTask(
     microEdit?: boolean;
     /** A focused single-file task; use a tighter read budget but keep normal steps. */
     tightReads?: boolean;
+    /** Planner-owned verification spec; the executor only supplies bindings. */
+    spec?: Spec;
     /** A collapsed build session; prefer focused context over a project-wide dump. */
     buildSession?: boolean;
     /** Current relevant code included by the loop so the agent does not re-read it. */
@@ -4719,6 +4724,7 @@ export async function runAgentTask(
         ).catch(() => "")
       : "";
   const toolGroups = resolveToolGroups(options.intent, instruction, workspaceMode);
+  if (options.spec && !toolGroups.includes("verify")) toolGroups.push("verify");
   if (
     workspaceMode === "build" &&
     latestProjectPlan &&
@@ -4975,6 +4981,9 @@ export async function runAgentTask(
       ? styleFocused
         ? "\n\nThis is a micro style edit. Make the smallest exact edit, then run ONE browser_check on the real entry page: an eval step with getComputedStyle(<target>).color and expectText for the requested color, plus a visible-text assertion only when the text was part of the request. Do not assert unrelated text. Then finish."
         : "\n\nThis is a micro edit. After the smallest exact edit, call finish immediately. Do not call browser_check: the server runs a deterministic real-page smoke check (page load, console errors, interaction) after your edit. Only run a saved scenario if the task explicitly names one."
+      : "") +
+    (options.spec
+      ? `\n\nPlanner verification spec (authoritative; the executor must not edit it or add expectations):\n${compactSpec(options.spec)}\nDo not use browser_check as a substitute. For every core behavior, bind its semantic refs to selectors and call verify_spec before finish. Example binding: {"specRev":1,"refs":{"Hint":{"locator":"#hint","cardinality":1}}}. If the verdict blames binding, fix the binding; if it blames app, fix the code; if it is observed, report that behavior as observed.`
       : "");
   log(
     "info",
@@ -7888,6 +7897,41 @@ export async function runAgentTask(
           `${browserPath} · ${result.steps.length} steps`,
         );
         ok = result.ok;
+      } else if (action === "verify_spec") {
+        if (!options.spec) {
+          throw new Error(
+            "No planner verification spec is available. verify_spec is only valid when the planner emitted a spec; the executor must not invent one.",
+          );
+        }
+        const behaviorId = String(args.behaviorId ?? "").trim();
+        if (!behaviorId) throw new Error("behaviorId is required.");
+        const rawBinding = args.binding;
+        if (!rawBinding || typeof rawBinding !== "object" || Array.isArray(rawBinding)) {
+          throw new Error("binding must be an object with specRev and refs.");
+        }
+        const verdict = await verifySpec({
+          spec: options.spec,
+          binding: rawBinding as SpecBinding,
+          behaviorId,
+          projectId: analysis.id,
+          rootPath: analysis.rootPath,
+          path: typeof args.path === "string" ? args.path : undefined,
+          url: typeof args.url === "string" ? args.url : undefined,
+          signal,
+        });
+        ok = verdict.status !== "fail";
+        if (verdict.status === "pass") {
+          verificationPassed = true;
+          realCheckAssertions += 1;
+        }
+        observation = [
+          `Spec verdict: ${verdict.status} · ${verdict.layer} · blame ${verdict.blame} · hash ${verdict.fingerprint}`,
+          ...verdict.evidence.slice(0, 12),
+        ].join("\n");
+        evidence.push({
+          path: typeof args.path === "string" ? args.path : "spec",
+          label: "Spec verification",
+        });
       } else if (action === "delegate_research") {
         const goal = String(args.goal ?? "").trim();
         if (!goal) throw new Error("A research goal is required.");

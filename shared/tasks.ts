@@ -6,6 +6,7 @@ import type {
   IntentEvidenceKind,
 } from "./intent";
 import type { ProjectDiagnosis } from "./diagnosis";
+import type { Spec } from "./spec";
 
 export type ProjectTaskStatus = "pending" | "in_progress" | "done" | "failed" | "blocked";
 
@@ -139,6 +140,8 @@ export interface ProjectTaskQueue {
   stageUsage?: ProjectTaskStageUsage;
   /** The intent that created this queue; reused when the queue is resumed. */
   intent?: IntentAnalysis;
+  /** Optional planner-owned verification spec; the executor only binds refs. */
+  spec?: Spec;
   /** Read-only diagnosis generated before planning; reused on resume. */
   diagnosis?: ProjectDiagnosis;
   diagnosisPath?: string;
@@ -196,6 +199,8 @@ export interface ProjectTaskLoopOptions {
   clarified?: boolean;
   /** The user confirmed the intent, so a small single-behavior edit may skip diagnosis/planning. */
   confirmed?: boolean;
+  /** Enable planner-spec verification and the verify_spec tool for this run. */
+  specVerify?: boolean;
   intent?: IntentAnalysis;
   history?: { role: "user" | "assistant"; content: string }[];
   /** Show the local browser window while a verification check runs. */

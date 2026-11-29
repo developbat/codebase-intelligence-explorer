@@ -3091,6 +3091,7 @@ app.post("/api/projects/:id/ai/loop/stream", async (req, res) => {
         retryFailed,
         clarified,
         confirmed: req.body?.confirmed === true,
+        specVerify: req.body?.specVerify === true,
         workspaceMode:
           chatPlan?.mode === "research" &&
           (!req.body?.workspaceMode || req.body.workspaceMode === "build")
