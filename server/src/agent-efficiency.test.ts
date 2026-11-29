@@ -44,6 +44,7 @@ import {
   isSmallProjectForBuildSession,
   isPlanningMetaTask,
   compactRetryContext,
+  normalizeTasks,
 } from "./ai/loop";
 import {
   budgetExceeded,
@@ -53,6 +54,7 @@ import {
   readRangeCovered,
   reportsIncompleteWiring,
   reportsRemainingWork,
+  finishReportsRemainingWork,
   resolveWorkBriefForPlan,
 } from "./ai/service";
 import {
@@ -695,6 +697,79 @@ Levels now start at a random level when the game is launched without an explicit
   assert.match(verdict.reason, /shape or placement/i);
 });
 
+test("structured finish status overrides prose remaining-work scanning", () => {
+  assert.equal(
+    finishReportsRemainingWork({ status: "complete" }, "Nothing is remaining; all items pass."),
+    false,
+  );
+  assert.equal(
+    finishReportsRemainingWork({ status: "complete" }, "Not done: the panel is still missing."),
+    false,
+  );
+  assert.equal(finishReportsRemainingWork({ status: "partial" }, "Everything is done."), true);
+  assert.equal(
+    finishReportsRemainingWork({ remaining: ["wire the route"] }, "Everything is done."),
+    true,
+  );
+  assert.equal(finishReportsRemainingWork({}, "The next step is to wire the route."), true);
+  assert.equal(finishReportsRemainingWork({}, "All work is complete and verified."), false);
+});
+
+test("structured evidence and ownership override legacy text heuristics", () => {
+  const tasks = normalizeTasks(
+    {
+      tasks: [
+        {
+          title: "Move the token to the top-right corner",
+          detail: "Place it in the corner.",
+          acceptance: "The token sits in the top-right corner.",
+          action: "update",
+          surface: "ui",
+          kind: "behavior",
+          files: ["./ui.js"],
+          evidence: ["geometry"],
+          preserve: { files: ["styles.css"], rules: true },
+        },
+      ],
+    },
+    "place the token",
+  );
+  const task = tasks[0];
+  assert.equal(task.kind, "behavior");
+  assert.deepEqual(task.owns, ["ui.js"]);
+  assert.deepEqual(task.evidence, ["geometry"]);
+  assert.deepEqual(task.preserve, { files: ["styles.css"], rules: true });
+  assert.equal(taskRequestsVisualShapeOrPlacement(task), true);
+  assert.equal(taskRequestsStyleChange(task), false);
+  assert.equal(taskLooksLikeRemoval(task), false);
+  assert.deepEqual(
+    taskTargetFiles(
+      { files: [{ path: "ui.js" }, { path: "styles.css" }] } as never,
+      task,
+    ),
+    ["ui.js"],
+  );
+
+  const removal = normalizeTasks(
+    {
+      tasks: [
+        {
+          title: "Drop the selector",
+          detail: "Delete it from the screen.",
+          acceptance: "It is gone.",
+          action: "update",
+          surface: "ui",
+          evidence: ["removal"],
+        },
+      ],
+    },
+    "drop the selector",
+  )[0];
+  assert.equal(taskLooksLikeRemoval(removal), true);
+  assert.equal(taskLooksLikeSpawnPlacement(removal), false);
+  assert.equal(taskLooksLikeRandomStart(removal), false);
+});
+
 test("spawn, removal and random-start tasks require the matching runtime proof", () => {
   const task = {
     id: "task-1",
@@ -779,6 +854,33 @@ test("spawn, removal and random-start tasks require the matching runtime proof",
     },
   };
   assert.equal(isRemovalEvidenceCheck(removalCheck), true);
+  const removalEvalWithBehavior: AiAgentStep = {
+    ...weak,
+    observation:
+      "PASS #1 eval: Page script result: true PASS #2 expectText: Found \"Başlık\" in #title",
+    args: {
+      steps: [
+        { action: "eval", value: "document.querySelector('#note') === null" },
+        { action: "expectText", selector: "#title", text: "Başlık" },
+      ],
+    },
+  };
+  assert.equal(isRemovalEvidenceCheck(removalEvalWithBehavior), true);
+
+  const removalCountProbe: AiAgentStep = {
+    ...weak,
+    observation:
+      "PASS #1 eval: Page script result: 0 PASS #2 click: Clicked #go PASS #3 expectText: Found \"Tıklandı\" in #go",
+    args: {
+      steps: [
+        { action: "eval", script: "document.querySelectorAll('#note').length" },
+        { action: "click", selector: "#go" },
+        { action: "expectText", selector: "#go", text: "Tıklandı" },
+      ],
+    },
+  };
+  assert.equal(isRemovalEvidenceCheck(removalCountProbe), true);
+
   const hiddenOnly: AiAgentStep = {
     ...weak,
     observation: "PASS hidden PASS expectText true",

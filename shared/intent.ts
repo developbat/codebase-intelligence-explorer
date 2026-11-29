@@ -76,6 +76,19 @@ export type IntentBehaviorSurface =
   | "game"
   | "other";
 
+/**
+ * Language-independent proof a task must produce. The planner and intent
+ * analyst select these semantically; text regexes remain legacy fallbacks only.
+ */
+export type IntentEvidenceKind =
+  | "style"
+  | "geometry"
+  | "spawn-placement"
+  | "removal"
+  | "random-start"
+  | "interaction"
+  | "inventory";
+
 export interface IntentBehavior {
   id: string;
   action: IntentBehaviorAction;
@@ -83,6 +96,8 @@ export interface IntentBehavior {
   target: string;
   details: string;
   acceptance: string;
+  /** Concrete evidence this behavior requires on the real app. */
+  evidence?: IntentEvidenceKind[];
 }
 
 /** Language-independent preserve constraints extracted by the intent analyst. */

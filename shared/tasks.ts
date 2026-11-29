@@ -3,6 +3,7 @@ import type {
   IntentBehaviorAction,
   IntentBehaviorSurface,
   IntentPreserve,
+  IntentEvidenceKind,
 } from "./intent";
 import type { ProjectDiagnosis } from "./diagnosis";
 
@@ -11,6 +12,14 @@ export type ProjectTaskStatus = "pending" | "in_progress" | "done" | "failed" | 
 export type ProjectTaskEffort = "simple" | "standard" | "hard";
 
 export type ProjectTaskRole = "main" | "fast" | "planner" | "reviewer";
+
+/** Structured task classification; replaces keyword-only task inference. */
+export type ProjectTaskKind =
+  | "behavior"
+  | "verification"
+  | "cleanup"
+  | "documentation"
+  | "planning-meta";
 
 export interface ProjectTask {
   id: string;
@@ -43,6 +52,12 @@ export interface ProjectTask {
   retryContext?: string;
   /** Language-independent preserve constraints for this task. */
   preserve?: IntentPreserve;
+  /** Project-relative files this task owns; preferred over text extraction. */
+  owns?: string[];
+  /** Structured proof requirements for this task. */
+  evidence?: IntentEvidenceKind[];
+  /** Planner classification, used before legacy keyword inference. */
+  kind?: ProjectTaskKind;
   /** Behavior checklist executed inside a build session. */
   checklist?: Array<{ id: string; title: string; acceptance: string }>;
   dependsOn: string[];

@@ -6,13 +6,18 @@ import type {
   AiTokenUsage,
   AiWorkspaceMode,
 } from "../../../shared/ai";
-import type { IntentAnalysis } from "../../../shared/intent";
+import type {
+  IntentAnalysis,
+  IntentEvidenceKind,
+  IntentPreserve,
+} from "../../../shared/intent";
 import type { ProjectDiagnosis } from "../../../shared/diagnosis";
 import type {
   ProjectTask,
   ProjectTaskEffort,
   ProjectTaskLoopOptions,
   ProjectTaskLoopResult,
+  ProjectTaskKind,
   ProjectTaskQueue,
   ProjectTaskRole,
 } from "../../../shared/tasks";
@@ -210,8 +215,10 @@ function projectFacts(analysis: AnalysisResult): string {
 const PLANNER_SYSTEM = `You are a senior software project planner. Decompose the user's goal into a short, ordered task queue that another coding agent can execute one task at a time.
 Return JSON only. Do not write code. Do not use Markdown fences.
 Schema:
-{"tasks":[{"title":"short imperative title","detail":"exact work, files/areas if known","acceptance":"how to verify this task","effort":"simple|standard|hard","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other"}]}
+{"tasks":[{"title":"short imperative title","detail":"exact work, files/areas if known","acceptance":"how to verify this task","effort":"simple|standard|hard","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other","kind":"behavior|verification|cleanup|documentation","files":["project-relative file this task may edit"],"evidence":["style|geometry|spawn-placement|removal|random-start|interaction|inventory"],"preserve":{"files":["project-relative file that must not be edited"],"rules":true|false,"layout":true|false}}]}
 Rules:
+- Structured fields are authoritative: "kind" classifies the task, "files" lists the files it owns, "evidence" lists the concrete proof it must produce, and "preserve" lists files/rules/layout that must not change. Select them semantically and independently of language; do not rely on wording. Omit "evidence" only for a plain text/state change. Use evidence "style" only when visible colors/contrast/theme must change, "geometry" when shape/placement/size/alignment must be measured, "spawn-placement" when a spawned/collectible item must land on a walkable/reachable cell, "removal" when a UI element must be gone (not hidden), "random-start" when repeated starts must vary, "interaction" when clicking/pressing must change observable state, "inventory" when the answer must enumerate a complete set.
+- Set "kind":"cleanup" only for a deduplication/normalization task that changes no runtime behavior; set "kind":"verification" only for a read-only proof task; otherwise use "behavior". Never use "planning-meta" unless the task only edits the task queue itself.
 - One file must have one owning task. Do not create a separate skeleton/scaffold task when a behavior task already creates the same file; fold file creation into the first behavior task for that file. Every task must name the files it owns.
 - Acceptance scope: every acceptance clause must be traceable to the user's requested behavior or a domain invariant. Never add generic UI quality clauses (focus rings, 44px targets, mobile breakpoints, console/404 checks, resource timing, layout-overlap geometry) unless the user explicitly asked for them or the requested behavior requires them. A browser check can prove the user's flow without turning every UX best practice into a blocker.
 - 2-8 tasks. Each task must be independently verifiable.
@@ -264,8 +271,13 @@ export function applyPlanReview(
           effort: "standard" as const,
           action: "update" as const,
           surface: "other" as const,
+          kind: "behavior" as const,
+          owns: undefined,
+          evidence: undefined,
+          preserve: undefined,
         }));
   const at = nowIso();
+  const inheritedPreserve = queue.tasks.find((task) => task.preserve)?.preserve;
   const tasks: ProjectTask[] = revised.map((task, index) => {
     const inferredVerify = /(?:^|\s)(verify|test|typecheck|lint|build|do[gğ]rula|test et|derle)(?:\s|$)/i.test(
       `${task.title} ${task.detail}`,
@@ -282,6 +294,10 @@ export function applyPlanReview(
       role: "main",
       action,
       surface: task.surface ?? "other",
+      kind: task.kind,
+      owns: task.owns,
+      evidence: task.evidence,
+      preserve: task.preserve ?? inheritedPreserve,
       readOnly: verify ? true : undefined,
       verificationOnly: verify ? true : undefined,
       // Independent review tasks are scheduled by order and file locks.
@@ -434,6 +450,8 @@ function fallbackTasks(
 
 function isVerificationOnlyTask(task: ProjectTask): boolean {
   if (task.verificationOnly === true) return true;
+  if (task.kind === "verification") return true;
+  if (task.kind) return false;
   if (task.action && ["create", "update", "remove", "move", "document"].includes(task.action)) {
     return false;
   }
@@ -504,6 +522,7 @@ function collapseVerificationTasks(tasks: ProjectTask[]): ProjectTask[] {
 }
 
 function isCleanupOnlyTask(task: ProjectTask): boolean {
+  if (task.kind) return task.kind === "cleanup";
   const text = `${task.title} ${task.detail}`;
   const cleanup = /(duplicate|dedup|tekilleştir|tekrarı engelle|normalleştir|normalize)/i.test(text);
   const behavior =
@@ -572,7 +591,68 @@ function taskSurface(value: unknown): ProjectTask["surface"] | undefined {
     : undefined;
 }
 
-function normalizeTasks(raw: unknown, goal: string, verification?: string): ProjectTask[] {
+const TASK_EVIDENCE_KINDS: readonly IntentEvidenceKind[] = [
+  "style",
+  "geometry",
+  "spawn-placement",
+  "removal",
+  "random-start",
+  "interaction",
+  "inventory",
+];
+const TASK_KINDS: readonly ProjectTaskKind[] = [
+  "behavior",
+  "verification",
+  "cleanup",
+  "documentation",
+  "planning-meta",
+];
+
+function taskEvidence(value: unknown): IntentEvidenceKind[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const evidence = [
+    ...new Set(
+      value.filter(
+        (item): item is IntentEvidenceKind =>
+          typeof item === "string" &&
+          TASK_EVIDENCE_KINDS.includes(item as IntentEvidenceKind),
+      ),
+    ),
+  ];
+  return evidence.length > 0 ? evidence : undefined;
+}
+
+function taskKind(value: unknown): ProjectTaskKind | undefined {
+  return typeof value === "string" && TASK_KINDS.includes(value as ProjectTaskKind)
+    ? (value as ProjectTaskKind)
+    : undefined;
+}
+
+function taskOwns(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const files = [
+    ...new Set(
+      value
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim().replace(/^\.\//, ""))
+        .filter((item) => item.length > 0 && !item.startsWith(".cie/") && !item.includes("..")),
+    ),
+  ].slice(0, 12);
+  return files.length > 0 ? files : undefined;
+}
+
+function taskPreserve(value: unknown): IntentPreserve | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const preserve: IntentPreserve = {};
+  const files = taskOwns(record.files);
+  if (files) preserve.files = files;
+  if (record.rules === true) preserve.rules = true;
+  if (record.layout === true) preserve.layout = true;
+  return Object.keys(preserve).length > 0 ? preserve : undefined;
+}
+
+export function normalizeTasks(raw: unknown, goal: string, verification?: string): ProjectTask[] {
   const candidate = raw as { tasks?: unknown };
   const list = Array.isArray(candidate?.tasks) ? candidate.tasks : [];
   const at = nowIso();
@@ -587,7 +667,10 @@ function normalizeTasks(raw: unknown, goal: string, verification?: string): Proj
     const inferredVerify = /(?:^|\s)(verify|test|typecheck|lint|build|do[gğ]rula|test et|derle)(?:\s|$)/i.test(
       `${title} ${detail}`,
     );
-    const action = taskAction(value.action) ?? (inferredVerify ? "verify" : "update");
+    const kind = taskKind(value.kind);
+    const action =
+      taskAction(value.action) ??
+      (kind === "verification" || inferredVerify ? "verify" : "update");
     const surface = taskSurface(value.surface) ?? "other";
     tasks.push({
       id: `task-${tasks.length + 1}`,
@@ -605,6 +688,10 @@ function normalizeTasks(raw: unknown, goal: string, verification?: string): Proj
       verificationOnly: action === "verify" ? true : undefined,
       readOnly: action === "verify" ? true : undefined,
       microEdit: value.microEdit === true ? true : undefined,
+      kind,
+      owns: taskOwns(value.files),
+      evidence: taskEvidence(value.evidence),
+      preserve: taskPreserve(value.preserve),
       // Independent task order is handled by the scheduler; file-overlap locks
       // serialize writes. A blanket dependency chain would leave later tasks
       // unschedulable when an unrelated earlier task blocks.
@@ -1256,6 +1343,11 @@ export function taskTargetFiles(
     found.add(normalized);
   };
   for (const file of task.changedFiles) add(file);
+  const preserved = new Set((task.preserve?.files ?? []).map((file) => file.replace(/^\.\//, "")));
+  if (task.owns && task.owns.length > 0) {
+    for (const file of task.owns) add(file);
+    return [...found].filter((file) => !preserved.has(file)).slice(0, 8);
+  }
   const text = `${task.title}\n${cleanTaskDetail(task.detail)}\n${task.acceptance ?? ""}`;
   const negatedFiles = new Set<string>();
   const positiveLines: string[] = [];
@@ -1284,7 +1376,6 @@ export function taskTargetFiles(
     if (negatedFiles.has(path) && !positiveText.includes(path)) continue;
     add(path);
   }
-  const preserved = new Set((task.preserve?.files ?? []).map((file) => file.replace(/^\.\//, "")));
   return [...found].filter((file) => !preserved.has(file)).slice(0, 8);
 }
 
@@ -1300,6 +1391,7 @@ export function taskRequiresStyleChange(task: ProjectTask): boolean {
   if ((task.preserve?.files ?? []).some((file) => STYLE_FILE_PATTERN.test(file))) {
     return false;
   }
+  if (task.evidence) return task.evidence.includes("style");
   const sources = [
     task.acceptance ?? "",
     ...(task.checklist ?? []).flatMap((item) => [item.title, item.acceptance]),
@@ -1326,6 +1418,7 @@ export function taskRequestsStyleChange(task: ProjectTask): boolean {
   if ((task.preserve?.files ?? []).some((file) => STYLE_FILE_PATTERN.test(file))) {
     return false;
   }
+  if (task.evidence) return task.evidence.includes("style");
   const text = [
     task.title,
     task.detail,
@@ -2250,6 +2343,7 @@ const VISUAL_NEGATION_LINE =
 /** True when the request is about how something looks or where it sits. */
 export function taskRequestsVisualShapeOrPlacement(task: ProjectTask): boolean {
   if (task.preserve?.layout === true) return false;
+  if (task.evidence) return task.evidence.includes("geometry");
   const visualLines = `${task.title}\n${task.detail}\n${task.acceptance ?? ""}`
     .split(/\r?\n/)
     .filter((line) => !(VISUAL_NEGATION_LINE.test(line) && VISUAL_SHAPE_PLACEMENT.test(line)));
@@ -2337,15 +2431,18 @@ function taskFocusText(task: ProjectTask): string {
 }
 
 export function taskLooksLikeSpawnPlacement(task: ProjectTask): boolean {
+  if (task.evidence) return task.evidence.includes("spawn-placement");
   return SPAWN_PLACEMENT_TASK.test(taskFocusText(task));
 }
 
 export function taskLooksLikeRemoval(task: ProjectTask): boolean {
+  if (task.evidence) return task.evidence.includes("removal");
   const text = taskFocusText(task);
   return REMOVAL_TASK.test(text) && REMOVAL_UI_TARGET.test(text);
 }
 
 export function taskLooksLikeRandomStart(task: ProjectTask): boolean {
+  if (task.evidence) return task.evidence.includes("random-start");
   return RANDOM_START_TASK.test(taskFocusText(task));
 }
 
@@ -2421,10 +2518,11 @@ export function isRemovalEvidenceCheck(step: AiAgentStep): boolean {
   const selectorAbsentEval = steps.some((item) => {
     if (String(item.action ?? "") !== "eval") return false;
     const script = evalScriptText(item);
+    const probesPresence = /querySelector(?:All)?\s*\(|getElementById|getElementsBy/i.test(script);
     const checksAbsence =
-      /querySelector(?:All)?\s*\(|getElementById|getElementsBy/i.test(script) &&
-      /null|undefined|length\s*===?\s*0|!\s*document|===?\s*0/i.test(script);
-    return checksAbsence && evalHasAssertion(item);
+      /null|undefined|length\s*===?\s*0|!\s*document|===?\s*0/i.test(script) ||
+      /\.length\b/i.test(script);
+    return probesPresence && checksAbsence && (evalHasAssertion(item) || hasBehaviorAssertion(steps));
   });
   const hiddenOnly = steps.some((item) =>
     /hidden|display\s*:\s*none|visibility\s*:\s*hidden/i.test(
@@ -2750,6 +2848,7 @@ function tasksFromBehaviors(intent: IntentAnalysis, goal: string): ProjectTask[]
     role: "main",
     action: behavior.action,
     surface: behavior.surface,
+    evidence: behavior.evidence,
     readOnly: behavior.action === "verify" ? true : undefined,
     verificationOnly: behavior.action === "verify" ? true : undefined,
     dependsOn: [],
@@ -2839,6 +2938,8 @@ const BUILD_SESSION_ENABLED = process.env.CIE_BUILD_SESSION !== "0";
  * code-edit checklist item.
  */
 export function isPlanningMetaTask(task: ProjectTask): boolean {
+  if (task.kind === "planning-meta") return true;
+  if (task.kind) return false;
   const text = `${task.title}\n${task.detail}\n${task.acceptance ?? ""}`;
   return /\b(?:kuyruktan\s+kaldır|görev\s+kuyru|task\s+queue|remove\s+(?:the\s+)?(?:rule\s+)?(?:completion\s+)?tasks?\s+from\s+(?:the\s+)?(?:queue|plan)|remove\s+.*from\s+the\s+queue)\b/i.test(
     text,
@@ -2883,6 +2984,12 @@ export function collapseToBuildSession(
     title: task.title,
     acceptance: task.acceptance ?? "The behavior works and is verified.",
   }));
+  const evidence = [
+    ...new Set(tasks.flatMap((task) => task.evidence ?? [])),
+  ] as IntentEvidenceKind[];
+  const owns = [
+    ...new Set(tasks.flatMap((task) => task.owns ?? [])),
+  ].slice(0, 12);
   const surface =
     tasks.map((task) => task.surface).find((value) => value && value !== "other") ??
     (intent && isUiIntent(goal, intent) ? "ui" : "other");
@@ -2929,6 +3036,8 @@ export function collapseToBuildSession(
     buildSession: true,
     checklist,
     preserve: intent?.preserve,
+    evidence: evidence.length > 0 ? evidence : undefined,
+    owns: owns.length > 0 ? owns : undefined,
     stepBudget: 20,
     dependsOn: [],
     attempts: 0,
@@ -4652,7 +4761,11 @@ ${collapsed.tasks[0].checklist
       summaryReportsBlocker(result.summary) &&
       !summaryAllowsCompletion &&
       !verifiedNoChange;
-    const pendingWork = !inspectionTask && reportsRemainingWork(result.summary);
+    const pendingWork =
+      !inspectionTask &&
+      (result.finishStatus
+        ? result.finishStatus !== "complete"
+        : reportsRemainingWork(result.summary));
     const uiFilesChanged = result.changedFiles.some((file) =>
       /\.(?:html?|css|scss|sass|less|jsx|tsx|vue|svelte|mjs|cjs|js)$/i.test(file),
     );

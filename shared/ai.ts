@@ -727,6 +727,8 @@ export interface AiAgentResult {
   changedFiles: string[];
   ranCommands: string[];
   stoppedReason: "finished" | "max_steps" | "error" | "aborted" | "budget";
+  /** Structured completion status from the finish call, when supplied. */
+  finishStatus?: "complete" | "partial" | "blocked";
   error?: string;
   provider: string;
   model: string;

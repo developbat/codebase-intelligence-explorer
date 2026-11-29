@@ -84,6 +84,27 @@ test("a preserve-rules request does not add domain-rule coverage tasks", () => {
   );
 });
 
+test("structured preserve rules replace wording checks and flow into added tasks", () => {
+  const preserved = {
+    ...task(
+      "task-1",
+      "Handle board interaction",
+      "Only the interaction layer changes.",
+      "Pieces move on the board.",
+    ),
+    preserve: { files: ["styles.css"], rules: true, layout: true },
+  };
+  const result = applyBriefCoverage([preserved], brief(), "en", "npm test", "small");
+  assert.equal(
+    result.tasks.some((item) => /Complete missing domain rules/.test(item.title)),
+    false,
+  );
+  for (const added of result.tasks.slice(1)) {
+    assert.deepEqual(added.preserve, preserved.preserve);
+    assert.ok(added.kind === "behavior" || added.kind === "verification");
+  }
+});
+
 test("coverage does not add tasks when every brief item is mapped", () => {
   const tasks = [
     task("task-1", "Castling and en passant", "Implement both special moves."),

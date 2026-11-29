@@ -2320,6 +2320,23 @@ export function reportsRemainingWork(summary: string): boolean {
 }
 
 
+/** Structured finish status is authoritative; prose scanning is the fallback. */
+export function finishReportsRemainingWork(
+  args: Record<string, unknown>,
+  summary: string,
+): boolean {
+  const status = typeof args.status === "string" ? args.status.trim().toLowerCase() : "";
+  if (status === "partial" || status === "blocked") return true;
+  if (status === "complete") return false;
+  const remaining = Array.isArray(args.remaining)
+    ? args.remaining.filter(
+        (item): item is string => typeof item === "string" && item.trim().length > 0,
+      )
+    : [];
+  if (remaining.length > 0) return true;
+  return reportsRemainingWork(summary);
+}
+
 export function readRangeCovered(
   ranges: { start: number; end: number; wholeFile: boolean }[],
   start: number,
@@ -4927,6 +4944,7 @@ export async function runAgentTask(
   };
 
   let summary = "";
+  let finishStatus: AiAgentResult["finishStatus"];
   let stoppedReason: AiAgentResult["stoppedReason"] = "max_steps";
   let errorMessage: string | undefined;
   let consecutiveFailures = 0;
@@ -5895,6 +5913,12 @@ export async function runAgentTask(
     }
 
     if (action === "finish") {
+      finishStatus = undefined;
+      const rawStatus =
+        typeof args.status === "string" ? args.status.trim().toLowerCase() : "";
+      if (rawStatus === "complete" || rawStatus === "partial" || rawStatus === "blocked") {
+        finishStatus = rawStatus;
+      }
       let rawSummary = String(args.summary ?? parsed.summary ?? parsed.final ?? "").trim();
       if (isToolCallLeak(rawSummary)) {
         const observation =
@@ -6155,7 +6179,7 @@ export async function runAgentTask(
         !options.microEdit &&
         modelTurns < maxSteps &&
         !remainingWorkRejected &&
-        reportsRemainingWork(rawSummary)
+        finishReportsRemainingWork(args, rawSummary)
       ) {
         remainingWorkRejected = true;
         const observation =
@@ -8924,6 +8948,7 @@ export async function runAgentTask(
     changedFiles: [...new Set(changedFiles)],
     ranCommands: [...new Set(ranCommands)],
     stoppedReason,
+    finishStatus,
     error: errorMessage,
     provider: config.id,
     model: config.model,

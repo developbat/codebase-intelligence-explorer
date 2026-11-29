@@ -5,7 +5,13 @@ import type {
   IntentBehaviorAction,
   IntentBehaviorSurface,
 } from "../../../shared/intent";
-import type { ProjectTask, ProjectTaskEffort, ProjectTaskQueue } from "../../../shared/tasks";
+import type {
+  ProjectTask,
+  ProjectTaskEffort,
+  ProjectTaskKind,
+  ProjectTaskQueue,
+} from "../../../shared/tasks";
+import type { IntentEvidenceKind } from "../../../shared/intent";
 import { chat } from "./providers";
 import { resolveAgentRole } from "./settings";
 import { recordUsage } from "./usage";
@@ -16,7 +22,7 @@ export const PLAN_VERSION = 2;
 const PLAN_REVIEW_SYSTEM = `You are a strict plan reviewer for a coding agent. Compare the user goal, the existing task queue, the changed files and the last failure. Return JSON only.
 
 Schema:
-{"verdict":"ok"|"replan","requirements":["one per independent behavior"],"missing":["requirement not covered by the current tasks"],"assumptions":["safe assumption used instead of asking"],"questions":[{"question":"one product decision","options":[{"label":"short option","suffix":"text appended to the user's request if chosen"}]}],"tasks":[{"title":"imperative","detail":"exact work, files if known","acceptance":"how to verify","effort":"simple|standard|hard","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other"}]}
+{"verdict":"ok"|"replan","requirements":["one per independent behavior"],"missing":["requirement not covered by the current tasks"],"assumptions":["safe assumption used instead of asking"],"questions":[{"question":"one product decision","options":[{"label":"short option","suffix":"text appended to the user's request if chosen"}]}],"tasks":[{"title":"imperative","detail":"exact work, files if known","acceptance":"how to verify","effort":"simple|standard|hard","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other","kind":"behavior|verification|cleanup|documentation","files":["project-relative file this task may edit"],"evidence":["style|geometry|spawn-placement|removal|random-start|interaction|inventory"],"preserve":{"files":["project-relative file that must not be edited"],"rules":true|false,"layout":true|false}}]}
 
 Rules:
 - Return "ok" when the existing tasks still cover every required behavior and a retry of the failed/blocked task is the right next step.
@@ -24,6 +30,7 @@ Rules:
 - Never split a single behavior into busywork. Never create verification-only or cleanup-only tasks.
 - Preserve completed work and changed files. A new task must inspect the current files, not undo working changes.
 - Always include action and surface on every task; never omit them.
+- Structured fields are authoritative: "kind" classifies the task, "files" lists owned files, "evidence" lists the concrete proof required, and "preserve" lists files/rules/layout that must not change. Select them semantically, independent of language. Use evidence "style" only for visible color/contrast/theme changes, "geometry" when shape/placement/size/alignment must be measured, "spawn-placement" for spawned/collectible items on walkable cells, "removal" when a UI element must be gone (not hidden), "random-start" when repeated starts must vary, "interaction" when a click/press must change observable state, and "inventory" when a complete set must be enumerated.
 - Ask at most ONE question, and only when a wrong guess would implement the wrong product behavior. Provide 2-3 concrete product options with a suffix. Otherwise return an empty questions array and use a safe assumption.
 - For random selection, ordering or repeat policy, do not ask: choose the literal reading and record a safe assumption. "Random" allows repeats; "different/farklı" means pick from the set, and enforce no immediate repeat only when the user explicitly says "never repeat" or "üst üste gelmesin".
 - Do not ask which files to inspect or where the code lives; the executor handles that.
@@ -43,7 +50,19 @@ export interface PlanReviewResult {
   assumptions: string[];
   questions: PlanReviewQuestion[];
   tasks: Array<
-    Pick<ProjectTask, "title" | "detail" | "acceptance" | "effort" | "action" | "surface">
+    Pick<
+      ProjectTask,
+      | "title"
+      | "detail"
+      | "acceptance"
+      | "effort"
+      | "action"
+      | "surface"
+      | "kind"
+      | "owns"
+      | "evidence"
+      | "preserve"
+    >
   >;
   tokenUsage?: AiTokenUsage;
   costUsd?: number;
@@ -187,6 +206,61 @@ const TASK_SURFACES = new Set<IntentBehaviorSurface>([
   "other",
 ]);
 
+const EVIDENCE_KINDS: readonly IntentEvidenceKind[] = [
+  "style",
+  "geometry",
+  "spawn-placement",
+  "removal",
+  "random-start",
+  "interaction",
+  "inventory",
+];
+const TASK_KINDS: readonly ProjectTaskKind[] = [
+  "behavior",
+  "verification",
+  "cleanup",
+  "documentation",
+  "planning-meta",
+];
+
+function reviewEvidence(value: unknown): IntentEvidenceKind[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const evidence = [
+    ...new Set(
+      value.filter(
+        (item): item is IntentEvidenceKind =>
+          typeof item === "string" &&
+          EVIDENCE_KINDS.includes(item as IntentEvidenceKind),
+      ),
+    ),
+  ];
+  return evidence.length > 0 ? evidence : undefined;
+}
+
+function reviewOwns(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const files = [
+    ...new Set(
+      value
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim().replace(/^\.\//, ""))
+        .filter((item) => item.length > 0 && !item.startsWith(".cie/") && !item.includes("..")),
+    ),
+  ].slice(0, 12);
+  return files.length > 0 ? files : undefined;
+}
+
+function reviewPreserve(value: unknown): ProjectTask["preserve"] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const preserve: NonNullable<ProjectTask["preserve"]> = {};
+  const files = reviewOwns(record.files);
+  if (files) preserve.files = files;
+  if (record.rules === true) preserve.rules = true;
+  if (record.layout === true) preserve.layout = true;
+  return Object.keys(preserve).length > 0 ? preserve : undefined;
+}
+
 function reviewTasks(value: unknown): PlanReviewResult["tasks"] {
   if (!Array.isArray(value)) return [];
   return value
@@ -194,7 +268,19 @@ function reviewTasks(value: unknown): PlanReviewResult["tasks"] {
     .map(
       (
         item,
-      ): Pick<ProjectTask, "title" | "detail" | "acceptance" | "effort" | "action" | "surface"> => ({
+      ): Pick<
+        ProjectTask,
+        | "title"
+        | "detail"
+        | "acceptance"
+        | "effort"
+        | "action"
+        | "surface"
+        | "kind"
+        | "owns"
+        | "evidence"
+        | "preserve"
+      > => ({
         title:
           typeof item.title === "string" && item.title.trim()
             ? item.title.trim().slice(0, 140)
@@ -220,12 +306,19 @@ function reviewTasks(value: unknown): PlanReviewResult["tasks"] {
           TASK_SURFACES.has(item.surface as IntentBehaviorSurface)
             ? (item.surface as IntentBehaviorSurface)
             : undefined,
+        kind:
+          typeof item.kind === "string" &&
+          TASK_KINDS.includes(item.kind as ProjectTaskKind)
+            ? (item.kind as ProjectTaskKind)
+            : undefined,
+        owns: reviewOwns(item.files),
+        evidence: reviewEvidence(item.evidence),
+        preserve: reviewPreserve(item.preserve),
       }),
     )
     .filter((item) => item.title && item.detail)
     .slice(0, 6);
 }
-
 function fallbackReview(
   goal: string,
   queue: ProjectTaskQueue,

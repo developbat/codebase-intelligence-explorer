@@ -30,6 +30,7 @@ import type {
   IntentMode,
   IntentOption,
   IntentPreserve,
+  IntentEvidenceKind,
   IntentScope,
   IntentVerification,
 } from "../../../shared/intent";
@@ -129,7 +130,7 @@ function systemPrompt(): string {
   return `You are the intent analyst for a coding agent. Read the user request in any language (typos are possible) and the project facts. Return JSON only. Never write code.
 
 Schema:
-{"kind":"edit|question|run|scaffold|analyze","workQuery":"planned|recent|none","understanding":"one sentence in the user's language","language":"tr|en|zh|...","needsClarification":true|false,"question":"question in the user's language","options":[{"label":"short option in the user's language","suffix":"text appended to the user's original instruction when this option is chosen"}],"normalizedRequest":"canonical English restatement","behaviors":[{"id":"b1","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other","target":"what changes","details":"exact requested details","acceptance":"observable check"}],"constraints":["explicit user constraint"],"preserve":{"files":["project-relative file that must not be edited"],"rules":true|false,"layout":true|false},"ambiguities":[{"id":"a1","question":"one product decision","impact":"high|low","options":[{"label":"option","suffix":"text appended to the original request"}]}],"confidence":0.0,"scope":"trivial|small|medium|large","mode":"single|loop","areas":["exact project-relative file paths"],"verification":"none|browser|test|build","context":"none|focused|project","history":"none|recent|extended","toolGroups":["core","edit","command","document","web","git","browser","skills","media","mobile","notes","tools"],"skills":["skill-slug"],"approach":"one-sentence strategy using tools and how to verify completeness","inventory":{"kind":"color|input|button|link|function|class|component|env|todo|route|import|selector|asset|markdown|document|file|text","mode":"list|count|audit","scope":["optional project-relative files/directories"]},"needsExhaustiveEvidence":true|false,"assumptions":["short assumptions"]}
+{"kind":"edit|question|run|scaffold|analyze","workQuery":"planned|recent|none","understanding":"one sentence in the user's language","language":"tr|en|zh|...","needsClarification":true|false,"question":"question in the user's language","options":[{"label":"short option in the user's language","suffix":"text appended to the user's original instruction when this option is chosen"}],"normalizedRequest":"canonical English restatement","behaviors":[{"id":"b1","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other","target":"what changes","details":"exact requested details","acceptance":"observable check","evidence":["style|geometry|spawn-placement|removal|random-start|interaction|inventory"]}],"constraints":["explicit user constraint"],"preserve":{"files":["project-relative file that must not be edited"],"rules":true|false,"layout":true|false},"ambiguities":[{"id":"a1","question":"one product decision","impact":"high|low","options":[{"label":"option","suffix":"text appended to the original request"}]}],"confidence":0.0,"scope":"trivial|small|medium|large","mode":"single|loop","areas":["exact project-relative file paths"],"verification":"none|browser|test|build","context":"none|focused|project","history":"none|recent|extended","toolGroups":["core","edit","command","document","web","git","browser","skills","media","mobile","notes","tools"],"skills":["skill-slug"],"approach":"one-sentence strategy using tools and how to verify completeness","inventory":{"kind":"color|input|button|link|function|class|component|env|todo|route|import|selector|asset|markdown|document|file|text","mode":"list|count|audit","scope":["optional project-relative files/directories"]},"needsExhaustiveEvidence":true|false,"assumptions":["short assumptions"]}
 
 Rules:
 - Return one compact JSON object. Include only fields with meaningful values; omit empty arrays, empty strings and optional fields.
@@ -137,6 +138,7 @@ Rules:
 - "analyze" is only for inspecting or reporting without changing files. If the user wants files, UI, behavior or content changed, use edit or scaffold.
 - Restate the user's goal accurately in "understanding" in the user's language. In "normalizedRequest", write the same meaning as one canonical English sentence for downstream planning; keep identifiers and quoted values unchanged.
 - Decompose the request into "behaviors": one entry per independent change. Each behavior needs action, surface, target, details and a concrete acceptance check. Do not merge two independent changes into one behavior; do not invent behaviors the user did not ask for.
+- "evidence": select the concrete proof each behavior needs, independent of language. Use "style" only when visible colors/contrast/theme must change; "geometry" when a shape, placement, size or alignment must be measured; "spawn-placement" when a spawned/collectible item must land on a walkable/reachable cell; "removal" when a UI element must be gone (not hidden); "random-start" when repeated starts must vary; "interaction" when clicking/pressing must change observable state; "inventory" when the answer must enumerate a complete set. Omit evidence for a plain text/state change.
 - Put explicit user rules ("do not change X", "only Y", "preserve Z") into "constraints" exactly as rules, not as tasks.
 - Put only high-impact product decisions into "ambiguities" (a wrong guess would implement the wrong product behavior). Each ambiguity gets 2-3 concrete options. Never ask which files to inspect; that is not a product decision.
 - "confidence" is 0-1 for this interpretation. Use a lower value when the request is short, ambiguous, or missing acceptance details.
@@ -550,6 +552,28 @@ function ensureIntentSpec(intent: IntentAnalysis, instruction: string): IntentAn
   };
 }
 
+function parseEvidence(value: unknown): IntentEvidenceKind[] | undefined {
+  const allowed: IntentEvidenceKind[] = [
+    "style",
+    "geometry",
+    "spawn-placement",
+    "removal",
+    "random-start",
+    "interaction",
+    "inventory",
+  ];
+  if (!Array.isArray(value)) return undefined;
+  const evidence = [
+    ...new Set(
+      value.filter(
+        (item): item is IntentEvidenceKind =>
+          typeof item === "string" && allowed.includes(item as IntentEvidenceKind),
+      ),
+    ),
+  ];
+  return evidence.length > 0 ? evidence : undefined;
+}
+
 function parseBehaviors(value: unknown): IntentBehavior[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -579,6 +603,7 @@ function parseBehaviors(value: unknown): IntentBehavior[] {
         typeof item.acceptance === "string" && item.acceptance.trim()
           ? item.acceptance.trim().slice(0, 400)
           : "",
+      evidence: parseEvidence(item.evidence),
     }))
     .filter((item) => item.target)
     .slice(0, 8);

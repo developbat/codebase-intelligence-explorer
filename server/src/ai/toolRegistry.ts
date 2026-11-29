@@ -974,8 +974,10 @@ const BY_ACTION = new Map(TOOL_SPECS.map((spec) => [spec.action, spec]));
 export const FINISH_TOOL_SPEC: AgentToolSpec = {
   action: "finish",
   groups: ["core"],
-  example: '{"action":"finish","args":{"summary":"final answer, plan, or change summary"}}',
-  description: "Finish and return the final answer/change summary.",
+  example:
+    '{"action":"finish","args":{"summary":"final answer, plan, or change summary","status":"complete|partial|blocked","remaining":["unfinished item"]}}',
+  description:
+    "Finish and return the final answer/change summary. Set status=complete only when every requested item is implemented and evidenced; use partial or blocked with a remaining list otherwise.",
   whenToUse: "Use as soon as the requested work is actually complete and evidenced.",
 };
 

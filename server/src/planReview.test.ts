@@ -151,12 +151,23 @@ test("auto-replan replaces a stale single task and preserves changed files in th
         effort: "standard",
         action: "update",
         surface: "game",
+        kind: "behavior",
+        owns: ["player.js"],
+        evidence: ["interaction", "geometry"],
+        preserve: { files: ["styles.css"], layout: true },
       },
     ],
     source: "model",
   });
   assert.equal(explicit.tasks[0].action, "update");
   assert.equal(explicit.tasks[0].surface, "game");
+  assert.equal(explicit.tasks[0].kind, "behavior");
+  assert.deepEqual(explicit.tasks[0].owns, ["player.js"]);
+  assert.deepEqual(explicit.tasks[0].evidence, ["interaction", "geometry"]);
+  assert.deepEqual(explicit.tasks[0].preserve, {
+    files: ["styles.css"],
+    layout: true,
+  });
 });
 
 test("random/repeat policy questions are auto-resolved instead of blocking", () => {

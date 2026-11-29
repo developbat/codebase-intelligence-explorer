@@ -350,6 +350,7 @@ function addTaskForKind(
   language: string | undefined,
   verification: string | undefined,
   gameDomain: boolean,
+  preserve?: ProjectTask["preserve"],
 ): ProjectTask | null {
   if (items.length === 0) return null;
   const labels = localized(language);
@@ -381,6 +382,8 @@ function addTaskForKind(
     readOnly: verifyOnly ? true : undefined,
     verificationOnly: verifyOnly ? true : undefined,
     surface,
+    kind: verifyOnly ? "verification" : "behavior",
+    preserve,
     dependsOn:
       verifyOnly && tasks.length > 0 ? [tasks[tasks.length - 1].id] : [],
     attempts: 0,
@@ -409,10 +412,14 @@ export function applyBriefCoverage(
   // them as planning guidance instead of mandatory extra tasks.
   // Generic research without a domain card is UI/UX guidance, not a product
   // requirement. Do not create a mandatory norm task from it.
-  const preserveRules = tasks.some((task) =>
-    /\b(?:do not|don't|without|değiştirme|degistirme|değişmesin|degismesin|değişmemeli|degismemeli|bozma|koru|preserve|keep|unchanged)\b[^.\n]{0,100}\b(?:rules?|kurallar?)\b|\b(?:rules?|kurallar?)\b[^.\n]{0,100}\b(?:do not|don't|without|değiştirme|degistirme|değişmesin|degismesin|değişmemeli|degismemeli|bozma|koru|preserve|keep|unchanged)\b/i.test(
-      `${task.title}\n${task.detail}\n${task.acceptance ?? ""}`,
-    ),
+  const inheritedPreserve = tasks.find((task) => task.preserve)?.preserve;
+  const preserveRules = tasks.some(
+    (task) =>
+      task.preserve?.rules === true ||
+      (task.preserve === undefined &&
+        /\b(?:do not|don't|without|değiştirme|degistirme|değişmesin|degismesin|değişmemeli|degismemeli|bozma|koru|preserve|keep|unchanged)\b[^.\n]{0,100}\b(?:rules?|kurallar?)\b|\b(?:rules?|kurallar?)\b[^.\n]{0,100}\b(?:do not|don't|without|değiştirme|degistirme|değişmesin|degismesin|değişmemeli|degismemeli|bozma|koru|preserve|keep|unchanged)\b/i.test(
+          `${task.title}\n${task.detail}\n${task.acceptance ?? ""}`,
+        )),
   );
   const kinds: CoverageKind[] = (
     (scope === "trivial" || scope === "small" || !brief.domain
@@ -442,7 +449,15 @@ export function applyBriefCoverage(
     }
     const missing = kindItems.filter((item) => item.coveredBy.length === 0);
     if (missing.length === 0) continue;
-    const task = addTaskForKind(kind, missing, current, language, verification, gameDomain);
+    const task = addTaskForKind(
+      kind,
+      missing,
+      current,
+      language,
+      verification,
+      gameDomain,
+      inheritedPreserve,
+    );
     if (!task) continue;
     current = [...current, task];
     added.push(task);
@@ -462,6 +477,7 @@ export function applyBriefCoverage(
       language,
       verification,
       gameDomain,
+      inheritedPreserve,
     );
     if (acceptanceTask) {
       current = [...current, acceptanceTask];

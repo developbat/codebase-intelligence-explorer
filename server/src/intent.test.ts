@@ -232,6 +232,44 @@ test("an edit that mentions colors never becomes a color inventory", () => {
   assert.equal(editIntent.needsExhaustiveEvidence, false);
 });
 
+test("per-behavior evidence is parsed into language-independent kinds", () => {
+  const intent = parseIntentResponse(
+    JSON.stringify({
+      kind: "edit",
+      understanding: "Move the piece and remove the level list",
+      needsClarification: false,
+      scope: "small",
+      mode: "loop",
+      areas: ["ui.js"],
+      verification: "browser",
+      behaviors: [
+        {
+          id: "b1",
+          action: "update",
+          surface: "game",
+          target: "piece placement",
+          details: "Place the piece on a reachable cell.",
+          acceptance: "The cell is walkable.",
+          evidence: ["spawn-placement", "geometry", "bogus"],
+        },
+        {
+          id: "b2",
+          action: "remove",
+          surface: "ui",
+          target: "level list",
+          details: "Remove the selector.",
+          acceptance: "The selector is gone.",
+          evidence: ["removal"],
+        },
+      ],
+    }),
+    analysis,
+    "taşı ve listeyi kaldır",
+  );
+  assert.deepEqual(intent.behaviors?.[0].evidence, ["spawn-placement", "geometry"]);
+  assert.deepEqual(intent.behaviors?.[1].evidence, ["removal"]);
+});
+
 test("language-independent preserve constraints are parsed", () => {
   const intent = parseIntentResponse(
     JSON.stringify({
