@@ -318,6 +318,14 @@ test("a task that names a stylesheet in acceptance requires a CSS change", () =>
   assert.equal(
     taskRequiresStyleChange({
       ...base,
+      acceptance:
+        "app.js ve styles.css değişmemeli; styles.css diff'siz; yalnızca index.html düzenlenir.",
+    } as never),
+    false,
+  );
+  assert.equal(
+    taskRequiresStyleChange({
+      ...base,
       acceptance: "Aynı glif metni iki takımda da kullanılır.",
       checklist: [
         {

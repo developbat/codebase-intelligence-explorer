@@ -1260,7 +1260,7 @@ export function taskTargetFiles(
   const negatedFiles = new Set<string>();
   const positiveLines: string[] = [];
   const negation =
-    /\b(?:do not|don't|without|no need to|dokunma|değiştirme|degistirme|değiştirilmez|degistirilmez|eklenmez|kalmaz|bozma|koru|preserve|keep)\b/i;
+    /\b(?:do not|don't|without|no need to|dokunma|dokunulmadı|dokunulmadi|dokunulmamış|dokunulmamis|değiştirme|degistirme|değiştirilmez|degistirilmez|eklenmez|kalmaz|bozma|koru|preserve|keep)\b/i;
   for (const line of text.split(/\r?\n/)) {
     let kept = "";
     for (const clause of line.split(/;\s*/)) {
@@ -1289,7 +1289,7 @@ export function taskTargetFiles(
 
 const STYLE_FILE_PATTERN = /\.(?:css|scss|sass|less)\b/i;
 const STYLE_NEGATION =
-  /\b(?:do not|don't|without|no need to|dokunma|değiştirme|degistirme|değiştirmeden|kullanma)\b[^.\n]{0,100}\.(?:css|scss|sass|less)\b|\.(?:css|scss|sass|less)\b[^.\n]{0,100}\b(?:do not|don't|without|dokunma|değiştirme|degistirme|kullanma)\b/i;
+  /\b(?:do not|don't|without|no need to|unchanged|dokunma|dokunulmadı|dokunulmadi|dokunulmamış|dokunulmamis|değiştirme|degistirme|değiştirmeden|değişmemiştir|degismemistir|değişmedi|degismedi|değişmemiş|degismemis|değişmemeli|degismemeli|diff'?siz|diffsiz|kullanma)\b[^.\n]{0,100}\.(?:css|scss|sass|less)\b|\.(?:css|scss|sass|less)\b[^.\n]{0,100}\b(?:do not|don't|without|unchanged|dokunma|değiştirme|degistirme|değişmemiştir|degismemistir|değişmedi|degismedi|değişmemiş|degismemis|değişmemeli|degismemeli|diff'?siz|diffsiz|kullanma)\b/i;
 
 /**
  * A task whose acceptance/checklist explicitly names a stylesheet must change
