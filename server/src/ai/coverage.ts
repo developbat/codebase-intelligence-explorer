@@ -409,10 +409,16 @@ export function applyBriefCoverage(
   // them as planning guidance instead of mandatory extra tasks.
   // Generic research without a domain card is UI/UX guidance, not a product
   // requirement. Do not create a mandatory norm task from it.
-  const kinds: CoverageKind[] =
-    scope === "trivial" || scope === "small" || !brief.domain
+  const preserveRules = tasks.some((task) =>
+    /\b(?:do not|don't|without|değiştirme|degistirme|değişmesin|degismesin|değişmemeli|degismemeli|bozma|koru|preserve|keep|unchanged)\b[^.\n]{0,100}\b(?:rules?|kurallar?)\b|\b(?:rules?|kurallar?)\b[^.\n]{0,100}\b(?:do not|don't|without|değiştirme|degistirme|değişmesin|degismesin|değişmemeli|degismemeli|bozma|koru|preserve|keep|unchanged)\b/i.test(
+      `${task.title}\n${task.detail}\n${task.acceptance ?? ""}`,
+    ),
+  );
+  const kinds: CoverageKind[] = (
+    (scope === "trivial" || scope === "small" || !brief.domain
       ? ["invariant", "ux", "extra", "component"]
-      : ["invariant", "ux", "extra", "norm", "component"];
+      : ["invariant", "ux", "extra", "norm", "component"]) as CoverageKind[]
+  ).filter((kind) => !(preserveRules && (kind === "invariant" || kind === "norm")));
   const gameDomain =
     brief.domain !== undefined &&
     ["chess", "puzzle", "platformer"].includes(brief.domain.id);

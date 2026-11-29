@@ -68,6 +68,22 @@ test("coverage adds one task for missing domain rules", () => {
   assert.deepEqual(result.plan.missing, []);
 });
 
+test("a preserve-rules request does not add domain-rule coverage tasks", () => {
+  const tasks = [
+    task(
+      "task-1",
+      "Taşları Unicode satranç sembollerine bağla",
+      "Yalnızca görünüm değişsin; oyun kuralları değişmesin.",
+      "Taşlar Unicode sembollerle görünür; oyun kuralları değişmez.",
+    ),
+  ];
+  const result = applyBriefCoverage(tasks, brief(), "tr", "npm test", "small");
+  assert.equal(
+    result.tasks.some((item) => /Eksik alan kurallarını tamamla/.test(item.title)),
+    false,
+  );
+});
+
 test("coverage does not add tasks when every brief item is mapped", () => {
   const tasks = [
     task("task-1", "Castling and en passant", "Implement both special moves."),

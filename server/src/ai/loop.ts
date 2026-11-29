@@ -1211,6 +1211,7 @@ const FEATURE_SYNONYMS: Record<string, string[]> = {
 };
 
 function featureExistenceHints(analysis: AnalysisResult, task: ProjectTask): string[] {
+  if (!Array.isArray(analysis.symbols) || analysis.symbols.length === 0) return [];
   const stop = new Set([
     "ekle", "değiştir", "olsun", "daha", "kontrol", "edin", "bir", "için", "farklı",
     "atışta", "patlasın", "hareket", "etsin", "hala", "gelmedi", "onuda", "uçağa",
@@ -1256,11 +1257,32 @@ export function taskTargetFiles(
   };
   for (const file of task.changedFiles) add(file);
   const text = `${task.title}\n${cleanTaskDetail(task.detail)}\n${task.acceptance ?? ""}`;
-  for (const match of text.match(CODE_FILE_PATTERN) ?? []) add(match);
+  const negatedFiles = new Set<string>();
+  const positiveLines: string[] = [];
+  const negation =
+    /\b(?:do not|don't|without|no need to|dokunma|değiştirme|degistirme|değiştirilmez|degistirilmez|eklenmez|kalmaz|bozma|koru|preserve|keep)\b/i;
+  for (const line of text.split(/\r?\n/)) {
+    let kept = "";
+    for (const clause of line.split(/;\s*/)) {
+      const matches = clause.match(CODE_FILE_PATTERN) ?? [];
+      if (matches.length > 0 && negation.test(clause)) {
+        for (const match of matches) {
+          negatedFiles.add(match.replace(/^[\s`"'(]+|[`"'(),.;:]+$/g, ""));
+        }
+      } else {
+        kept += `${clause};`;
+      }
+    }
+    if (kept) positiveLines.push(kept);
+  }
+  const positiveText = positiveLines.join("\n");
+  for (const match of positiveText.match(CODE_FILE_PATTERN) ?? []) add(match);
   // Symbol hints catch a feature mentioned only by name (e.g. monthly chart).
   for (const hint of featureExistenceHints(analysis, task)) {
     const path = hint.split(":")[0];
-    if (path && CODE_FILE_EXTENSION.test(path)) add(path);
+    if (!path || !CODE_FILE_EXTENSION.test(path)) continue;
+    if (negatedFiles.has(path) && !positiveText.includes(path)) continue;
+    add(path);
   }
   return [...found].slice(0, 8);
 }
@@ -2803,6 +2825,18 @@ const BUILD_SESSION_MAX_BYTES = 40_000;
 // CIE_BUILD_SESSION=0 to force one agent run per planned task instead.
 const BUILD_SESSION_ENABLED = process.env.CIE_BUILD_SESSION !== "0";
 
+/**
+ * Planner/queue-maintenance instructions are not implementation tasks. They
+ * appear when a plan review tries to remove another task and must not become a
+ * code-edit checklist item.
+ */
+export function isPlanningMetaTask(task: ProjectTask): boolean {
+  const text = `${task.title}\n${task.detail}\n${task.acceptance ?? ""}`;
+  return /\b(?:kuyruktan\s+kaldır|görev\s+kuyru|task\s+queue|remove\s+(?:the\s+)?(?:rule\s+)?(?:completion\s+)?tasks?\s+from\s+(?:the\s+)?(?:queue|plan)|remove\s+.*from\s+the\s+queue)\b/i.test(
+    text,
+  );
+}
+
 export function isSmallProjectForBuildSession(analysis: AnalysisResult): boolean {
   const files = analysis.files.filter(
     (file) => !file.path.startsWith(".cie/") && !file.path.startsWith(".git/"),
@@ -2828,7 +2862,8 @@ export function collapseToBuildSession(
   if (queue.tasks.some((task) => (task.changedFiles?.length ?? 0) > 0)) return queue;
   if (!isSmallProjectForBuildSession(analysis)) return queue;
 
-  const tasks = queue.tasks;
+  const tasks = queue.tasks.filter((task) => !isPlanningMetaTask(task));
+  if (tasks.length === 0) return queue;
   const at = nowIso();
   const firstLine =
     goal

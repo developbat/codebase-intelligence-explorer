@@ -41,6 +41,7 @@ import {
   splitGoalSections,
   collapseToBuildSession,
   isSmallProjectForBuildSession,
+  isPlanningMetaTask,
   compactRetryContext,
 } from "./ai/loop";
 import {
@@ -1387,6 +1388,36 @@ test("intentTask adds conventional UI checks for a terse prompt", () => {
   assert.match(task.acceptance ?? "", /buttons are dark blue/i);
   assert.match(task.acceptance ?? "", /UI quality is verified/i);
   assert.match(task.acceptance ?? "", /Verification \(npm run build\) passes/i);
+});
+
+test("queue-maintenance instructions are not build checklist items", () => {
+  const base = {
+    id: "task-3",
+    title: "Kural tamamlama görevlerini kuyruktan kaldır",
+    detail: "Kuyrukta sadece Unicode ve stil görevleri kalsın.",
+    acceptance: "engine.js ve ai.js'e kural ekleyen görev kalmaz.",
+    status: "pending",
+    effort: "standard",
+    role: "main",
+    action: "update",
+    surface: "other",
+    dependsOn: [],
+    attempts: 0,
+    changedFiles: [],
+    commands: [],
+    createdAt: "",
+    updatedAt: "",
+  };
+  assert.equal(isPlanningMetaTask(base as never), true);
+  assert.equal(
+    isPlanningMetaTask({
+      ...base,
+      title: "Taşları Unicode sembollerle çiz",
+      detail: "UI glyph map.",
+      acceptance: "Board shows glyphs.",
+    } as never),
+    false,
+  );
 });
 
 test("a multi-file small edit is not downgraded to a one-file patch", () => {

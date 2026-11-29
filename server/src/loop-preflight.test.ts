@@ -192,6 +192,13 @@ test("taskTargetFiles claims files mentioned in a task", () => {
   assert.ok(targets.includes("app.py"));
   assert.ok(targets.includes("tests/test_analytics.py"));
   assert.ok(targets.includes("analytics.py"));
+
+  const clean = {
+    ...task,
+    changedFiles: [],
+  } as unknown as Parameters<typeof taskTargetFiles>[1];
+  const filtered = taskTargetFiles(analysis, clean);
+  assert.deepEqual(filtered.sort(), ["app.py", "tests/test_analytics.py"]);
 });
 
 test("agent commands are serialized per project", async () => {
