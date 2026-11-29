@@ -23,6 +23,7 @@ import {
   mergeOverlappingTasks,
   reconcileVerifiedTasks,
   taskRequiresStyleChange,
+  missingStyleVerification,
   taskTargetFiles,
   providerFailureRequiresVerification,
   taskRequestsStyleChange,
@@ -328,6 +329,58 @@ test("structured preserve constraints override text gates", () => {
   assert.deepEqual(taskTargetFiles({ files: [{ path: "index.html" }] } as never, task), [
     "index.html",
   ]);
+});
+
+test("inline styles count when a computed-style check ran", () => {
+  const task = {
+    id: "task-1",
+    title: "Build a sudoku board",
+    detail: "Single-page app with inline CSS.",
+    acceptance: "The board uses distinct givens and empty cells.",
+    status: "pending",
+    effort: "standard",
+    role: "main",
+    action: "update",
+    surface: "ui",
+    evidence: ["style", "interaction"],
+    dependsOn: [],
+    attempts: 0,
+    changedFiles: [],
+    commands: [],
+    createdAt: "",
+    updatedAt: "",
+  } as never;
+  assert.equal(
+    missingStyleVerification(task, ["index.html"], []),
+    true,
+    "style evidence is required when no computed style was measured",
+  );
+  const styleCheck: AiAgentStep = {
+    index: 1,
+    action: "browser_check",
+    ok: true,
+    observation: "PASS #1 eval: Page script result: rgb(232, 238, 252)",
+    args: {
+      steps: [
+        {
+          action: "eval",
+          value: "getComputedStyle(document.querySelector('.cell')).backgroundColor",
+          expectText: "rgb(232, 238, 252)",
+        },
+      ],
+    },
+    durationMs: 10,
+  };
+  assert.equal(
+    missingStyleVerification(task, ["index.html"], [styleCheck]),
+    false,
+    "inline CSS plus a computed-style check is valid evidence",
+  );
+  assert.equal(
+    missingStyleVerification(task, ["styles.css"], []),
+    false,
+    "a stylesheet edit is valid evidence",
+  );
 });
 
 test("a task that names a stylesheet in acceptance requires a CSS change", () => {

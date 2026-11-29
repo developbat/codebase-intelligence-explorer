@@ -2350,6 +2350,25 @@ export function taskRequestsVisualShapeOrPlacement(task: ProjectTask): boolean {
   return visualLines.some((line) => VISUAL_SHAPE_PLACEMENT.test(line));
 }
 
+/** A style change is proven by a stylesheet edit or a computed-style check. */
+export function missingStyleVerification(
+  task: ProjectTask,
+  changedFiles: string[],
+  steps: AiAgentStep[],
+): boolean {
+  const styleFiles = [...new Set(changedFiles)].filter((file) => STYLE_FILE_PATTERN.test(file));
+  const styleFileRequired = taskRequiresStyleChange(task);
+  const styleChangeRequested = styleFileRequired || taskRequestsStyleChange(task);
+  const hasStyleEvidence = steps.some(isStyleEvidenceCheck);
+  // Inline styles in a single-file app are valid when the computed style was
+  // measured on the real page. Do not require a .css file in that case.
+  const missingStyleFile =
+    styleFileRequired && styleFiles.length === 0 && !hasStyleEvidence;
+  const missingStyleEvidence =
+    styleChangeRequested && styleFiles.length === 0 && !hasStyleEvidence;
+  return missingStyleFile || missingStyleEvidence;
+}
+
 /** A real file:line reference, not just a bare symbol or file name. */
 export function summaryCitesFileLines(summary: string): boolean {
   return /(?:^|[\s(`"'])[\w./@-]+\.(?:[cm]?[jt]sx?|vue|svelte|astro|html?|css|scss|sass|less|php|py|go|rs|java|kt|kts|cs|rb|swift|scala|json|toml|ya?ml|md|txt|sh|sql):\d+(?:-\d+)?/i.test(
@@ -2392,7 +2411,7 @@ export function isGeometryEvidenceCheck(step: AiAgentStep): boolean {
   // Run journals truncate long browser args, so a later geometry eval may be
   // missing from args while its measured values remain in the observation.
   return (
-    /getBoundingClientRect|getImageData|getClientRects|bounding box|pixel|canvas|fontSize=|font-size=|counterW=|btnH=|gap\w*=|overlap=|offsetWidth|offsetHeight|clientWidth|clientHeight/i.test(
+    /getBoundingClientRect|getImageData|getClientRects|bounding box|pixel|canvas|fontSize=|font-size=|counterW=|btnH=|cellW=|cellH=|boardW=|boardH=|padH=|gap\w*=|overlap=|offsetWidth|offsetHeight|clientWidth|clientHeight/i.test(
       observation,
     ) &&
     /expectText|expectValue|expectClass|expectAttribute|expectVisible|expectCount|expectStable|PASS/i.test(observation)
@@ -4836,21 +4855,13 @@ ${collapsed.tasks[0].checklist
     );
     const missingBehaviorVerification =
       !inspectionTask && projectHasUi && !behaviorEvidence.ok;
-    const styleFiles = [
-      ...new Set([...(current.changedFiles ?? []), ...result.changedFiles]),
-    ].filter((file) => STYLE_FILE_PATTERN.test(file));
-    const styleFileRequired = taskRequiresStyleChange(task);
-    const styleChangeRequested = styleFileRequired || taskRequestsStyleChange(task);
-    const missingStyleFile = styleFileRequired && styleFiles.length === 0;
-    const missingStyleEvidence =
-      !missingStyleFile &&
-      styleChangeRequested &&
-      styleFiles.length === 0 &&
-      !result.steps.some(isStyleEvidenceCheck);
     const missingStyleChange =
       !inspectionTask &&
       result.stoppedReason === "finished" &&
-      (missingStyleFile || missingStyleEvidence);
+      missingStyleVerification(task, [
+        ...(current.changedFiles ?? []),
+        ...result.changedFiles,
+      ], result.steps);
     const brainForConstraints = await ensureProjectBrain(analysis).catch(() => null);
     const constraintAudit = auditProjectConstraints({
       constraints: brainForConstraints?.constraints ?? [],
