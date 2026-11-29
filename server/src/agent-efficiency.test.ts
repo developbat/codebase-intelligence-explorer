@@ -50,6 +50,7 @@ import {
   isPlanningMetaTask,
   compactRetryContext,
   normalizeTasks,
+  hasCoreBrowserEvidence,
 } from "./ai/loop";
 import {
   budgetExceeded,
@@ -803,6 +804,26 @@ test("framework assets are loaded through module imports and dev servers", async
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
+});
+
+test("a failed check with several passing steps still counts as core evidence", () => {
+  const failedWithPasses: AiAgentStep = {
+    index: 1,
+    action: "browser_check",
+    ok: false,
+    observation:
+      "Browser check found problems.\nPASS #1 eval: cells=64\nPASS #2 eval: input works\nPASS #3 eval: restart works\nFAIL #4 eval: Expected x got y",
+    args: {},
+    durationMs: 10,
+  };
+  assert.equal(hasCoreBrowserEvidence([failedWithPasses]), true);
+  assert.equal(
+    hasCoreBrowserEvidence([
+      { ...failedWithPasses, observation: `${failedWithPasses.observation}\nPage errors:\nTypeError: boom` },
+    ]),
+    false,
+  );
+  assert.equal(hasCoreBrowserEvidence([]), false);
 });
 
 test("blank build sessions keep project context", () => {

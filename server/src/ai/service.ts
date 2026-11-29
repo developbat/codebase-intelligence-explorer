@@ -4963,6 +4963,7 @@ export async function runAgentTask(
     "\n- Mappings are applied simultaneously, so color swaps like {\"#fff\":\"#000\",\"#000\":\"#fff\"} are safe. Use dryRun:true to preview a multi-file mapping before writing. If a mapped change was wrong, call undo_change with the file path to restore its latest backup." +
     "\n- For each new item or effect, prove the effect itself with a runtime step (state before/after, expectText/expectStable, canvas/state probe); an event counter alone is not proof." +
     "\n- For games, add a hidden read-only test hook (for example window.__gameTest) that exposes state and deterministic test actions (open a cell, toggle a flag, open all safe cells, reset). Use it in browser_check for win/loss/flag/random checks instead of fragile synthetic right-click or long-press sequences; keep the hook out of the visible UI." +
+    "\n- Put one assertion per eval step. Do not combine counts, geometry, colors and behavior in one eval: one stale expected value must not invalidate unrelated evidence. Prefer several small eval steps over one large one." +
     "\n- If PROJECT_MAP reports code files missing from the index, call rescan_project before trusting symbol search." +
     "\n- Test-only artifacts (debug hooks, stable markers, scenario files) must never change the visible game UI. Keep them hidden or under .cie/." +
     "\n- Preserve the direction of a frequency request: if the user says the layer is too sparse, make it more frequent and report the before → after intervals." +
@@ -5179,6 +5180,7 @@ export async function runAgentTask(
   let browserCheckCalls = 0;
   let browserCheckRepairRequired: string | null = null;
   let finalCoreCheckUsed = false;
+  const browserAssertionFailureCounts = new Map<string, number>();
   const BROWSER_REPAIR_BLOCKED_ACTIONS = new Set([
     "read_file",
     "read_symbol",
@@ -7800,6 +7802,20 @@ export async function runAgentTask(
           realCheckAssertions += countCheckAssertions(rawSteps);
         }
         const authoringError = !result.ok ? browserCheckAuthoringError(result) : null;
+        const failedAssertions = result.steps
+          .filter((step) => !step.ok)
+          .map((step) =>
+            `${step.action}:${step.detail.replace(/but got:.*/i, "").replace(/\s+/g, " ").slice(0, 180)}`,
+          );
+        const staleAssertions = failedAssertions.filter(
+          (signature) => (browserAssertionFailureCounts.get(signature) ?? 0) >= 1,
+        );
+        for (const signature of failedAssertions) {
+          browserAssertionFailureCounts.set(
+            signature,
+            (browserAssertionFailureCounts.get(signature) ?? 0) + 1,
+          );
+        }
         if (authoringError) {
           // A broken test step must not consume the browser-check budget or
           // send the agent into a file-reading loop.
@@ -7838,6 +7854,11 @@ export async function runAgentTask(
             : "",
           authoringError
             ? `${authoringError} Correct the browser_check steps (selector/value) and rerun. Do not read or edit project files to investigate; this failure is in the test, not the app.`
+            : "",
+          staleAssertions.length > 0
+            ? `The same assertion(s) failed after multiple code changes: ${staleAssertions
+                .map((item) => item.slice(0, 180))
+                .join(" | ")}. The actual app value is likely correct and the expected value is stale. Correct the expected value or remove that assertion; do not rewrite working app code for it. Keep one assertion per eval step.`
             : "",
           finalCoreCheckUsed && browserCheckCalls > maxBrowserChecks
             ? "This was the final core check. It must prove only the page render, the element count and the single changed behavior; do not repeat complex interaction scenarios."

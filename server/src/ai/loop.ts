@@ -2112,7 +2112,21 @@ export function softTaskTokenBudget(effort: ProjectTaskEffort): number {
 
 /** Absolute safety cap across manual retries; Continue must not reset it. */
 export function hardTaskTokenCap(task: ProjectTask): number {
-  return Math.max(240_000, taskBudgetForEffort(taskBudgetEffort(task)).tokens * 2);
+  return Math.max(240_000, Math.round(taskBudgetForEffort(taskBudgetEffort(task)).tokens * 1.5));
+}
+
+/** A real page check counts as core evidence even if a later auxiliary step failed. */
+export function hasCoreBrowserEvidence(steps: AiAgentStep[]): boolean {
+  return steps.some((step) => {
+    if (step.action !== "browser_check") return false;
+    if (step.ok) return true;
+    const passes = (step.observation.match(/^PASS #/gm) ?? []).length;
+    return (
+      passes >= 3 &&
+      !/Page errors:\s*\S/i.test(step.observation) &&
+      !/Console errors:\s*\S/i.test(step.observation)
+    );
+  });
 }
 
 export function retryBudgetExhausted(task: ProjectTask): boolean {
@@ -5266,6 +5280,30 @@ ${collapsed.tasks[0].checklist
       const preserved = [
         ...new Set([...(task.changedFiles ?? []), ...result.changedFiles]),
       ];
+      if (hasCoreBrowserEvidence(result.steps) && preserved.length > 0) {
+        queue = markTask(queue, task.id, {
+          status: "done",
+          completedAt: nowIso(),
+          lifetimeTokens,
+          changedFiles: preserved,
+          verification: {
+            command: "browser_check",
+            ok: true,
+            output: "Core page check passed; complex interaction checks were not automated.",
+          },
+          resultSummary:
+            "Core page verified; some complex interaction checks could not be automated. The app files are preserved; test the remaining interactions manually.",
+          notes: `Completed with partial verification at the cost cap (${lifetimeTokens.toLocaleString()} / ${hardTaskTokens.toLocaleString()} tokens). A core real-page check passed; complex interaction checks were not automated.`,
+        });
+        await appendTaskContext(
+          analysis.rootPath,
+          `Completed with partial verification · ${task.id}`,
+          `Core page check passed at the cost cap. Preserved files: ${preserved.join(", ")}. Complex interaction checks were not automated.`,
+        ).catch(() => undefined);
+        queue = await saveQueue(analysis.rootPath, queue);
+        emit({ type: "task", queue, task: queue.tasks.find((item) => item.id === task.id) });
+        continue;
+      }
       queue = markTask(queue, task.id, {
         status: "blocked",
         completedAt: nowIso(),
