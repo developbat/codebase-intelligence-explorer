@@ -232,6 +232,32 @@ test("an edit that mentions colors never becomes a color inventory", () => {
   assert.equal(editIntent.needsExhaustiveEvidence, false);
 });
 
+test("language-independent preserve constraints are parsed", () => {
+  const intent = parseIntentResponse(
+    JSON.stringify({
+      kind: "edit",
+      understanding: "Change only the heading",
+      needsClarification: false,
+      scope: "small",
+      mode: "single",
+      areas: ["index.html"],
+      verification: "browser",
+      preserve: {
+        files: ["app.js", "styles.css", "../secret"],
+        rules: true,
+        layout: true,
+      },
+    }),
+    analysis,
+    "index.html başlığını değiştir; app.js ve styles.css'e dokunma",
+  );
+  assert.deepEqual(intent.preserve, {
+    files: ["app.js", "styles.css"],
+    rules: true,
+    layout: true,
+  });
+});
+
 test("context, history and tool groups are parsed", () => {
   const intent = parseIntentResponse(
     JSON.stringify({

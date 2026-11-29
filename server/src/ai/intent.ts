@@ -29,6 +29,7 @@ import type {
   IntentKind,
   IntentMode,
   IntentOption,
+  IntentPreserve,
   IntentScope,
   IntentVerification,
 } from "../../../shared/intent";
@@ -128,7 +129,7 @@ function systemPrompt(): string {
   return `You are the intent analyst for a coding agent. Read the user request in any language (typos are possible) and the project facts. Return JSON only. Never write code.
 
 Schema:
-{"kind":"edit|question|run|scaffold|analyze","workQuery":"planned|recent|none","understanding":"one sentence in the user's language","language":"tr|en|zh|...","needsClarification":true|false,"question":"question in the user's language","options":[{"label":"short option in the user's language","suffix":"text appended to the user's original instruction when this option is chosen"}],"normalizedRequest":"canonical English restatement","behaviors":[{"id":"b1","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other","target":"what changes","details":"exact requested details","acceptance":"observable check"}],"constraints":["explicit user constraint"],"ambiguities":[{"id":"a1","question":"one product decision","impact":"high|low","options":[{"label":"option","suffix":"text appended to the original request"}]}],"confidence":0.0,"scope":"trivial|small|medium|large","mode":"single|loop","areas":["exact project-relative file paths"],"verification":"none|browser|test|build","context":"none|focused|project","history":"none|recent|extended","toolGroups":["core","edit","command","document","web","git","browser","skills","media","mobile","notes","tools"],"skills":["skill-slug"],"approach":"one-sentence strategy using tools and how to verify completeness","inventory":{"kind":"color|input|button|link|function|class|component|env|todo|route|import|selector|asset|markdown|document|file|text","mode":"list|count|audit","scope":["optional project-relative files/directories"]},"needsExhaustiveEvidence":true|false,"assumptions":["short assumptions"]}
+{"kind":"edit|question|run|scaffold|analyze","workQuery":"planned|recent|none","understanding":"one sentence in the user's language","language":"tr|en|zh|...","needsClarification":true|false,"question":"question in the user's language","options":[{"label":"short option in the user's language","suffix":"text appended to the user's original instruction when this option is chosen"}],"normalizedRequest":"canonical English restatement","behaviors":[{"id":"b1","action":"create|update|remove|move|verify|run|document|other","surface":"ui|api|data|config|docs|game|other","target":"what changes","details":"exact requested details","acceptance":"observable check"}],"constraints":["explicit user constraint"],"preserve":{"files":["project-relative file that must not be edited"],"rules":true|false,"layout":true|false},"ambiguities":[{"id":"a1","question":"one product decision","impact":"high|low","options":[{"label":"option","suffix":"text appended to the original request"}]}],"confidence":0.0,"scope":"trivial|small|medium|large","mode":"single|loop","areas":["exact project-relative file paths"],"verification":"none|browser|test|build","context":"none|focused|project","history":"none|recent|extended","toolGroups":["core","edit","command","document","web","git","browser","skills","media","mobile","notes","tools"],"skills":["skill-slug"],"approach":"one-sentence strategy using tools and how to verify completeness","inventory":{"kind":"color|input|button|link|function|class|component|env|todo|route|import|selector|asset|markdown|document|file|text","mode":"list|count|audit","scope":["optional project-relative files/directories"]},"needsExhaustiveEvidence":true|false,"assumptions":["short assumptions"]}
 
 Rules:
 - Return one compact JSON object. Include only fields with meaningful values; omit empty arrays, empty strings and optional fields.
@@ -162,6 +163,7 @@ Rules:
 - "skills": choose 0-3 slugs from the Available skills list only when the task clearly matches. Prefer an empty array over a weak match. Never invent a slug.
 - "approach": choose the most efficient evidence strategy for this request. For complete lists/counts/audits, propose searching for the relevant markers and collecting all matches with count/offset; do not rely on a partial read.
 - "inventory": set it only for a read-only request that asks to list, count or audit a specific entity kind (for example "list every color in styles.css"). Use the narrowest scope the user named. Never set inventory for an edit/scaffold, and never because a change request happens to mention colors, buttons, files or "all types"/"both teams"; those are constraints or behavior requirements, not an inventory request.
+- "preserve": extract structured constraints independently of language. Put files the user said not to edit in "files"; set "rules" when game/business rules must not change; set "layout" when board/grid size, placement or layout must stay unchanged. Do not set these for files or behaviors the user asked to change.
 - "needsExhaustiveEvidence": true only when inventory is present or the user explicitly asks for a complete document/code answer; otherwise false. Do not set it from incidental words such as "all", "every", "both" or "tüm" inside a change request.
 - If the project already has an implementation for the requested feature (the existing-symbol hints show it), do not ask how that feature should work. Extend the existing behavior; ask only about a genuinely new product choice.
 - Preserve prohibitions exactly: "do not re-add", "don't change X", "remove nothing", "mevcut itemleri yeniden ekleme" are constraints. Never turn a prohibition into a positive action.
@@ -624,6 +626,27 @@ function parseAmbiguities(value: unknown): IntentAmbiguity[] {
     .slice(0, 2);
 }
 
+function parsePreserve(value: unknown): IntentPreserve | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const files = Array.isArray(record.files)
+    ? [
+        ...new Set(
+          record.files
+            .filter((item): item is string => typeof item === "string")
+            .map(safeArea)
+            .filter((item): item is string => Boolean(item))
+            .slice(0, 12),
+        ),
+      ]
+    : [];
+  const preserve: IntentPreserve = {};
+  if (files.length > 0) preserve.files = files;
+  if (record.rules === true) preserve.rules = true;
+  if (record.layout === true) preserve.layout = true;
+  return Object.keys(preserve).length > 0 ? preserve : undefined;
+}
+
 function parseInventory(value: unknown): IntentInventory | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const record = value as Record<string, unknown>;
@@ -753,6 +776,7 @@ export function parseIntentResponse(
   );
   // An inventory is a read-only answer over a specific entity kind. A change
   // request that merely mentions colors/buttons/files must never become one.
+  const preserve = parsePreserve(parsed.preserve);
   const parsedInventory = parseInventory(parsed.inventory);
   const inventory =
     parsedInventory &&
@@ -811,6 +835,7 @@ export function parseIntentResponse(
       confidence,
       approach,
       inventory,
+      preserve,
       needsExhaustiveEvidence,
       assumptions,
     },

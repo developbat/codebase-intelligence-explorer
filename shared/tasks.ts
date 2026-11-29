@@ -2,6 +2,7 @@ import type {
   IntentAnalysis,
   IntentBehaviorAction,
   IntentBehaviorSurface,
+  IntentPreserve,
 } from "./intent";
 import type { ProjectDiagnosis } from "./diagnosis";
 
@@ -40,6 +41,8 @@ export interface ProjectTask {
   patch?: boolean;
   /** Compact failure evidence carried into a retry. */
   retryContext?: string;
+  /** Language-independent preserve constraints for this task. */
+  preserve?: IntentPreserve;
   /** Behavior checklist executed inside a build session. */
   checklist?: Array<{ id: string; title: string; acceptance: string }>;
   dependsOn: string[];

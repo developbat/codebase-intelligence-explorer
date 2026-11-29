@@ -85,6 +85,16 @@ export interface IntentBehavior {
   acceptance: string;
 }
 
+/** Language-independent preserve constraints extracted by the intent analyst. */
+export interface IntentPreserve {
+  /** Project-relative files that must not be edited. */
+  files?: string[];
+  /** Game/business rules must stay unchanged. */
+  rules?: boolean;
+  /** Board/grid size, placement or layout must stay unchanged. */
+  layout?: boolean;
+}
+
 export interface IntentAmbiguity {
   id: string;
   question: string;
@@ -116,6 +126,8 @@ export interface IntentAnalysis {
   behaviors?: IntentBehavior[];
   /** Explicit user constraints (do not change X, only Y, preserve Z). */
   constraints?: string[];
+  /** Structured preserve constraints; avoids language-specific keyword gates. */
+  preserve?: IntentPreserve;
   /** Required preferences such as a cat theme; separate from domain rules. */
   extras?: string[];
   /** Product decisions that would change the outcome if guessed wrong. */

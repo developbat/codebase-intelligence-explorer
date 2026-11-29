@@ -20,6 +20,7 @@ import {
   mergeOverlappingTasks,
   reconcileVerifiedTasks,
   taskRequiresStyleChange,
+  taskTargetFiles,
   providerFailureRequiresVerification,
   taskRequestsStyleChange,
   isStyleEvidenceCheck,
@@ -291,6 +292,34 @@ test("verified tasks are reconciled out of failed/blocked states", () => {
     "blocked",
   );
 });
+test("structured preserve constraints override text gates", () => {
+  const task = {
+    id: "task-1",
+    title: "Change heading",
+    detail: "Update index.html only.",
+    acceptance:
+      "The heading changes; app.js and styles.css must stay unchanged.",
+    status: "done",
+    effort: "simple",
+    role: "main",
+    action: "update",
+    surface: "ui",
+    preserve: { files: ["app.js", "styles.css"], layout: true },
+    dependsOn: [],
+    attempts: 1,
+    changedFiles: ["index.html"],
+    commands: [],
+    createdAt: "",
+    updatedAt: "",
+  } as never;
+  assert.equal(taskRequiresStyleChange(task), false);
+  assert.equal(taskRequestsStyleChange(task), false);
+  assert.equal(taskRequestsVisualShapeOrPlacement(task), false);
+  assert.deepEqual(taskTargetFiles({ files: [{ path: "index.html" }] } as never, task), [
+    "index.html",
+  ]);
+});
+
 test("a task that names a stylesheet in acceptance requires a CSS change", () => {
   const base = {
     id: "task-1",

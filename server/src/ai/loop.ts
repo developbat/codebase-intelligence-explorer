@@ -1284,7 +1284,8 @@ export function taskTargetFiles(
     if (negatedFiles.has(path) && !positiveText.includes(path)) continue;
     add(path);
   }
-  return [...found].slice(0, 8);
+  const preserved = new Set((task.preserve?.files ?? []).map((file) => file.replace(/^\.\//, "")));
+  return [...found].filter((file) => !preserved.has(file)).slice(0, 8);
 }
 
 const STYLE_FILE_PATTERN = /\.(?:css|scss|sass|less)\b/i;
@@ -1296,6 +1297,9 @@ const STYLE_NEGATION =
  * one. A class name in markup alone is not a visual distinction.
  */
 export function taskRequiresStyleChange(task: ProjectTask): boolean {
+  if ((task.preserve?.files ?? []).some((file) => STYLE_FILE_PATTERN.test(file))) {
+    return false;
+  }
   const sources = [
     task.acceptance ?? "",
     ...(task.checklist ?? []).flatMap((item) => [item.title, item.acceptance]),
@@ -1319,6 +1323,9 @@ const GLYPH_CHANGE =
 
 /** A task that requires a visible style difference even if it does not name a CSS file. */
 export function taskRequestsStyleChange(task: ProjectTask): boolean {
+  if ((task.preserve?.files ?? []).some((file) => STYLE_FILE_PATTERN.test(file))) {
+    return false;
+  }
   const text = [
     task.title,
     task.detail,
@@ -2242,6 +2249,7 @@ const VISUAL_NEGATION_LINE =
 
 /** True when the request is about how something looks or where it sits. */
 export function taskRequestsVisualShapeOrPlacement(task: ProjectTask): boolean {
+  if (task.preserve?.layout === true) return false;
   const visualLines = `${task.title}\n${task.detail}\n${task.acceptance ?? ""}`
     .split(/\r?\n/)
     .filter((line) => !(VISUAL_NEGATION_LINE.test(line) && VISUAL_SHAPE_PLACEMENT.test(line)));
@@ -2920,6 +2928,7 @@ export function collapseToBuildSession(
     microEdit: false,
     buildSession: true,
     checklist,
+    preserve: intent?.preserve,
     stepBudget: 20,
     dependsOn: [],
     attempts: 0,
@@ -3175,6 +3184,7 @@ export function intentTask(
         : "fast",
     action,
     surface,
+    preserve: intent.preserve,
     readOnly: readOnlyTask,
     verificationOnly: !readOnlyTask && action === "verify",
     microEdit:
@@ -3871,6 +3881,12 @@ ${collapsed.tasks[0].checklist
           updatedAt: nowIso(),
         };
       }),
+    };
+  }
+  if (intent?.preserve) {
+    queue = {
+      ...queue,
+      tasks: queue.tasks.map((task) => ({ ...task, preserve: intent.preserve })),
     };
   }
   const priorStages = queue.stageUsage ?? {};
