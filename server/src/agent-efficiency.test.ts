@@ -18,6 +18,9 @@ import {
   taskLooksLikeWrite,
   mergeOverlappingTasks,
   reconcileVerifiedTasks,
+  taskRequiresStyleChange,
+  taskRequestsStyleChange,
+  isStyleEvidenceCheck,
   summaryAllowsNoChanges,
   summaryClaimsAlreadyPresent,
   reviewFileExcerpt,
@@ -270,6 +273,111 @@ test("verified tasks are reconciled out of failed/blocked states", () => {
   assert.equal(
     (reconcileVerifiedTasks(blockedQueue) as unknown as { tasks: { status: string }[] }).tasks[0].status,
     "blocked",
+  );
+
+  const audited = {
+    ...base,
+    changedFiles: ["ui.js"],
+    verification: { command: "browser_check", ok: true, output: "PASS" },
+    notes: "Acceptance audit failed twice with no new evidence: team colors are missing.",
+  };
+  assert.equal(
+    (reconcileVerifiedTasks({ goal: "cat glyphs", status: "failed", tasks: [audited] } as never) as unknown as {
+      tasks: { status: string }[];
+    }).tasks[0].status,
+    "blocked",
+  );
+});
+test("a task that names a stylesheet in acceptance requires a CSS change", () => {
+  const base = {
+    id: "task-1",
+    title: "Team color",
+    detail: "",
+    acceptance: "styles.css içinde takım renkleri farklı olmalı.",
+    status: "done",
+    effort: "standard",
+    role: "main",
+    dependsOn: [],
+    attempts: 1,
+    changedFiles: [],
+    commands: [],
+    createdAt: "",
+    updatedAt: "",
+  };
+  assert.equal(taskRequiresStyleChange(base as never), true);
+  assert.equal(
+    taskRequiresStyleChange({
+      ...base,
+      acceptance: "styles.css dosyasına dokunma; yalnızca ui.js düzenlenir.",
+    } as never),
+    false,
+  );
+  assert.equal(
+    taskRequiresStyleChange({
+      ...base,
+      acceptance: "Aynı glif metni iki takımda da kullanılır.",
+      checklist: [
+        {
+          id: "task-2",
+          title: "Takım rengini ayır",
+          acceptance: "styles.css içinde .white/.black renkleri farklıdır.",
+        },
+      ],
+    } as never),
+    true,
+  );
+});
+test("a team-color requirement needs CSS or computed-style evidence", () => {
+  const task = {
+    id: "task-1",
+    title: "Same cat shape, team color preserved",
+    detail: "",
+    acceptance:
+      "Cats with the same movement ability render with the same shape, and every piece still displays its team's own color.",
+    status: "done",
+    effort: "standard",
+    role: "main",
+    dependsOn: [],
+    attempts: 1,
+    changedFiles: ["ui.js"],
+    commands: [],
+    createdAt: "",
+    updatedAt: "",
+  };
+  assert.equal(taskRequestsStyleChange(task as never), true);
+  assert.equal(taskRequiresStyleChange(task as never), false);
+  assert.equal(
+    isStyleEvidenceCheck({
+      index: 1,
+      action: "browser_check",
+      ok: true,
+      observation:
+        'PASS eval: {"mismatch":[],"colorsOk":true} PASS click e2 PASS eval selected=1',
+      args: { steps: [{ action: "eval", value: "document.querySelectorAll('.piece').length" }] },
+      durationMs: 1,
+    }),
+    false,
+  );
+  assert.equal(
+    isStyleEvidenceCheck({
+      index: 2,
+      action: "browser_check",
+      ok: true,
+      observation:
+        'PASS eval: {"colorDiff":true,"white":"rgb(255,255,255)","black":"rgb(31,41,55)"}',
+      args: {
+        steps: [
+          {
+            action: "eval",
+            value:
+              "JSON.stringify({colorDiff:getComputedStyle(document.querySelector('.piece.white')).color !== getComputedStyle(document.querySelector('.piece.black')).color})",
+            expectText: "true",
+          },
+        ],
+      },
+      durationMs: 1,
+    }),
+    true,
   );
 });
 test("visual shape/placement requests classify and require rendered geometry evidence", () => {

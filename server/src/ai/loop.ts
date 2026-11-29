@@ -1077,6 +1077,15 @@ export function reconcileVerifiedTasks(queue: ProjectTaskQueue): ProjectTaskQueu
   );
   const tasks = before.map((task) => {
     if (task.status !== "failed" && task.status !== "blocked") return task;
+    // A passing browser check does not override an explicit acceptance-audit
+    // failure. The missing acceptance items must be fixed or manually retried.
+    if (
+      /acceptance audit failed|acceptance criteria are not proven|acceptance not proven/i.test(
+        `${task.notes ?? ""} ${task.resultSummary ?? ""}`,
+      )
+    ) {
+      return task;
+    }
     if (task.verification?.ok !== true) {
       if (
         task.changedFiles.length > 0 &&
@@ -1242,6 +1251,65 @@ export function taskTargetFiles(
     if (path && CODE_FILE_EXTENSION.test(path)) add(path);
   }
   return [...found].slice(0, 8);
+}
+
+const STYLE_FILE_PATTERN = /\.(?:css|scss|sass|less)\b/i;
+const STYLE_NEGATION =
+  /\b(?:do not|don't|without|no need to|dokunma|değiştirme|degistirme|değiştirmeden|kullanma)\b[^.\n]{0,100}\.(?:css|scss|sass|less)\b|\.(?:css|scss|sass|less)\b[^.\n]{0,100}\b(?:do not|don't|without|dokunma|değiştirme|degistirme|kullanma)\b/i;
+
+/**
+ * A task whose acceptance/checklist explicitly names a stylesheet must change
+ * one. A class name in markup alone is not a visual distinction.
+ */
+export function taskRequiresStyleChange(task: ProjectTask): boolean {
+  const sources = [
+    task.acceptance ?? "",
+    ...(task.checklist ?? []).flatMap((item) => [item.title, item.acceptance]),
+  ];
+  return sources.some((source) =>
+    source
+      .split(/\r?\n/)
+      .some((line) => STYLE_FILE_PATTERN.test(line) && !STYLE_NEGATION.test(line)),
+  );
+}
+
+const VISUAL_STYLE_PROPERTY =
+  /\b(?:colou?r|background|border|shadow|filter|theme|renk|arka\s?plan|çerçeve|cerceve|gölge|golge|tema)\b/i;
+const VISUAL_DISTINCTION =
+  /\b(?:different|differs?|distinguish|distinct|own|team|preserve|keep|continue|white|black|farklı|farkli|ayırt|kendi|takım|takim|koru|devam|beyaz|siyah)\b/i;
+const VISUAL_STYLE_NEGATION =
+  /\b(?:do not|don't|without|no need to|dokunma|değiştirme|degistirme|kullanma)\b[^.\n]{0,100}\b(?:colou?r|background|border|shadow|filter|theme|renk|arka\s?plan|çerçeve|gölge|tema)\b/i;
+
+/** A task that requires a visible style difference even if it does not name a CSS file. */
+export function taskRequestsStyleChange(task: ProjectTask): boolean {
+  const text = [
+    task.title,
+    task.detail,
+    task.acceptance ?? "",
+    ...(task.checklist ?? []).flatMap((item) => [item.title, item.acceptance]),
+  ]
+    .join("\n")
+    .split(/\r?\n/)
+    .filter((line) => !VISUAL_STYLE_NEGATION.test(line))
+    .join("\n");
+  return VISUAL_STYLE_PROPERTY.test(text) && VISUAL_DISTINCTION.test(text);
+}
+
+/** Runtime proof that a computed style difference was actually measured. */
+export function isStyleEvidenceCheck(step: AiAgentStep): boolean {
+  if (!step.ok) return false;
+  if (!["browser_check", "game_check", "run_test_scenario"].includes(step.action)) {
+    return false;
+  }
+  const text = `${JSON.stringify(step.args ?? {})}\n${step.observation ?? ""}`;
+  return (
+    /getComputedStyle|computedStyle|colorDiff|backgroundDiff|borderDiff|shadowDiff|distinctColors|differentColors/i.test(
+      text,
+    ) &&
+    /expectText|expectValue|expectClass|expectAttribute|expectCount|expectStable|PASS/i.test(
+      text,
+    )
+  );
 }
 
 export function mergeOverlappingTasks(
@@ -3294,13 +3362,18 @@ export async function runProjectLoop(
     (intent?.scope === "trivial" || intent?.scope === "small") &&
     (intent?.behaviors?.length ?? 0) <= 1 &&
     goal.trim().length < 400;
+  const multiAreaEdit =
+    intent?.kind === "edit" && (intent?.areas.length ?? 0) > 1;
   const intentSingle =
     workspaceMode !== "build" ||
     patchGoal ||
     (intent?.mode === "single" &&
       !multiPartGoal &&
       !lowConfidenceLargeGoal &&
-      !needsIntentConfirmation);
+      !needsIntentConfirmation &&
+      // A multi-file edit needs a real plan/checklist; treating it as one
+      // single-file intent lets the executor skip the second file.
+      !multiAreaEdit);
   const diagnosisWanted =
     workspaceMode === "build" &&
     !patchGoal &&
@@ -4584,6 +4657,21 @@ ${collapsed.tasks[0].checklist
     );
     const missingBehaviorVerification =
       !inspectionTask && projectHasUi && !behaviorEvidence.ok;
+    const styleFiles = [
+      ...new Set([...(current.changedFiles ?? []), ...result.changedFiles]),
+    ].filter((file) => STYLE_FILE_PATTERN.test(file));
+    const styleFileRequired = taskRequiresStyleChange(task);
+    const styleChangeRequested = styleFileRequired || taskRequestsStyleChange(task);
+    const missingStyleFile = styleFileRequired && styleFiles.length === 0;
+    const missingStyleEvidence =
+      !missingStyleFile &&
+      styleChangeRequested &&
+      styleFiles.length === 0 &&
+      !result.steps.some(isStyleEvidenceCheck);
+    const missingStyleChange =
+      !inspectionTask &&
+      result.stoppedReason === "finished" &&
+      (missingStyleFile || missingStyleEvidence);
     const brainForConstraints = await ensureProjectBrain(analysis).catch(() => null);
     const constraintAudit = auditProjectConstraints({
       constraints: brainForConstraints?.constraints ?? [],
@@ -4621,7 +4709,8 @@ ${collapsed.tasks[0].checklist
             missingSpawnVerification ||
             missingRemovalVerification ||
             missingRandomVerification ||
-            missingBehaviorVerification
+            missingBehaviorVerification ||
+            missingStyleChange
           ? "failed"
           : "done";
     if (!constraintAudit.ok) status = "failed";
@@ -4637,7 +4726,8 @@ ${collapsed.tasks[0].checklist
           !missingSpawnVerification &&
           !missingRemovalVerification &&
           !missingRandomVerification &&
-          !missingBehaviorVerification)) &&
+          !missingBehaviorVerification &&
+          !missingStyleChange)) &&
       constraintAudit.ok
     ) {
       status = "done";
@@ -4650,6 +4740,7 @@ ${collapsed.tasks[0].checklist
       !missingRemovalVerification &&
       !missingRandomVerification &&
       !missingBehaviorVerification &&
+      !missingStyleChange &&
       result.steps.some(
         (step) =>
           step.ok &&
@@ -5293,6 +5384,10 @@ ${collapsed.tasks[0].checklist
           }${
             missingBehaviorVerification
               ? ` ${behaviorEvidence.reason}`
+              : ""
+          }${
+            missingStyleChange
+              ? " The task requires a visible style difference, but no CSS file changed and no computed-style evidence ran. Edit the stylesheet to implement it, or prove the difference with getComputedStyle in a browser_check; a class name in markup alone is not a visual style."
               : ""
           }${
             missingUiVerification

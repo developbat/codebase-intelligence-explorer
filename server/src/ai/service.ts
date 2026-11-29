@@ -5039,6 +5039,8 @@ export async function runAgentTask(
   let progressNudged = false;
   let largeContextLogged = false;
   let readOnlyStepsSinceChange = 0;
+  let emptySearchStreak = 0;
+  const readWindow = microEditMode ? 3 : tightReadsMode || contextMode === "focused" ? 5 : 8;
   let readDecisionNudged = false;
   let postEditReadNudged = false;
   let postEditReadRejections = 0;
@@ -6968,7 +6970,11 @@ export async function runAgentTask(
         if (isSecretAgentPath(filePath)) throw new Error("Reading environment, key or Git internals files is denied.");
         const fullRead = (readCoverage.get(filePath) ?? []).find((entry) => entry.wholeFile);
         const previousFindCount = findCounts.get(filePath) ?? 0;
-        if (previousFindCount >= 3) {
+        if (!readOnlyMode && plan.needsWrite && emptySearchStreak >= 2) {
+          observation = `Two consecutive searches found nothing. Stop searching ${filePath} and use the file content you already have: make the smallest edit with replace_in_file/replace_many or finish with the exact blocker. Further find_in_file calls are blocked.`;
+          log("warn", "No-match search guard", filePath);
+          ok = true;
+        } else if (previousFindCount >= 3) {
           observation = `You already searched ${filePath} ${previousFindCount} times. Read the relevant range once, or make the edit using the evidence you have. Do not search this file again.`;
           log("warn", "Repeated file search skipped", `${filePath} · ${previousFindCount} searches`);
           ok = true;
@@ -6995,6 +7001,7 @@ export async function runAgentTask(
             hits.length > 0
               ? `${fullRead ? `File was already read fully in step ${fullRead.step}; this is a compact match list.\n` : ""}${matches}`
               : `No matches for "${query}" in ${file.filePath}.`;
+          emptySearchStreak = hits.length === 0 ? emptySearchStreak + 1 : 0;
           evidence.push({ path: file.filePath, label: "Search in file" });
           recordRead(file.filePath, undefined, undefined, false, "find_in_file");
           log("info", `${hits.length} matches in file`, query);
@@ -8534,6 +8541,9 @@ export async function runAgentTask(
     } else if (!READ_ONLY_ACTIONS.has(step.action)) {
       readOnlyStepsSinceChange = 0;
     }
+    if (step.action !== "find_in_file" && step.action !== "search_code") {
+      emptySearchStreak = 0;
+    }
     if (
       ok &&
       !READ_ONLY_ACTIONS.has(step.action) &&
@@ -8565,7 +8575,7 @@ export async function runAgentTask(
       plan.needsWrite &&
       changedFiles.length === 0 &&
       !verificationPassed &&
-      readOnlyStepsSinceChange >= (microEditMode ? 3 : tightReadsMode ? 5 : 8) &&
+      readOnlyStepsSinceChange >= readWindow &&
       !readDecisionNudged
     ) {
       readDecisionNudged = true;
@@ -8575,7 +8585,7 @@ export async function runAgentTask(
       transcript.push({
         role: "system",
         content:
-          "Decision point: you have made 8+ read-only calls without changing a file. Stop reading. If the requested behavior already exists, verify it and call finish with file:line evidence and no edit. Otherwise make the smallest edit now with replace_in_file or write_file. Further file-reading/search calls are blocked, but browser_check, run_test_scenario and game_check remain available for verification. Then finish.",
+          `Decision point: you have made ${readWindow}+ read-only calls without changing a file. Stop reading. If the requested behavior already exists, verify it and call finish with file:line evidence and no edit. Otherwise make the smallest edit now with replace_in_file or write_file. Further file-reading/search calls are blocked, but browser_check, run_test_scenario and game_check remain available for verification. Then finish.`,
       });
       log("warn", "Decision point: edit or finish", `${readOnlyStepsSinceChange} read-only calls · no edit`);
     }
@@ -8583,7 +8593,7 @@ export async function runAgentTask(
       !readOnlyMode &&
       plan.needsWrite &&
       changedFiles.length > 0 &&
-      readOnlyStepsSinceChange >= (microEditMode ? 2 : tightReadsMode ? 3 : 4) &&
+      readOnlyStepsSinceChange >= (microEditMode ? 2 : contextMode === "focused" ? 3 : 4) &&
       !postEditReadNudged
     ) {
       postEditReadNudged = true;
@@ -8603,7 +8613,7 @@ export async function runAgentTask(
       !readOnlyMode &&
       verificationPassed &&
       changedFiles.length === 0 &&
-      readOnlyStepsSinceChange >= (microEditMode ? 3 : tightReadsMode ? 5 : 8) &&
+      readOnlyStepsSinceChange >= readWindow &&
       !verificationNudged
     ) {
       verificationNudged = true;
