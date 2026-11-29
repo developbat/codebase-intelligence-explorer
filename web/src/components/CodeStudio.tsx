@@ -4221,11 +4221,13 @@ export function CodeStudio({
                       )}
                       {workflowMessage.status === "running"
                         ? t("Working…")
-                        : workflowMessage.status === "stopped"
-                          ? t("Stopped")
-                          : workflowMessage.status === "failed"
-                            ? t("Failed")
-                            : t("Done")}
+                        : workflowMessage.status === "waiting"
+                          ? t("Needs answer")
+                          : workflowMessage.status === "stopped"
+                            ? t("Stopped")
+                            : workflowMessage.status === "failed"
+                              ? t("Failed")
+                              : t("Done")}
                     </span>
                   ) : null}
                   {workflowMessage.role === "user" &&
