@@ -1279,6 +1279,9 @@ const VISUAL_DISTINCTION =
   /\b(?:different|differs?|distinguish|distinct|own|team|preserve|keep|continue|white|black|farklı|farkli|ayırt|kendi|takım|takim|koru|devam|beyaz|siyah)\b/i;
 const VISUAL_STYLE_NEGATION =
   /\b(?:do not|don't|without|no need to|dokunma|değiştirme|degistirme|kullanma)\b[^.\n]{0,100}\b(?:colou?r|background|border|shadow|filter|theme|renk|arka\s?plan|çerçeve|gölge|tema)\b/i;
+const GLYPH_VISUAL = /\b(?:unicode|symbols?|sembol\w*|glyphs?|glif\w*|icons?|ikon\w*|emoji)\b/i;
+const GLYPH_CHANGE =
+  /\b(?:replace|change|show|use|render|göster|degistir|değiştir|kullan|yerleştir|yerlestir)\b/i;
 
 /** A task that requires a visible style difference even if it does not name a CSS file. */
 export function taskRequestsStyleChange(task: ProjectTask): boolean {
@@ -1292,7 +1295,10 @@ export function taskRequestsStyleChange(task: ProjectTask): boolean {
     .split(/\r?\n/)
     .filter((line) => !VISUAL_STYLE_NEGATION.test(line))
     .join("\n");
-  return VISUAL_STYLE_PROPERTY.test(text) && VISUAL_DISTINCTION.test(text);
+  if (VISUAL_STYLE_PROPERTY.test(text) && VISUAL_DISTINCTION.test(text)) return true;
+  // Replacing an emoji/glyph with a Unicode symbol is a visual change: the
+  // symbol still needs contrast against its real background.
+  return GLYPH_VISUAL.test(text) && GLYPH_CHANGE.test(text);
 }
 
 /** Runtime proof that a computed style difference was actually measured. */
@@ -1844,7 +1850,7 @@ function taskInstruction(
       : "",
     extractionTask ? "" : "Do not re-read files already fully read by a previous task unless the current task needs exact content after a change.",
     extractionTask ? "" : "Batch up to 4 independent read-only calls in one reply (read_file, find_in_file, search_code, list_files). One context round-trip per batch instead of one per read.",
-    extractionTask ? "" : "Put all UI assertions into one browser_check call (up to 12 steps). Each call starts a fresh browser context, so localStorage does not carry across calls: put reset/seed state, clicks, the reload step and every assertion in the same call. Use the reload step (not location.reload inside eval). Use expectText only for visible text; assert CSS classes and attributes with expectClass/expectAttribute or eval. A case-only text mismatch is tolerated when another functional assertion/eval passed; set caseSensitive:true for exact casing. Run the verification command once after the final edit; do not repeat a successful check unless code changed.",
+    extractionTask ? "" : "Put all UI assertions into one browser_check call (up to 12 steps). Each call starts a fresh browser context, so localStorage does not carry across calls: put reset/seed state, clicks, the reload step and every assertion in the same call. Use the reload step (not location.reload inside eval). Use expectText only for visible text; assert CSS classes and attributes with expectClass/expectAttribute or eval. A case-only text mismatch is tolerated when another functional assertion/eval passed; set caseSensitive:true for exact casing. After changing a symbol/icon/glyph, verify its computed color against the actual background on light and dark surfaces; remove a decorative background that hides it. Run the verification command once after the final edit; do not repeat a successful check unless code changed.",
     extractionTask ? "" : "Do not create .cie/agent/checks or .cie/agent/scenarios files for a one-off verification; use the existing tests and browser_check.",
     extractionTask ? "" : "Do not add window.__debug/test hooks or test-only globals to runtime code. Verify with browser_check eval on existing state/data or DOM/canvas observations; if a value is not reachable, observe the rendered result instead of changing production code for the test.",
     extractionTask ? "" : "Before the first edit, search for the exact feature name, symbol or label. If it already exists, verify presence + shape + placement + acceptance with file:line and rendered evidence before finishing; a selector, icon constant or element id alone is not proof.",

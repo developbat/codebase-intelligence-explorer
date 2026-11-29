@@ -2171,6 +2171,7 @@ export const tr: Dictionary = {
   "Running": "Çalışıyor",
   "Stopped": "Durduruldu",
   "Working…": "Çalışıyor…",
+  "Needs answer": "Yanıt bekliyor",
   "Current task plan": "Mevcut görev planı",
   "URL": "Adres",
   "Open in Preview": "Önizlemede aç",

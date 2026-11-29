@@ -347,6 +347,15 @@ test("a team-color requirement needs CSS or computed-style evidence", () => {
   assert.equal(taskRequestsStyleChange(task as never), true);
   assert.equal(taskRequiresStyleChange(task as never), false);
   assert.equal(
+    taskRequestsStyleChange({
+      ...task,
+      title: "Replace emoji with Unicode chess symbols",
+      acceptance: "Show pieces with Unicode chess symbols; game rules stay unchanged.",
+      changedFiles: ["ui.js"],
+    } as never),
+    true,
+  );
+  assert.equal(
     isStyleEvidenceCheck({
       index: 1,
       action: "browser_check",

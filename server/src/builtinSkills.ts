@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const BUILTIN_VERSION = "5";
+const BUILTIN_VERSION = "6";
 
 interface BuiltinSkill {
   slug: string;
@@ -192,6 +192,12 @@ Semantic checks are not enough. A visible element can still be unreadable.
 - **SVG icons**: set explicit \`width\`/\`height\` (12–24px) and an explicit \`fill\`
   with contrast ≥ 3:1 against the HUD background. Default \`fill\` is black and
   disappears on dark UIs.
+- **Unicode glyphs/icons**: after replacing an emoji or text with a Unicode
+  symbol, compare the computed \`color\` with the actual square/button background
+  on both light and dark surfaces. A dark filled glyph on a dark badge is
+  invisible. Remove the decorative badge/background, choose a contrasting
+  color, or add a tight text-shadow outline. Verify with
+  \`getComputedStyle\`; visibility or a class name alone is not proof.
 - **Icon + value**: put both in a flex row (\`display:flex; align-items:center;
   gap:6px\`). An unconstrained inline SVG defaults to 300×150 and pushes the
   value to the next line.

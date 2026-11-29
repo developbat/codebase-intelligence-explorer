@@ -872,7 +872,7 @@ export function CodeStudio({
     role: "user" | "assistant";
     content: string;
     note?: boolean;
-    status?: "running" | "stopped" | "failed" | "done";
+    status?: "running" | "waiting" | "stopped" | "failed" | "done";
     evidence?: { path: string; startLine?: number }[];
     steps?: AiAgentStep[];
     logs?: AiAgentLogEntry[];
@@ -3266,10 +3266,12 @@ export function CodeStudio({
         runStarted = true;
         setClarification(null);
         setConfirmation({ intent: event.intent, original: text });
+        setLastUserStatus("waiting");
       } else if (event.type === "clarify") {
         runStarted = true;
         setConfirmation(null);
         setClarification({ request: event.request, original: text });
+        setLastUserStatus("waiting");
       } else if (event.type === "model") {
         setModelNotice({ from: event.from, to: event.to, reason: event.reason });
       } else if (event.type === "task") {
@@ -4193,6 +4195,8 @@ export function CodeStudio({
                     <span className={`studio-user-status is-${workflowMessage.status}`}>
                       {workflowMessage.status === "running" ? (
                         <Loader2 size={9} className="spin" />
+                      ) : workflowMessage.status === "waiting" ? (
+                        <MessageSquare size={9} />
                       ) : workflowMessage.status === "stopped" ? (
                         <Square size={8} />
                       ) : workflowMessage.status === "failed" ? (
@@ -4507,6 +4511,7 @@ export function CodeStudio({
                   className="ghost-button"
                   onClick={() => {
                     setConfirmation(null);
+                    setLastUserStatus("stopped");
                     setChatInput(confirmation.original);
                   }}
                 >
@@ -4545,7 +4550,7 @@ export function CodeStudio({
                       }
                       setClarification(null);
                       setChatInput("");
-                      void askProject(`${original}\n\n${option.instructionSuffix}`, true, {
+                      void askProject(`${original}\n\n${option.instructionSuffix}`, false, {
                         skipClarify: true,
                       });
                     }}
@@ -4559,12 +4564,19 @@ export function CodeStudio({
                   onClick={() => {
                     const original = clarification.original;
                     setClarification(null);
-                    void askProject(original, true, { skipClarify: true });
+                    void askProject(original, false, { skipClarify: true });
                   }}
                 >
                   {t("Send as written")}
                 </button>
-                <button onClick={() => setClarification(null)}>{t("Cancel")}</button>
+                <button
+                  onClick={() => {
+                    setClarification(null);
+                    setLastUserStatus("stopped");
+                  }}
+                >
+                  {t("Cancel")}
+                </button>
               </div>
             </div>
           ) : null}

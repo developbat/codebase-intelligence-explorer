@@ -27163,6 +27163,10 @@ button.canvas-stat {
   color: #8ec5ff;
 }
 
+.studio-user-status.is-waiting {
+  color: #e7c56b;
+}
+
 .studio-user-status.is-done {
   color: #8ed3b6;
 }
