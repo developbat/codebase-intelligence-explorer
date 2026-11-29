@@ -1068,6 +1068,18 @@ export function taskLooksLikeVerification(task: ProjectTask): boolean {
   return task.verificationOnly === true || task.action === "verify";
 }
 
+export function providerFailureRequiresVerification(
+  result: Pick<AiAgentResult, "stoppedReason">,
+  task: Pick<ProjectTask, "attempts" | "changedFiles" | "verification">,
+): boolean {
+  return (
+    result.stoppedReason === "error" &&
+    task.attempts > 1 &&
+    task.changedFiles.length > 0 &&
+    task.verification?.ok !== true
+  );
+}
+
 export function reconcileVerifiedTasks(queue: ProjectTaskQueue): ProjectTaskQueue {
   const before = queue.tasks;
   const verifiedFiles = new Set(
@@ -5528,13 +5540,10 @@ ${collapsed.tasks[0].checklist
       if (
         finalTask &&
         finalTask.status === "failed" &&
-        result.stoppedReason === "error" &&
-        finalTask.attempts > 1 &&
-        finalTask.changedFiles.length > 0
+        providerFailureRequiresVerification(result, finalTask)
       ) {
-        // A transient provider failure must not erase work that was already
-        // written in an earlier attempt. If the current files still parse, keep
-        // the task as done with an explicit verification note.
+        // A provider failure must not turn syntax checks into a completed task.
+        // Preserve the files, but require a real verification/repair pass.
         const syntax = await Promise.all(
           finalTask.changedFiles.slice(0, 8).map(async (filePath) => {
             const checked = await checkFileSyntax(analysis, filePath).catch(() => null);
@@ -5542,20 +5551,21 @@ ${collapsed.tasks[0].checklist
           }),
         );
         const failures = syntax.filter((item) => item && item.supported && !item.ok);
-        if (failures.length === 0) {
-          queue = markTask(queue, task.id, {
-            status: "done",
-            completedAt: nowIso(),
-            notes:
-              "Work was written in an earlier attempt. A later model request failed, so the task was auto-completed after syntax checks passed. Run the project verification command before shipping.",
-          });
-          finalTask = queue.tasks.find((item) => item.id === task.id);
-          await appendTaskContext(
-            analysis.rootPath,
-            `Auto-completed · ${task.id}`,
-            "The agent wrote the files, then a later model request failed. Syntax checks pass; verification is still recommended.",
-          );
-        }
+        const syntaxNote =
+          failures.length === 0
+            ? "Syntax checks passed"
+            : `Syntax checks failed in ${failures.map((item) => item?.filePath ?? "unknown").join(", ")}`;
+        queue = markTask(queue, task.id, {
+          status: "blocked",
+          completedAt: nowIso(),
+          notes: `Files were written in an earlier attempt, then the provider request failed before verification. ${syntaxNote}; the task is NOT complete. Preserve the files and run a focused verification/repair before shipping. ${result.error?.slice(0, 300) ?? ""}`.trim(),
+        });
+        finalTask = queue.tasks.find((item) => item.id === task.id);
+        await appendTaskContext(
+          analysis.rootPath,
+          `Verification required · ${task.id}`,
+          "The provider failed after a write. Files are preserved, but the task is blocked until a real verification/repair runs.",
+        );
       }
       if (finalTask) {
         await appendLesson(

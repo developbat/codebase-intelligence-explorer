@@ -19,6 +19,7 @@ import {
   mergeOverlappingTasks,
   reconcileVerifiedTasks,
   taskRequiresStyleChange,
+  providerFailureRequiresVerification,
   taskRequestsStyleChange,
   isStyleEvidenceCheck,
   summaryAllowsNoChanges,
@@ -389,6 +390,34 @@ test("a team-color requirement needs CSS or computed-style evidence", () => {
     true,
   );
 });
+test("a provider failure after a write requires verification instead of completion", () => {
+  assert.equal(
+    providerFailureRequiresVerification(
+      { stoppedReason: "error" },
+      { attempts: 2, changedFiles: ["ui.js"], verification: undefined },
+    ),
+    true,
+  );
+  assert.equal(
+    providerFailureRequiresVerification(
+      { stoppedReason: "error" },
+      {
+        attempts: 2,
+        changedFiles: ["ui.js"],
+        verification: { command: "browser_check", ok: true, output: "PASS" },
+      },
+    ),
+    false,
+  );
+  assert.equal(
+    providerFailureRequiresVerification(
+      { stoppedReason: "finished" },
+      { attempts: 2, changedFiles: ["ui.js"], verification: undefined },
+    ),
+    false,
+  );
+});
+
 test("visual shape/placement requests classify and require rendered geometry evidence", () => {
   const task = {
     id: "task-1",

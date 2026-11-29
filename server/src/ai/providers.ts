@@ -73,6 +73,45 @@ async function request(
   }
 }
 
+/**
+ * Keep provider payloads valid JSON/UTF-8. Tool output and model echoes can
+ * contain control characters or lone surrogate halves; some providers reject
+ * the whole request with a JSON parse error instead of ignoring them.
+ */
+export function sanitizeProviderText(
+  value: string,
+  options: { stripNonBmp?: boolean } = {},
+): string {
+  let result = "";
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        result += options.stripNonBmp ? "?" : value[index] + value[index + 1];
+        index += 1;
+      } else {
+        result += "\uFFFD";
+      }
+      continue;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      result += "\uFFFD";
+      continue;
+    }
+    if (code === 0 || (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d)) {
+      result += " ";
+      continue;
+    }
+    if (options.stripNonBmp && code > 0xffff) {
+      result += "?";
+      continue;
+    }
+    result += value[index];
+  }
+  return result;
+}
+
 function openAiHeaders(config: ResolvedProvider): Record<string, string> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`;
@@ -287,17 +326,33 @@ async function chatOpenAi(config: ResolvedProvider, messages: ChatMessage[], opt
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    if (!streaming || !/error 4\d\d/.test(message)) throw error;
-    // Some OpenAI-compatible servers reject stream_options or streaming itself.
-    body.stream = false;
-    delete body.stream_options;
-    response = await request(
-      `${config.baseUrl}/chat/completions`,
-      { method: "POST", headers: openAiHeaders(config), body: JSON.stringify(body) },
-      options.timeoutMs ?? 90_000,
-      config.name,
-      options.signal,
-    );
+    if (/unexpected end of hex escape|Failed to parse the request body as JSON/i.test(message)) {
+      // Last-resort repair for providers that reject emoji/non-BMP content
+      // embedded in tool observations. Preserve BMP text and JSON structure.
+      body.messages = messages.map((entry) => ({
+        ...entry,
+        content: sanitizeProviderText(entry.content, { stripNonBmp: true }),
+      }));
+      response = await request(
+        `${config.baseUrl}/chat/completions`,
+        { method: "POST", headers: openAiHeaders(config), body: JSON.stringify(body) },
+        options.timeoutMs ?? 90_000,
+        config.name,
+        options.signal,
+      );
+    } else {
+      if (!streaming || !/error 4\d\d/.test(message)) throw error;
+      // Some OpenAI-compatible servers reject stream_options or streaming itself.
+      body.stream = false;
+      delete body.stream_options;
+      response = await request(
+        `${config.baseUrl}/chat/completions`,
+        { method: "POST", headers: openAiHeaders(config), body: JSON.stringify(body) },
+        options.timeoutMs ?? 90_000,
+        config.name,
+        options.signal,
+      );
+    }
   }
   if (streaming && body.stream === true) return readOpenAiStream(response, options);
   const payload = (await response.json()) as {
@@ -422,9 +477,13 @@ export async function chat(
   messages: ChatMessage[],
   options: ChatOptions = {},
 ): Promise<string> {
-  if (config.kind === "anthropic") return chatAnthropic(config, messages, options);
-  if (config.kind === "gemini") return chatGemini(config, messages, options);
-  return chatOpenAi(config, messages, options);
+  const safeMessages = messages.map((message) => ({
+    ...message,
+    content: sanitizeProviderText(message.content),
+  }));
+  if (config.kind === "anthropic") return chatAnthropic(config, safeMessages, options);
+  if (config.kind === "gemini") return chatGemini(config, safeMessages, options);
+  return chatOpenAi(config, safeMessages, options);
 }
 
 export async function testProvider(provider?: AiProviderId, model?: string): Promise<AiTestResult> {
