@@ -1223,12 +1223,25 @@ export function agentActionTool(actions: string[]): NativeToolDefinition {
   };
 }
 
+/** A small, focused task only needs the read/edit/browser core; long tails cost tokens every turn. */
+const FOCUSED_TOOL_ACTIONS = new Set([
+  "read_file",
+  "find_in_file",
+  "list_files",
+  "replace_in_file",
+  "replace_many",
+  "write_file",
+  "browser_check",
+  "run_command",
+]);
+
 export function renderAgentToolCatalog(
   readOnly: boolean,
   writeApproved: boolean,
   commandsApproved: boolean,
   groups?: readonly AgentToolGroup[],
   projectTools?: ProjectToolHint[],
+  compact = false,
 ): string {
   const allowed = groups ? new Set(groups) : null;
   const approval = (spec: AgentToolSpec): string => {
@@ -1239,6 +1252,7 @@ export function renderAgentToolCatalog(
   };
   const lines: string[] = [];
   for (const spec of TOOL_SPECS) {
+    if (compact && !FOCUSED_TOOL_ACTIONS.has(spec.action)) continue;
     const readOnlyNotes = readOnly && spec.action === "save_note" && allowed?.has("notes");
     if (readOnly && spec.permission && !readOnlyNotes) continue;
     if (readOnly && spec.writeModeOnly) continue;
@@ -1247,12 +1261,17 @@ export function renderAgentToolCatalog(
       if (!permitted) continue;
     }
     if (spec.writeModeOnly && readOnly) continue;
-    const suffix = spec.note ? `  // ${spec.note}` : "";
+    const suffix = compact ? "" : spec.note ? `  // ${spec.note}` : "";
     for (const example of [spec.example, ...(spec.extraExamples ?? [])]) {
       lines.push(`- ${example}${readOnlyNotes ? "" : approval(spec)}${suffix}`);
     }
+    if (compact && spec.action === "browser_check") {
+      lines.push(
+        '- {"action":"browser_check","args":{"path":"index.html","steps":[{"action":"eval","value":"getComputedStyle(document.querySelector(\'#title\')).color","expectText":"rgb(255, 0, 0)"},{"action":"expectText","selector":"#title","text":"visible text"}]}}',
+      );
+    }
   }
-  if (!readOnly && projectTools && projectTools.length > 0) {
+  if (!compact && !readOnly && projectTools && projectTools.length > 0) {
     const commandAllowed =
       !allowed || allowed.has("command") || allowed.has("core");
     if (commandAllowed) {

@@ -101,6 +101,16 @@ test("every tool action is unique and grouped", () => {
 });
 
 
+test("compact catalog keeps the focused read/edit/browser core", () => {
+  const full = renderAgentToolCatalog(false, true, true, ["edit", "browser"]);
+  const compact = renderAgentToolCatalog(false, true, true, ["edit", "browser"], undefined, true);
+  assert.ok(compact.length < full.length);
+  assert.match(compact, /"action":"replace_in_file"/);
+  assert.match(compact, /"action":"browser_check"/);
+  assert.match(compact, /"action":"finish"/);
+  assert.doesNotMatch(compact, /"action":"list_colors"/);
+});
+
 test("replace_in_file accepts an empty replacement and common aliases", () => {
   assert.equal(validateToolArgs("replace_in_file", { path: "a.js", find: "x", replace: "" }), null);
   assert.equal(

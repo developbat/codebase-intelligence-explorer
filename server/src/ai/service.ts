@@ -3601,8 +3601,16 @@ export function agentToolCatalog(
   commandsApproved: boolean,
   groups?: readonly AgentToolGroup[],
   projectTools?: ProjectToolHint[],
+  compact = false,
 ): string {
-  return renderAgentToolCatalog(readOnly, writeApproved, commandsApproved, groups, projectTools);
+  return renderAgentToolCatalog(
+    readOnly,
+    writeApproved,
+    commandsApproved,
+    groups,
+    projectTools,
+    compact,
+  );
 }
 
 interface ColorEntry {
@@ -4259,6 +4267,9 @@ export async function runAgentTask(
     (options.intent
       ? options.intent.scope === "trivial" || options.intent.scope === "small"
       : false);
+  const styleFocused =
+    options.intent?.behaviors?.some((behavior) => behavior.evidence?.includes("style")) ===
+    true;
   // No fixed step budget: a task runs until it finishes or stops making
   // progress. Callers can still pass an explicit cap for short internal runs.
   let maxSteps =
@@ -4881,6 +4892,7 @@ export async function runAgentTask(
         commandsApproved,
         toolGroups,
         projectToolList?.tools,
+        narrowEdit,
       ),
       language: languageInstruction,
     }) +
@@ -4915,7 +4927,9 @@ export async function runAgentTask(
     narrowEditSuffix +
     readOnlySuffix +
     (options.microEdit === true
-      ? "\n\nThis is a micro edit. After the smallest exact edit, call finish immediately. Do not call browser_check: the server runs a deterministic real-page smoke check (page load, console errors, interaction) after your edit. Only run a saved scenario if the task explicitly names one."
+      ? styleFocused
+        ? "\n\nThis is a micro style edit. Make the smallest exact edit, then run ONE browser_check on the real entry page: an eval step with getComputedStyle(<target>).color and expectText for the requested color, plus a visible-text assertion only when the text was part of the request. Do not assert unrelated text. Then finish."
+        : "\n\nThis is a micro edit. After the smallest exact edit, call finish immediately. Do not call browser_check: the server runs a deterministic real-page smoke check (page load, console errors, interaction) after your edit. Only run a saved scenario if the task explicitly names one."
       : "");
   log(
     "info",
