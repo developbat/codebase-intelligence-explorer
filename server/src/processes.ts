@@ -473,6 +473,14 @@ export async function autoStartDevServer(
   });
 }
 
+function hasExplicitPort(url: string): boolean {
+  try {
+    return new URL(url).port.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function waitForBackgroundUrl(
   projectId: string,
   jobId: string,
@@ -482,11 +490,15 @@ export async function waitForBackgroundUrl(
   while (Date.now() - started < timeoutMs) {
     const job = listBackgroundProcesses(projectId).find((item) => item.id === jobId);
     if (!job) return null;
-    if (job.urls && job.urls.length > 0) return job.urls[0];
-    if (job.status !== "running") return null;
+    // The command echo (`vite --host 127.0.0.1`) matches before the server
+    // prints its real port. Keep waiting for the ported URL while it runs.
+    const ported = job.urls?.find(hasExplicitPort);
+    if (ported) return ported;
+    if (job.status !== "running") return job.urls?.[0] ?? null;
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
-  return listBackgroundProcesses(projectId).find((item) => item.id === jobId)?.urls?.[0] ?? null;
+  const current = listBackgroundProcesses(projectId).find((item) => item.id === jobId);
+  return current?.urls?.find(hasExplicitPort) ?? current?.urls?.[0] ?? null;
 }
 
 /**
