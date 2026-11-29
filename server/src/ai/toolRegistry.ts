@@ -975,9 +975,9 @@ export const FINISH_TOOL_SPEC: AgentToolSpec = {
   action: "finish",
   groups: ["core"],
   example:
-    '{"action":"finish","args":{"summary":"final answer, plan, or change summary","status":"complete|partial|blocked","remaining":["unfinished item"]}}',
+    '{"action":"finish","args":{"summary":"final answer, plan, or change summary","status":"complete|partial|blocked","outcome":"edited|already-present|verified","remaining":["unfinished item"]}}',
   description:
-    "Finish and return the final answer/change summary. Set status=complete only when every requested item is implemented and evidenced; use partial or blocked with a remaining list otherwise.",
+    "Finish and return the final answer/change summary. Set status=complete only when every requested item is implemented and evidenced; use partial or blocked with a remaining list otherwise. Set outcome=edited when files changed, already-present when the requested behavior already existed, or verified when the work only needed proof.",
   whenToUse: "Use as soon as the requested work is actually complete and evidenced.",
 };
 

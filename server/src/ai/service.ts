@@ -4945,6 +4945,7 @@ export async function runAgentTask(
 
   let summary = "";
   let finishStatus: AiAgentResult["finishStatus"];
+  let finishOutcome: AiAgentResult["finishOutcome"];
   let stoppedReason: AiAgentResult["stoppedReason"] = "max_steps";
   let errorMessage: string | undefined;
   let consecutiveFailures = 0;
@@ -5914,10 +5915,20 @@ export async function runAgentTask(
 
     if (action === "finish") {
       finishStatus = undefined;
+      finishOutcome = undefined;
       const rawStatus =
         typeof args.status === "string" ? args.status.trim().toLowerCase() : "";
       if (rawStatus === "complete" || rawStatus === "partial" || rawStatus === "blocked") {
         finishStatus = rawStatus;
+      }
+      const rawOutcome =
+        typeof args.outcome === "string" ? args.outcome.trim().toLowerCase() : "";
+      if (
+        rawOutcome === "edited" ||
+        rawOutcome === "already-present" ||
+        rawOutcome === "verified"
+      ) {
+        finishOutcome = rawOutcome;
       }
       let rawSummary = String(args.summary ?? parsed.summary ?? parsed.final ?? "").trim();
       if (isToolCallLeak(rawSummary)) {
@@ -6005,6 +6016,7 @@ export async function runAgentTask(
         modelTurns < maxSteps &&
         wiringNudges < 2 &&
         !(mappedChangeVerified && workBrief?.mode === "change" && workBrief.kind === "color" && !compoundChange) &&
+        finishStatus !== "complete" &&
         reportsIncompleteWiring(rawSummary, removalContext)
       ) {
         wiringNudges += 1;
@@ -8949,6 +8961,7 @@ export async function runAgentTask(
     ranCommands: [...new Set(ranCommands)],
     stoppedReason,
     finishStatus,
+    finishOutcome,
     error: errorMessage,
     provider: config.id,
     model: config.model,

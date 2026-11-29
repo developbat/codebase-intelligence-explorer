@@ -729,6 +729,8 @@ export interface AiAgentResult {
   stoppedReason: "finished" | "max_steps" | "error" | "aborted" | "budget";
   /** Structured completion status from the finish call, when supplied. */
   finishStatus?: "complete" | "partial" | "blocked";
+  /** Structured change outcome from the finish call, when supplied. */
+  finishOutcome?: "edited" | "already-present" | "verified";
   error?: string;
   provider: string;
   model: string;

@@ -4724,16 +4724,19 @@ ${collapsed.tasks[0].checklist
     // acceptance evidence, never from a symbol/icon/selector match alone. This
     // also applies when another requirement in the same task did change a file.
     const noChangeClaim =
+      result.finishOutcome === "already-present" ||
       summaryClaimsAlreadyPresent(result.summary) ||
       (task.buildSession === true && result.changedFiles.length === 0);
     const scenarioPassed = result.logs?.some((entry) => entry.label === "Required scenario passed") === true;
     const noChangeEvidence = noChangeClaim
       ? noChangeCompletionEvidence(task, result, projectHasUi, scenarioPassed)
       : { ok: true, reason: "" };
+    const reportsBlocker =
+      result.finishStatus === "complete" ? false : summaryReportsBlocker(result.summary);
+    const allowsNoChanges =
+      result.finishOutcome === "already-present" || summaryAllowsNoChanges(result.summary);
     const summaryAllowsCompletion =
-      summaryAllowsNoChanges(result.summary) &&
-      noChangeEvidence.ok &&
-      !summaryReportsBlocker(result.summary);
+      allowsNoChanges && noChangeEvidence.ok && !reportsBlocker;
     const hadPassedRealBrowserCheck = result.steps.some(
       (step) => step.action === "browser_check" && step.ok,
     );
@@ -4746,7 +4749,7 @@ ${collapsed.tasks[0].checklist
       !mutatingCommand &&
       hadPassedRealBrowserCheck &&
       noChangeEvidence.ok &&
-      !summaryReportsBlocker(result.summary);
+      !reportsBlocker;
     const writeWithoutChange =
       !inspectionTask &&
       taskLooksLikeWrite(task) &&
@@ -4758,7 +4761,7 @@ ${collapsed.tasks[0].checklist
       !inspectionTask &&
       taskLooksLikeVerification(task) &&
       !taskLooksLikeWrite(task) &&
-      summaryReportsBlocker(result.summary) &&
+      reportsBlocker &&
       !summaryAllowsCompletion &&
       !verifiedNoChange;
     const pendingWork =
