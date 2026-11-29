@@ -165,6 +165,7 @@ import {
   type ActionPlan,
 } from "./actions";
 import type { ExtractionTable } from "../../../shared/extraction";
+import { findEditMatch, replacementForMatch } from "./editMatch";
 import {
   applyMappingsToContent,
   extractEntities,
@@ -7799,10 +7800,18 @@ export async function runAgentTask(
         if (!find) throw new Error("The find field is required.");
         if (isSecretAgentPath(filePath)) throw new Error("Editing environment, key or Git internals files is denied.");
         const file = await readSourceFile(analysis.rootPath, filePath);
-        const occurrences = file.content.split(find).length - 1;
-        if (occurrences === 0) throw new Error("The find snippet was not found in the file.");
-        if (occurrences > 1) throw new Error(`The find snippet occurs ${occurrences} times; make it unique.`);
-        const nextContent = file.content.replace(find, replace);
+        const matchResult = findEditMatch(file.content, find);
+        if (!matchResult.ok) {
+          throw new Error(
+            matchResult.reason === "ambiguous"
+              ? `The find snippet occurs ${matchResult.count} times; include more surrounding lines to make it unique.`
+              : "The find snippet was not found. Use a short exact snippet from the current code content without line-number prefixes.",
+          );
+        }
+        const nextContent =
+          file.content.slice(0, matchResult.match.start) +
+          replacementForMatch(matchResult.match, replace) +
+          file.content.slice(matchResult.match.end);
         const replaceAllowed = await requirePermission(
           "write",
           "replace_in_file",
@@ -7821,7 +7830,11 @@ export async function runAgentTask(
         evidence.push({ path: written.filePath, label: "Edited by agent" });
         invalidateReadCaches([written.filePath]);
         observation = effectiveChange
-          ? `Replaced one snippet in ${written.filePath} (${written.bytes} bytes).`
+          ? `Replaced one snippet in ${written.filePath} (${written.bytes} bytes)${
+              matchResult.match.mode === "line-trimmed"
+                ? " using indentation/whitespace-normalized matching"
+                : ""
+            }.`
           : `The replacement produced identical content in ${written.filePath}; no effective change was made.`;
         log("success", "File edited", written.filePath);
         ok = true;
@@ -7882,15 +7895,21 @@ export async function runAgentTask(
         if (edits.length > 20) throw new Error("At most 20 edits can be applied in one call.");
         const file = await readSourceFile(analysis.rootPath, filePath);
         let nextContent = file.content;
+        let normalizedEdits = 0;
         for (const [index, edit] of edits.entries()) {
-          const occurrences = nextContent.split(edit.find).length - 1;
-          if (occurrences === 0) {
-            throw new Error(`Edit ${index + 1}: the find snippet was not found in the file.`);
+          const match = findEditMatch(nextContent, edit.find);
+          if (!match.ok) {
+            throw new Error(
+              match.reason === "ambiguous"
+                ? `Edit ${index + 1}: the find snippet occurs ${match.count} times; include more surrounding lines to make it unique.`
+                : `Edit ${index + 1}: the find snippet was not found. Use a short exact snippet from the current code content without line-number prefixes.`,
+            );
           }
-          if (occurrences > 1) {
-            throw new Error(`Edit ${index + 1}: the find snippet occurs ${occurrences} times; make it unique.`);
-          }
-          nextContent = nextContent.replace(edit.find, edit.replace);
+          if (match.match.mode === "line-trimmed") normalizedEdits += 1;
+          nextContent =
+            nextContent.slice(0, match.match.start) +
+            replacementForMatch(match.match, edit.replace) +
+            nextContent.slice(match.match.end);
         }
         const manyAllowed = await requirePermission(
           "write",
@@ -7910,7 +7929,11 @@ export async function runAgentTask(
         evidence.push({ path: written.filePath, label: "Edited by agent (multiple)" });
         invalidateReadCaches([written.filePath]);
         observation = effectiveChange
-          ? `Applied ${edits.length} localized edits to ${written.filePath} in one write (${written.bytes} bytes).`
+          ? `Applied ${edits.length} localized edits to ${written.filePath} in one write (${written.bytes} bytes)${
+              normalizedEdits > 0
+                ? `; ${normalizedEdits} used indentation/whitespace-normalized matching`
+                : ""
+            }.`
           : `The edits produced identical content in ${written.filePath}; no effective change was made.`;
         if (effectiveChange && workBrief?.mode === "change" && workBrief.kind === "color") {
           const normalizeColor = (value: string) => value.toLowerCase().replace(/\s+/g, "");
