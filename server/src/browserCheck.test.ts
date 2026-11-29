@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { browserCheckTarget, normalizeLocalPreviewUrl } from "./browserCheck";
-import { normalizeBrowserSteps } from "../../shared/browserCheck";
+import {
+  browserCheckTarget,
+  markToleratedCaseOnlyFailures,
+  normalizeLocalPreviewUrl,
+} from "./browserCheck";
+import { normalizeBrowserSteps, textMatchesIgnoringCase } from "../../shared/browserCheck";
 
 test("browser check treats a dev-server URL as url even when passed in path", () => {
   assert.equal(
@@ -90,6 +94,66 @@ test("browser steps normalize class and attribute assertions", () => {
   assert.equal(steps[1].name, "data-team");
   assert.equal(steps[1].value, "white");
   assert.equal(steps[2].present, false);
+});
+
+test("case-only text matching handles Turkish dotted and dotless I", () => {
+  assert.equal(textMatchesIgnoringCase("sıra", "Sıra"), true);
+  assert.equal(textMatchesIgnoringCase("SIRA", "sıra"), true);
+  assert.equal(textMatchesIgnoringCase("sira", "sıra"), false);
+  assert.equal(textMatchesIgnoringCase("ready", "not ready"), true);
+});
+
+test("only a case-only text failure is tolerated when functional evidence passed", () => {
+  const results = [
+    { index: 1, action: "eval", ok: true, detail: "same glyphs", durationMs: 1 },
+    {
+      index: 2,
+      action: "expectText",
+      ok: false,
+      detail: 'Expected #status to contain "sıra", got "Sıra" (case-only mismatch).',
+      durationMs: 1,
+      caseOnly: true,
+    },
+  ];
+  assert.equal(markToleratedCaseOnlyFailures(results), 1);
+  assert.equal(results[1].ok, true);
+  assert.match(results[1].detail, /tolerated/i);
+
+  const noEvidence = [
+    { index: 1, action: "click", ok: true, detail: "clicked", durationMs: 1 },
+    {
+      index: 2,
+      action: "expectText",
+      ok: false,
+      detail: "case-only mismatch",
+      durationMs: 1,
+      caseOnly: true,
+    },
+  ];
+  assert.equal(markToleratedCaseOnlyFailures(noEvidence), 0);
+  assert.equal(noEvidence[1].ok, false);
+
+  const hardFailure = [
+    { index: 1, action: "eval", ok: true, detail: "evidence", durationMs: 1 },
+    {
+      index: 2,
+      action: "expectText",
+      ok: false,
+      detail: "case-only mismatch",
+      durationMs: 1,
+      caseOnly: true,
+    },
+    { index: 3, action: "expectCount", ok: false, detail: "wrong count", durationMs: 1 },
+  ];
+  assert.equal(markToleratedCaseOnlyFailures(hardFailure), 0);
+  assert.equal(hardFailure[1].ok, false);
+});
+
+test("expectText accepts an explicit caseSensitive flag", () => {
+  const [step] = normalizeBrowserSteps([
+    { action: "expectText", selector: "#status", text: "Sıra", caseSensitive: true },
+  ]);
+  assert.equal(step.caseSensitive, true);
 });
 
 test("browser steps report every invalid step with the accepted shape", () => {

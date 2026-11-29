@@ -29,6 +29,8 @@ export interface BrowserCheckStep {
   name?: string;
   /** expectClass/expectAttribute: require presence (default true) or absence. */
   present?: boolean;
+  /** expectText: require exact casing. Default false tolerates a case-only mismatch when other functional evidence passes. */
+  caseSensitive?: boolean;
   key?: string;
   count?: number;
   timeoutMs?: number;
@@ -67,6 +69,8 @@ export interface BrowserCheckStepResult {
   ok: boolean;
   detail: string;
   durationMs: number;
+  /** A case-only expectText mismatch that may be tolerated with other evidence. */
+  caseOnly?: boolean;
 }
 
 export interface BrowserCheckMetrics {
@@ -138,6 +142,20 @@ const CANONICAL_ACTION: Record<string, BrowserCheckAction> = {
 
 function stepText(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+/**
+ * True when the only difference is letter case. Turkish dotted/dotless I is
+ * checked with both the default and tr locale so "Sıra"/"sıra" matches without
+ * making accent or wording differences pass.
+ */
+export function textMatchesIgnoringCase(expected: string, actual: string): boolean {
+  if (!expected || !actual) return false;
+  const expectedVariants = [expected.toLocaleLowerCase(), expected.toLocaleLowerCase("tr")];
+  const actualVariants = [actual.toLocaleLowerCase(), actual.toLocaleLowerCase("tr")];
+  return actualVariants.some((actualText) =>
+    expectedVariants.some((expectedText) => actualText.includes(expectedText)),
+  );
 }
 
 /**
@@ -228,6 +246,7 @@ export function normalizeBrowserSteps(raw: unknown): BrowserCheckStep[] {
         return;
       }
       step.text = expected;
+      if (typeof input.caseSensitive === "boolean") step.caseSensitive = input.caseSensitive;
     } else if (action === "expectValue") {
       const expected = stepText(input.value ?? input.text ?? input.expected);
       if (expected === undefined) {

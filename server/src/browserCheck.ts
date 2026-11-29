@@ -4,6 +4,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 import { attachLivePage, startLiveSession, stopLiveSession } from "./liveBrowser";
 import {
   normalizeBrowserSteps,
+  textMatchesIgnoringCase,
   type BrowserCheckMetrics,
   type BrowserCheckOptions,
   type BrowserCheckResult,
@@ -248,6 +249,38 @@ function stepTimeout(step: BrowserCheckStep): number {
 
 const MAX_CHECK_MS = 25_000;
 
+/**
+ * A case-only expectText mismatch is usually a test-writing issue, not a
+ * product failure. Mark it as tolerated only if another functional step
+ * passed and there is no hard failure. Exact-case requirements set
+ * caseSensitive:true and stay hard failures.
+ */
+export function markToleratedCaseOnlyFailures(stepResults: BrowserCheckStepResult[]): number {
+  const caseOnlyFailures = stepResults.filter((step) => !step.ok && step.caseOnly);
+  if (caseOnlyFailures.length === 0) return 0;
+  const hardFailures = stepResults.filter((step) => !step.ok && !step.caseOnly);
+  if (hardFailures.length > 0) return 0;
+  const functionalEvidence = stepResults.some(
+    (step) =>
+      step.ok &&
+      [
+        "eval",
+        "expectText",
+        "expectValue",
+        "expectClass",
+        "expectAttribute",
+        "expectCount",
+        "expectStable",
+      ].includes(step.action),
+  );
+  if (!functionalEvidence) return 0;
+  for (const step of caseOnlyFailures) {
+    step.ok = true;
+    step.detail = `${step.detail} Case-only mismatch tolerated because other functional evidence passed.`;
+  }
+  return caseOnlyFailures.length;
+}
+
 function isSelectorStep(step: BrowserCheckStep): boolean {
   return [
     "click",
@@ -311,6 +344,13 @@ async function runStep(page: Page, step: BrowserCheckStep): Promise<string> {
     const expected = step.text ?? value;
     const text = (await page.locator(selector!).first().textContent({ timeout: stepTimeout(step) })) ?? "";
     if (!text.includes(expected)) {
+      if (step.caseSensitive !== true && textMatchesIgnoringCase(expected, text)) {
+        const error = new Error(
+          `Expected ${selector} to contain "${expected}", got "${text.slice(0, 180)}" (case-only mismatch).`,
+        ) as Error & { caseOnly?: boolean };
+        error.caseOnly = true;
+        throw error;
+      }
       throw new Error(`Expected ${selector} to contain "${expected}", got "${text.slice(0, 180)}".`);
     }
     return `Found "${expected}" in ${selector}`;
@@ -651,6 +691,7 @@ export async function runBrowserCheck(
           ok: false,
           detail,
           durationMs: Date.now() - started,
+          caseOnly: Boolean((error as { caseOnly?: boolean }).caseOnly),
         });
       }
       if (options.signal?.aborted) throw aborted();
@@ -680,6 +721,10 @@ export async function runBrowserCheck(
       await page.screenshot({ path: absolute, fullPage: true });
       screenshotPath = relative;
     }
+    // A full retry for a case-only text mismatch wastes a whole task budget.
+    // Tolerate it only when another functional assertion/eval already passed
+    // and the check has no hard failures. caseSensitive:true keeps exact checks.
+    const toleratedCaseFailures = markToleratedCaseOnlyFailures(stepResults);
     const failedSteps = stepResults.filter((step) => !step.ok);
     const meaningfulResourceErrors = resourceErrors.filter(
       (entry) => !/favicon\.ico/i.test(entry),
@@ -707,6 +752,9 @@ export async function runBrowserCheck(
         metrics.canvases > 0 ? ` · ${metrics.canvases} canvas` : ""
       }${metrics.fps ? ` · ${metrics.fps} fps` : ""}`,
       failedSteps.length > 0 ? `Failed steps: ${failedSteps.map((step) => step.index).join(", ")}` : "",
+      toleratedCaseFailures > 0
+        ? `Tolerated case-only text mismatch in ${toleratedCaseFailures} step(s).`
+        : "",
       consoleErrors.length > 0 ? `Console errors: ${consoleErrors.length}` : "",
       pageErrors.length > 0 ? `Page errors: ${pageErrors.length}` : "",
       meaningfulResourceErrors.length > 0

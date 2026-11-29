@@ -314,7 +314,7 @@ const TOOL_SPECS: AgentToolSpec[] = [
               text: {
                 type: "string",
                 description:
-                  "Expected visible text for expectText/waitForText. Do not use it to test a CSS class or attribute.",
+                  "Expected visible text for expectText/waitForText. Case-only mismatches are tolerated only when other functional evidence passes; set caseSensitive:true for exact casing. Do not use it to test a CSS class or attribute.",
               },
               className: {
                 type: "string",
@@ -327,6 +327,11 @@ const TOOL_SPECS: AgentToolSpec[] = [
               present: {
                 type: "boolean",
                 description: "expectClass/expectAttribute: false asserts absence; default true.",
+              },
+              caseSensitive: {
+                type: "boolean",
+                description:
+                  "expectText: require exact casing. Default false tolerates a case-only mismatch when another functional assertion or eval passed.",
               },
               key: { type: "string", description: "localStorage key for storageGet." },
               count: { type: "number", description: "Expected element count for expectCount." },
