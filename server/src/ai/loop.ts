@@ -3524,6 +3524,7 @@ export async function runProjectLoop(
     intent?.kind === "edit" &&
     (intent?.scope === "trivial" || intent?.scope === "small") &&
     (intent?.behaviors?.length ?? 0) <= 1 &&
+    intent?.areas.length === 1 &&
     goal.trim().length < 400;
   const multiAreaEdit =
     intent?.kind === "edit" && (intent?.areas.length ?? 0) > 1;
