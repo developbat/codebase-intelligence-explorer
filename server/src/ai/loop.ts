@@ -2235,10 +2235,10 @@ export function isInteractiveUiCheck(step: AiAgentStep): boolean {
 }
 
 const VISUAL_SHAPE_PLACEMENT =
-  /\b(?:shape|shaped|drawn|draw|canvas|pixel|bounding|position|align(?:ed|ment)?|top[-\s]?left|left[-\s]?top|top[-\s]?right|right[-\s]?top|bottom[-\s]?left|bottom[-\s]?right|corner|width|height|size)\b|şekil(?:inde|li)?|sol[-\s]?üst|üst[-\s]?sol|sağ[-\s]?üst|üst[-\s]?sağ|sol[-\s]?alt|sağ[-\s]?alt|köşe|hizala|çiz|boyut|konum/i;
+  /\b(?:shape|shaped|canvas|pixel|bounding|position|align(?:ed|ment)?|top[-\s]?left|left[-\s]?top|top[-\s]?right|right[-\s]?top|bottom[-\s]?left|bottom[-\s]?right|corner|width|height)\b|şekil(?:inde|li)?|sol[-\s]?üst|üst[-\s]?sol|sağ[-\s]?üst|üst[-\s]?sağ|sol[-\s]?alt|sağ[-\s]?alt|köşe|hizala|çizim|konum/i;
 
 const VISUAL_NEGATION_LINE =
-  /\b(?:do not|don't|without|no need to|preserve|keep|değiştirme|degistirme|bozma|dokunma|koru|korun)\b/i;
+  /\b(?:do not|don't|without|no need to|preserve|keep|same|unchanged|değiştirme|degistirme|değişmez|degismez|değişmemeli|degismemeli|bozma|dokunma|koru|korun|aynı|ayni)\b/i;
 
 /** True when the request is about how something looks or where it sits. */
 export function taskRequestsVisualShapeOrPlacement(task: ProjectTask): boolean {

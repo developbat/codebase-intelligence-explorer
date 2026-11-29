@@ -434,7 +434,7 @@ test("a negated size constraint does not request rendered geometry", () => {
     title: "Use Unicode chess glyphs",
     detail: "",
     acceptance:
-      "Tahta boyutunu, kare düzenini, seçim/hamle vurgularını veya tıklama davranışını değiştirme; yalnızca glif görünürlüğünü iyileştir.",
+      "Kare boyutları/grid önceki görünümle aynıdır (geometri değişmez); tahta boyutunu, kare düzenini veya tıklama davranışını değiştirme; yalnızca glif görünürlüğünü iyileştir.",
     status: "done",
     effort: "standard",
     role: "main",
@@ -444,8 +444,16 @@ test("a negated size constraint does not request rendered geometry", () => {
     commands: [],
     createdAt: "",
     updatedAt: "",
-  } as never;
-  assert.equal(taskRequestsVisualShapeOrPlacement(task), false);
+  };
+  assert.equal(taskRequestsVisualShapeOrPlacement(task as never), false);
+  assert.equal(
+    taskRequestsVisualShapeOrPlacement({
+      ...task,
+      title: "Taşları Unicode sembollerle çiz",
+      acceptance: "Semboller hücreye sığsın; font-size hücre boyutuna uysun.",
+    } as never),
+    false,
+  );
 });
 
 test("visual shape/placement requests classify and require rendered geometry evidence", () => {
