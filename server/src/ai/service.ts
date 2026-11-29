@@ -4139,6 +4139,8 @@ export async function runAgentTask(
     tightReads?: boolean;
     /** Current relevant code included by the loop so the agent does not re-read it. */
     codeContext?: string;
+    /** Files this task owns; reads of an unchanged owned file are allowed after an edit. */
+    ownedFiles?: string[];
     /** A saved deterministic scenario that must pass before finish is accepted. */
     requiredScenario?: {
       name: string;
@@ -5040,6 +5042,16 @@ export async function runAgentTask(
   let largeContextLogged = false;
   let readOnlyStepsSinceChange = 0;
   let emptySearchStreak = 0;
+  const ownedFiles = new Set(
+    (options.ownedFiles ?? []).map((file) => file.replace(/^[\s`"'(]+|[`"'(),.;:]+$/g, "").replace(/^\.\//, "")),
+  );
+  const isRequiredOwnedRead = (actionName: string, args: Record<string, unknown>): boolean => {
+    if (!["read_file", "read_symbol", "find_in_file", "search_code", "project_search"].includes(actionName)) {
+      return false;
+    }
+    const target = normalizeAgentPath(analysis.rootPath, pathFromArgs(args));
+    return Boolean(target && ownedFiles.has(target) && !changedFiles.includes(target));
+  };
   const readWindow = microEditMode ? 3 : tightReadsMode || contextMode === "focused" ? 5 : 8;
   let readDecisionNudged = false;
   let postEditReadNudged = false;
@@ -5752,7 +5764,10 @@ export async function runAgentTask(
       continue;
     }
 
-    const readBlockedAfterEdit = changedFiles.length > 0 && postEditReadNudged;
+    const requiredOwnedRead =
+      changedFiles.length > 0 && isRequiredOwnedRead(action, args);
+    const readBlockedAfterEdit =
+      changedFiles.length > 0 && postEditReadNudged && !requiredOwnedRead;
     if (
       !askMode &&
       plan.needsWrite &&
@@ -8536,7 +8551,7 @@ export async function runAgentTask(
     step.tokenUsage = stepUsage;
     log(ok ? "success" : "error", ok ? "Tool completed" : "Tool failed", action);
     recordStep(step);
-    if (READ_ONLY_ACTIONS.has(step.action) && ok) {
+    if (READ_ONLY_ACTIONS.has(step.action) && ok && !isRequiredOwnedRead(step.action, args)) {
       readOnlyStepsSinceChange += 1;
     } else if (!READ_ONLY_ACTIONS.has(step.action)) {
       readOnlyStepsSinceChange = 0;

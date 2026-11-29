@@ -4110,6 +4110,7 @@ ${collapsed.tasks[0].checklist
         acceptance: current.acceptance,
         goalText: queue.goal,
         workBriefText: cleanTaskDetail(current.detail) || current.title,
+        ownedFiles: taskTargetFiles(analysis, current),
         codeContext,
         history: options.history?.slice(-8),
         liveBrowser: options.liveBrowser === true,
