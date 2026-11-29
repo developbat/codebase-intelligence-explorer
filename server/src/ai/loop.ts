@@ -1195,6 +1195,9 @@ export function reconcileVerifiedTasks(queue: ProjectTaskQueue): ProjectTaskQueu
           status: "done" as const,
           completedAt: task.completedAt ?? nowIso(),
           updatedAt: nowIso(),
+          resultSummary: summaryReportsBlocker(task.resultSummary ?? "")
+            ? "Completed after verification."
+            : task.resultSummary,
           notes: `Completed because another verified task covers the same file(s): ${task.changedFiles.join(", ")}. ${task.notes ?? ""}`.trim(),
         };
       }
@@ -1208,6 +1211,9 @@ export function reconcileVerifiedTasks(queue: ProjectTaskQueue): ProjectTaskQueu
       status: "done" as const,
       completedAt: task.completedAt ?? nowIso(),
       updatedAt: nowIso(),
+      resultSummary: summaryReportsBlocker(task.resultSummary ?? "")
+        ? "Completed after verification."
+        : task.resultSummary,
       notes: `Completed after verification: ${
         task.changedFiles.length > 0
           ? `changed ${task.changedFiles.join(", ")}`
@@ -1260,6 +1266,23 @@ export function compactRetryContext(result: AiAgentResult): string {
 export function reviewFileExcerpt(content: string, max = 3_000): string {
   if (content.length <= max) return content;
   return `${content.slice(0, max)}\n… [excerpt truncated; the file continues] …`;
+}
+
+export function completionSummaryForDone(
+  summary: string,
+  changedFiles: string[],
+  language: string | undefined,
+): string {
+  if (!summaryReportsBlocker(summary)) return summary;
+  const turkish = language?.toLowerCase().startsWith("tr");
+  return [
+    turkish ? "Görev tamamlandı ve doğrulandı." : "The task completed and was verified.",
+    changedFiles.length > 0
+      ? `${turkish ? "Değişen dosyalar" : "Changed files"}: ${changedFiles.join(", ")}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 export function summaryReportsBlocker(summary: string): boolean {
@@ -5157,7 +5180,14 @@ ${collapsed.tasks[0].checklist
     queue = markTask(queue, task.id, {
       status,
       completedAt: nowIso(),
-      resultSummary: result.summary,
+      resultSummary:
+        status === "done" && !inspectionTask
+          ? completionSummaryForDone(
+              result.summary,
+              [...new Set([...(current.changedFiles ?? []), ...result.changedFiles])],
+              options.language,
+            )
+          : result.summary,
       notes: answerNote,
       toolIssues: toolIssues.length > 0 ? toolIssues : undefined,
       // Keep edits from earlier attempts in this task's history. A later

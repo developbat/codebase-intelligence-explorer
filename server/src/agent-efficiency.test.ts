@@ -32,6 +32,7 @@ import {
   summaryClaimsAlreadyPresent,
   reviewFileExcerpt,
   summaryReportsBlocker,
+  completionSummaryForDone,
   isGeometryEvidenceCheck,
   isSpawnPlacementEvidenceCheck,
   isRemovalEvidenceCheck,
@@ -800,6 +801,17 @@ test("framework assets are loaded through module imports and dev servers", async
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
+});
+
+test("a done task does not keep a failed-attempt summary", () => {
+  const failed = "Oyun uygulaması tamamlanmadı: tarayıcı doğrulamasında 3 adım başarısız oldu.";
+  const summary = completionSummaryForDone(failed, ["script.js", "styles.css"], "tr");
+  assert.match(summary, /Görev tamamlandı ve doğrulandı/);
+  assert.match(summary, /script\.js, styles\.css/);
+  assert.equal(
+    completionSummaryForDone("Oyun hazır ve doğrulandı.", ["script.js"], "tr"),
+    "Oyun hazır ve doğrulandı.",
+  );
 });
 
 test("short next-step finish notes are treated as planning text", () => {

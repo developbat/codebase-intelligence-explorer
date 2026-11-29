@@ -79,6 +79,11 @@ async function run(): Promise<void> {
       },
     ],
     changedFiles: [],
+    // The final verification retry may change nothing; the queue still owns
+    // the files written by earlier attempts. The UI must use this fallback.
+    taskQueue: {
+      tasks: [{ changedFiles: ["index.html"] }],
+    },
     ranCommands: [],
     stoppedReason: "finished" as const,
     provider: "e2e",
@@ -172,7 +177,16 @@ async function run(): Promise<void> {
     await showLess.click();
     assert.match(await answerBody.getAttribute("class") ?? "", /is-collapsed/);
 
-    console.log("frontend E2E passed: clarification reuses one bubble, waiting state, Details toggle, Plan badge, Show less.");
+    const activeRightTab = page.locator(".studio-right-tabs button.is-active").first();
+    assert.match(
+      await activeRightTab.innerText(),
+      /Preview|Önizleme/,
+      "a completed UI change must open the Preview tab even when the final retry changed no files",
+    );
+
+    console.log(
+      "frontend E2E passed: clarification reuses one bubble, waiting state, Details toggle, Plan badge, Show less, Preview auto-open.",
+    );
   } finally {
     await browser.close();
     await fs.rm(fixture.root, { recursive: true, force: true });

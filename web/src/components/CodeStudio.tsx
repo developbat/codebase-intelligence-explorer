@@ -3423,10 +3423,21 @@ export function CodeStudio({
           changedFiles: result.changedFiles,
         },
       ]);
-      if (!stoppedByUser && result.changedFiles.length > 0) {
-        const visual = isVisualChange(result.changedFiles);
+      // A final verification retry can change no files while earlier attempts
+      // already wrote them. Use the task queue's cumulative changed files so the
+      // preview still refreshes and opens when the build finishes.
+      const resultChangedFiles =
+        result.changedFiles.length > 0
+          ? result.changedFiles
+          : [
+              ...new Set(
+                (result.taskQueue?.tasks ?? []).flatMap((task) => task.changedFiles ?? []),
+              ),
+            ];
+      if (!stoppedByUser && resultChangedFiles.length > 0) {
+        const visual = isVisualChange(resultChangedFiles);
         const destination = visual ? "preview" : "progress";
-        await refreshAgentFiles(result.changedFiles);
+        await refreshAgentFiles(resultChangedFiles);
         if (result.changeReport) {
           setAgentChangeReport(result.changeReport);
           setSelectedChangePath(result.changeReport.files[0]?.path ?? "");
