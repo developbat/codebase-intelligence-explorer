@@ -11184,7 +11184,7 @@ button.canvas-stat {
 .studio-workflow-text {
   position: relative;
   max-width: 92%;
-  padding: 8px 10px;
+  padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #0b121c;
@@ -13030,6 +13030,24 @@ button.canvas-stat {
   white-space: nowrap;
 }
 
+.studio-plan-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border: 1px solid rgba(110, 168, 254, 0.28);
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.1);
+  color: #a9c9f5;
+  font-size: 8px;
+  cursor: pointer;
+}
+
+.studio-plan-badge:hover {
+  border-color: rgba(110, 168, 254, 0.5);
+  color: #d6e8ff;
+}
+
 .studio-session-tokens {
   color: #7f9bbd;
   font-family: var(--mono);
@@ -13407,10 +13425,10 @@ button.canvas-stat {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  width: 22px;
+  gap: 4px;
+  width: auto;
   height: 22px;
-  padding: 0;
+  padding: 0 8px;
   border-radius: 999px;
   cursor: pointer;
   list-style: none;
@@ -13421,8 +13439,23 @@ button.canvas-stat {
 .studio-workflow-details[open] > summary {
   width: 100%;
   justify-content: flex-start;
-  padding: 5px 8px;
+  padding: 5px 10px;
   border-radius: 6px 6px 0 0;
+}
+
+.studio-details-label {
+  color: #a9c9f5;
+  font-size: 7.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.studio-details-chevron {
+  transition: transform 0.12s ease;
+}
+
+.studio-workflow-details[open] .studio-details-chevron {
+  transform: rotate(180deg);
 }
 
 .studio-workflow-details > summary::-webkit-details-marker {
@@ -13448,7 +13481,11 @@ button.canvas-stat {
 
 .studio-workflow-details > .studio-workflow-steps,
 .studio-workflow-details > .studio-workflow-evidence {
-  padding: 6px 8px;
+  padding: 10px 12px;
+}
+
+.studio-workflow-details > .studio-workflow-changed {
+  margin: 0 12px 10px;
 }
 
 /* Live agent log */
@@ -20116,7 +20153,7 @@ button.canvas-stat {
 }
 
 .studio-workflow-details:not([open]) > summary {
-  padding: 0;
+  padding: 0 8px;
   font-size: 9.5px;
 }
 
@@ -21029,8 +21066,8 @@ button.canvas-stat {
 
 .studio-answer-toggle {
   position: absolute;
-  left: 10px;
-  bottom: 6px;
+  left: 14px;
+  bottom: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -27603,11 +27640,11 @@ a.cie-file-link code {
 /* Keep the details badge at the bottom-right and the show-less badge at the bottom-left. */
 .studio-workflow-message.assistant > .studio-workflow-text:has(.studio-answer-toggle),
 .studio-workflow-message.assistant:has(> .studio-workflow-details) > .studio-workflow-text {
-  padding-bottom: 34px;
+  padding-bottom: 40px;
 }
 
 .studio-workflow-message.assistant > .studio-workflow-details:not([open]) {
-  margin-top: -32px;
-  margin-right: 10px;
+  margin-top: -34px;
+  margin-right: 14px;
   z-index: 2;
 }

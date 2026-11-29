@@ -4196,6 +4196,15 @@ export function CodeStudio({
                             : t("Build")}
                     </span>
                   ) : null}
+                  {workflowMessage.planPath ? (
+                    <button
+                      className="studio-plan-badge"
+                      onClick={() => void openFile(workflowMessage.planPath!)}
+                      title={workflowMessage.planPath}
+                    >
+                      <ListChecks size={9} /> {t("Plan")}
+                    </button>
+                  ) : null}
                   {workflowMessage.role === "user" && workflowMessage.status ? (
                     <span className={`studio-user-status is-${workflowMessage.status}`}>
                       {workflowMessage.status === "running" ? (
@@ -4278,6 +4287,8 @@ export function CodeStudio({
                   <details className="studio-workflow-details" open={hasError ? true : undefined}>
                     <summary title={t("Details")} aria-label={t("Details")}>
                       <Info size={11} />
+                      <span className="studio-details-label">{t("Details")}</span>
+                      <ChevronDown size={10} className="studio-details-chevron" />
                     </summary>
                     <PipelineTrace message={workflowMessage} />
                     {workflowMessage.logs && workflowMessage.logs.length > 0 ? (

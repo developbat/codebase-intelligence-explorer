@@ -2616,8 +2616,6 @@ function aggregateResult(
   provider: string,
   model: string,
 ): AiAgentResult {
-  const done = queue.tasks.filter((task) => task.status === "done").length;
-  const failed = queue.tasks.filter((task) => task.status === "failed" || task.status === "blocked").length;
   const changedFiles = [...new Set(queue.tasks.flatMap((task) => task.changedFiles))];
   const commands = [...new Set(queue.tasks.flatMap((task) => task.commands))];
   const steps = taskResults.flatMap((result) => result.steps);
@@ -2643,35 +2641,18 @@ function aggregateResult(
   const changeReport = [...taskResults].reverse().find((result) => result.changeReport)?.changeReport;
   const readMap = taskResults.flatMap((result) => result.readMap ?? []);
   const extraction = [...taskResults].reverse().find((result) => result.extraction)?.extraction;
-  const verified = queue.tasks.filter((task) => task.verification?.ok).length;
   const outcome =
     [...queue.tasks]
       .reverse()
       .find((task) => task.resultSummary?.trim())
       ?.resultSummary?.replace(/\s+/g, " ")
       .trim() ?? "";
-  const outcomeText = outcome.length > 700 ? `${outcome.slice(0, 699)}…` : outcome;
-  const summaryChips = [
-    `${done}/${queue.tasks.length} completed`,
-    failed > 0 ? `${failed} blocked/failed` : "",
-    verified > 0 ? `${verified} verified` : "",
-    costUsd > 0 ? formatUsd(costUsd) : "",
-  ].filter(Boolean);
+  const outcomeText = outcome.length > 4_000 ? `${outcome.slice(0, 3_999)}…` : outcome;
+  // The chat bubble is the product answer. Task counts, changed files, cost and
+  // plan navigation are UI metadata; keep them out of the prose.
   const lines = [
-    `**${goal}**`,
-    "",
-    summaryChips.join(" · "),
-    changedFiles.length > 0
-      ? `**Changed:** ${changedFiles.map((file) => `\`${file}\``).join(", ")}`
-      : "",
-    commands.length > 0
-      ? `**Commands:** ${commands.map((command) => `\`${command}\``).join(", ")}`
-      : "",
-    outcomeText ? `\n${outcomeText}` : "",
-    planPath
-      ? `\nPlan: \`${planPath}\` · full evidence is in the Progress tab.`
-      : "Full plan and evidence are in the Progress tab.",
-  ].filter(Boolean);
+    outcomeText ? `**${goal}**\n\n${outcomeText}` : `**${goal}**`,
+  ];
 
   return {
     instruction: goal,
