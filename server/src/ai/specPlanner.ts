@@ -9,7 +9,7 @@ import type {
 import type { AnalysisResult } from "../../../shared/types";
 import type { IntentAnalysis } from "../../../shared/intent";
 import type { AiTokenUsage } from "../../../shared/ai";
-import { chat } from "./providers";
+import { chat, type NativeToolDefinition } from "./providers";
 import { resolveAgentRole } from "./settings";
 import { recordUsage } from "./usage";
 
@@ -188,7 +188,107 @@ function extractJson(text: string): unknown {
   }
 }
 
-const SPEC_WRITER_PROMPT = `You are a formal verification spec writer. Return JSON only, no prose.
+const SPEC_TOOL: NativeToolDefinition = {
+  type: "function",
+  function: {
+    name: "emit_spec",
+    description:
+      "Emit the verification spec. The executor binds semantic refs to DOM selectors; never put selectors or check steps in the spec.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        spec: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            behaviors: {
+              type: "array",
+              minItems: 1,
+              maxItems: 3,
+              items: {
+                type: "object",
+                additionalProperties: false,
+                properties: {
+                  id: { type: "string" },
+                  text: { type: "string" },
+                  tier: { type: "string", enum: ["core", "extended"] },
+                  given: {
+                    type: "array",
+                    items: { $ref: "#/$defs/relation" },
+                  },
+                  when: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      additionalProperties: false,
+                      properties: {
+                        do: { type: "string", enum: ["click", "rclick", "fill", "press"] },
+                        ref: { type: "string" },
+                        value: { type: "string" },
+                        keys: { type: "array", items: { type: "string" } },
+                      },
+                      required: ["do", "ref"],
+                    },
+                  },
+                  then: {
+                    type: "array",
+                    minItems: 1,
+                    items: { $ref: "#/$defs/relation" },
+                  },
+                  provenance: { type: "string", enum: ["user", "derived"] },
+                },
+                required: ["text", "then"],
+              },
+            },
+          },
+          required: ["behaviors"],
+        },
+      },
+      required: ["spec"],
+    },
+  },
+};
+
+const SPEC_TOOL_DEFS = {
+  $defs: {
+    observation: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        read: { type: "string", enum: ["text", "count", "attr", "style", "visible", "exists"] },
+        ref: { type: "string" },
+        name: { type: "string" },
+      },
+      required: ["read", "ref"],
+    },
+    relation: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        op: { type: "string", enum: ["eq", "ne", "gt", "lt", "changed", "unchanged"] },
+        left: { $ref: "#/$defs/observation" },
+        right: {
+          anyOf: [
+            { $ref: "#/$defs/observation" },
+            {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                literal: { type: ["string", "number", "boolean"] },
+                source: { type: "string", enum: ["user"] },
+              },
+              required: ["literal", "source"],
+            },
+          ],
+        },
+      },
+      required: ["op", "left"],
+    },
+  },
+} as const;
+
+const SPEC_WRITER_PROMPT = `You are a formal verification spec writer. Call the emit_spec tool. Do not return prose. The tool schema enforces the shape.
 The executor writes code but must never write checks or expected values. You write the spec it will be verified against.
 Shape:
 {"spec":{"behaviors":[{"id":"b1","text":"observable behavior","tier":"core","given":[],"when":[],"then":[{"op":"eq","left":{"read":"text","ref":"Hint"},"right":{"literal":"Hazır","source":"user"}}],"provenance":"user"}],"preserve":[],"oracles":[]}}
@@ -229,44 +329,88 @@ export async function planVerificationSpec(
         .filter(Boolean)
         .join("\n")
     : "";
-  let text = "";
+  const messages: Parameters<typeof chat>[1] = [
+    { role: "system", content: SPEC_WRITER_PROMPT },
+    {
+      role: "user",
+      content: [
+        `Language: ${options.language ?? intent?.language ?? "en"}`,
+        `User goal:\n${goal.trim()}`,
+        intentFacts,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    },
+  ];
   let tokenUsage: AiTokenUsage | undefined;
+  const addTokens = (usage?: AiTokenUsage) => {
+    if (!usage) return;
+    tokenUsage = tokenUsage
+      ? {
+          inputTokens: tokenUsage.inputTokens + usage.inputTokens,
+          outputTokens: tokenUsage.outputTokens + usage.outputTokens,
+          totalTokens: tokenUsage.totalTokens + usage.totalTokens,
+        }
+      : usage;
+  };
+  let text = "";
   try {
-    text = await chat(
-      config,
-      [
-        { role: "system", content: SPEC_WRITER_PROMPT },
-        {
-          role: "user",
-          content: [
-            `Language: ${options.language ?? intent?.language ?? "en"}`,
-            `User goal:\n${goal.trim()}`,
-            intentFacts,
-          ]
-            .filter(Boolean)
-            .join("\n\n"),
-        },
-      ],
-      {
-        maxTokens: 2_500,
-        temperature: 0.1,
-        timeoutMs: 90_000,
-        signal: options.signal,
-        onUsage: (usage) => {
-          tokenUsage = usage;
-        },
-      },
-    );
+    text = await chat(config, messages, {
+      maxTokens: 2_500,
+      temperature: 0.1,
+      timeoutMs: 90_000,
+      tools: [SPEC_TOOL],
+      toolChoice: "required",
+      signal: options.signal,
+      onUsage: addTokens,
+    });
   } catch {
     return null;
   }
-  const parsed = parseSpec((extractJson(text) as { spec?: unknown } | undefined)?.spec);
-  if (!parsed) return null;
-  const usable = {
-    ...parsed,
-    behaviors: parsed.behaviors.filter((behavior) => behavior.then.length > 0),
-  };
-  if (usable.behaviors.length === 0) return null;
+  let parsed = parseSpec((extractJson(text) as { spec?: unknown } | undefined)?.spec);
+  let usable = parsed
+    ? {
+        ...parsed,
+        behaviors: parsed.behaviors.filter((behavior) => behavior.then.length > 0),
+      }
+    : undefined;
+  if (!usable || usable.behaviors.length === 0) {
+    // The provider may ignore JSON-schema constraints. Ask once with the exact
+    // rejection so the same model can correct an empty then relation.
+    try {
+      const corrected = await chat(
+        config,
+        [
+          ...messages,
+          { role: "assistant", content: text },
+          {
+            role: "user",
+            content:
+              "Rejected: every behavior needs at least one then relation. For a static build target use when:[] and then:[{op:\"eq\",left:{read:\"text\",ref:\"Hint\"},right:{literal:\"value\",source:\"user\"}}]. For a runtime interaction use when:[{do:\"click\",ref:\"Go\"}] and then:[{op:\"changed\",left:{read:\"text\",ref:\"Hint\"}}]. Call emit_spec again. Do not return empty then.",
+          },
+        ],
+        {
+          maxTokens: 2_500,
+          temperature: 0.1,
+          timeoutMs: 90_000,
+          tools: [SPEC_TOOL],
+          toolChoice: "required",
+          signal: options.signal,
+          onUsage: addTokens,
+        },
+      );
+      parsed = parseSpec((extractJson(corrected) as { spec?: unknown } | undefined)?.spec);
+      usable = parsed
+        ? {
+            ...parsed,
+            behaviors: parsed.behaviors.filter((behavior) => behavior.then.length > 0),
+          }
+        : undefined;
+    } catch {
+      return null;
+    }
+  }
+  if (!usable || usable.behaviors.length === 0) return null;
   if (tokenUsage) {
     await recordUsage({
       projectId: analysis.id,

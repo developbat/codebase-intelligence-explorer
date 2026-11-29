@@ -918,7 +918,12 @@ export async function planProjectTasks(
         totalTokens: attemptUsage.totalTokens,
       });
       const raw = extractJson(text) as { tasks?: unknown; spec?: unknown } | undefined;
-      if (options.specVerify) plannedSpec = parseSpec(raw?.spec) ?? plannedSpec;
+      if (options.specVerify) {
+        const parsed = parseSpec(raw?.spec);
+        if (parsed?.behaviors.some((behavior) => behavior.then.length > 0)) {
+          plannedSpec = parsed;
+        }
+      }
       const usableRaw = usableRawPlannerTasks(raw);
       if (!usableRaw) {
         throw new Error("The planner reply did not contain a non-empty, non-placeholder tasks array.");
@@ -964,7 +969,12 @@ export async function planProjectTasks(
         },
       );
       const minimalRaw = extractJson(minimalText) as { tasks?: unknown; spec?: unknown } | undefined;
-      if (options.specVerify) plannedSpec = parseSpec(minimalRaw?.spec) ?? plannedSpec;
+      if (options.specVerify) {
+        const parsed = parseSpec(minimalRaw?.spec);
+        if (parsed?.behaviors.some((behavior) => behavior.then.length > 0)) {
+          plannedSpec = parsed;
+        }
+      }
       const usableMinimal = usableRawPlannerTasks(minimalRaw);
       if (usableMinimal) {
         tasks = normalizeTasks({ tasks: usableMinimal }, goal, verification);

@@ -4983,7 +4983,7 @@ export async function runAgentTask(
         : "\n\nThis is a micro edit. After the smallest exact edit, call finish immediately. Do not call browser_check: the server runs a deterministic real-page smoke check (page load, console errors, interaction) after your edit. Only run a saved scenario if the task explicitly names one."
       : "") +
     (options.spec
-      ? `\n\nPlanner verification spec (authoritative; the executor must not edit it or add expectations):\n${compactSpec(options.spec)}\nDo not use browser_check as a substitute. For every core behavior, bind its semantic refs to selectors and call verify_spec before finish. Example binding: {"specRev":1,"refs":{"Hint":{"locator":"#hint","cardinality":1}}}. If the verdict blames binding, fix the binding; if it blames app, fix the code; if it is observed, report that behavior as observed.`
+      ? `\n\nPlanner verification spec (authoritative; the executor must not edit it or add expectations):\n${compactSpec(options.spec)}\nDo not use browser_check as a substitute. For every core behavior, bind its semantic refs to selectors and call verify_spec before finish. Required call shape: {"action":"verify_spec","args":{"behaviorId":"b1","binding":{"specRev":1,"refs":{"Hint":{"locator":"#hint","cardinality":1}}}}}. Do not put specRev/refs at the top level. If the verdict blames binding, fix the binding; if it blames app, fix the code; if it is observed, report that behavior as observed.`
       : "");
   log(
     "info",
@@ -5743,6 +5743,7 @@ export async function runAgentTask(
       "csv_query",
       "git_blame",
       "browser_check",
+      "verify_spec",
       "run_test_scenario",
       "list_project_tools",
       "run_project_tool",
@@ -7919,13 +7920,13 @@ export async function runAgentTask(
           url: typeof args.url === "string" ? args.url : undefined,
           signal,
         });
-        ok = verdict.status !== "fail";
+        ok = verdict.status === "pass";
         if (verdict.status === "pass") {
           verificationPassed = true;
           realCheckAssertions += 1;
         }
         observation = [
-          `Spec verdict: ${verdict.status} · ${verdict.layer} · blame ${verdict.blame} · hash ${verdict.fingerprint}`,
+          `Spec verdict: ${verdict.status} · ${verdict.layer} · blame ${verdict.blame} · hash ${verdict.fingerprint}${verdict.status === "observed" ? " · observed is not verification; use a real check or report it as observed" : ""}`,
           ...verdict.evidence.slice(0, 12),
         ].join("\n");
         evidence.push({
