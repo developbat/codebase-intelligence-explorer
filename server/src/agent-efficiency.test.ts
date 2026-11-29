@@ -62,6 +62,7 @@ import {
   finishReportsRemainingWork,
   countCheckAssertions,
   shouldIncludeSkillBodies,
+  browserCheckAuthoringError,
   looksLikePlanningText,
   auditUnreferencedAssets,
   projectUsesDevServer,
@@ -831,6 +832,36 @@ test("full skill bodies load only for an actual skill match", () => {
   assert.equal(shouldIncludeSkillBodies({ ...base, mentioned: true }), true);
   assert.equal(shouldIncludeSkillBodies({ ...base, relevant: true, microEdit: true }), false);
   assert.equal(shouldIncludeSkillBodies({ ...base, relevant: true, testTask: true }), false);
+});
+
+test("broken browser-check steps are classified as test errors", () => {
+  assert.match(
+    browserCheckAuthoringError({
+      ok: false,
+      steps: [
+        {
+          ok: false,
+          detail:
+            "page.evaluate: TypeError: Cannot read properties of undefined (reading 'click')",
+        },
+      ],
+    }) ?? "",
+    /check-authoring error/,
+  );
+  assert.match(
+    browserCheckAuthoringError({
+      ok: false,
+      steps: [{ ok: false, detail: '"text" is required.' }],
+    }) ?? "",
+    /check-authoring error/,
+  );
+  assert.equal(
+    browserCheckAuthoringError({
+      ok: false,
+      steps: [{ ok: false, detail: "Expected #status to contain \"won\", got \"lost\"." }],
+    }),
+    null,
+  );
 });
 
 test("browser eval assertions count only with an expected value", () => {

@@ -2328,6 +2328,28 @@ export function reportsRemainingWork(summary: string): boolean {
 }
 
 
+/** A failed eval/step can be a bad test, not a broken app. */
+export function browserCheckAuthoringError(result: {
+  ok: boolean;
+  steps: Array<{ ok: boolean; detail: string }>;
+}): string | null {
+  if (result.ok) return null;
+  const failed = result.steps.filter((step) => !step.ok);
+  if (failed.length === 0) return null;
+  const text = failed.map((step) => step.detail).join("\n");
+  if (
+    /(?:TypeError|ReferenceError|SyntaxError|is not a function|Cannot read properties of (?:undefined|null)|page\.evaluate:)/i.test(
+      text,
+    )
+  ) {
+    return "The failed eval step threw a JavaScript error, so the check referenced an element or state that does not exist. This is a check-authoring error, not proof that the app is broken.";
+  }
+  if (/"(?:text|value|selector)" is required|invalid browser check/i.test(text)) {
+    return "The failed step is invalid (missing text/value/selector). This is a check-authoring error.";
+  }
+  return null;
+}
+
 /** Structured finish status is authoritative; prose scanning is the fallback. */
 export function finishReportsRemainingWork(
   args: Record<string, unknown>,
@@ -5133,6 +5155,26 @@ export async function runAgentTask(
   let unreferencedAssets: string[] = [];
   let assetNudges = 0;
   let browserCheckCalls = 0;
+  let browserCheckRepairRequired: string | null = null;
+  const BROWSER_REPAIR_BLOCKED_ACTIONS = new Set([
+    "read_file",
+    "read_symbol",
+    "find_in_file",
+    "search_code",
+    "list_files",
+    "run_command",
+    "read_document",
+    "search_document",
+    "project_search",
+  ]);
+  const BROWSER_REPAIR_WRITE_ACTIONS = new Set([
+    "write_file",
+    "replace_in_file",
+    "replace_many",
+    "append_text",
+    "apply_mapped_changes",
+    "format_file",
+  ]);
   const browserCheckCache = new Map<string, number>();
   let browserCheckBlocked = false;
   const maxBrowserChecks = 4;
@@ -6698,6 +6740,11 @@ export async function runAgentTask(
     let actionCacheKeyValue = "";
     let cachedAction: { step: number; ok: boolean } | undefined;
     try {
+      if (browserCheckRepairRequired && BROWSER_REPAIR_BLOCKED_ACTIONS.has(action)) {
+        throw new Error(
+          `${browserCheckRepairRequired} Do not read project files or run shell reads; correct the browser_check steps and rerun.`,
+        );
+      }
       if (action === "invalid") {
         throw new Error(
           `Unknown action "${rawAction || "(missing)"}". Reply with one JSON object using action and args. Your reply started with: ${reply.replace(/\s+/g, " ").slice(0, 180)}`,
@@ -7722,6 +7769,15 @@ export async function runAgentTask(
           realBrowserChecks += 1;
           realCheckAssertions += countCheckAssertions(rawSteps);
         }
+        const authoringError = !result.ok ? browserCheckAuthoringError(result) : null;
+        if (authoringError) {
+          // A broken test step must not consume the browser-check budget or
+          // send the agent into a file-reading loop.
+          browserCheckCalls = Math.max(0, browserCheckCalls - 1);
+          browserCheckRepairRequired = authoringError;
+        } else if (result.ok) {
+          browserCheckRepairRequired = null;
+        }
         if (result.ok) {
           browserCheckCache.set(browserKey, changedFiles.length);
           browserFailureRepeat = 0;
@@ -7749,6 +7805,9 @@ export async function runAgentTask(
             : "",
           result.resourceErrors.length > 0
             ? `Resource errors:\n${result.resourceErrors.slice(0, 8).join("\n")}`
+            : "",
+          authoringError
+            ? `${authoringError} Correct the browser_check steps (selector/value) and rerun. Do not read or edit project files to investigate; this failure is in the test, not the app.`
             : "",
           syntheticCheck
             ? "Note: this check ran a synthetic page under .cie/, not the project entry page. It does not prove the real app."
@@ -8606,6 +8665,9 @@ export async function runAgentTask(
 
     if (actionCount > 1) {
       observation = `${observation}\n\n(Your reply contained ${actionCount} tool calls; all were executed in order. Batched read-only calls are encouraged; keep mutating actions one per reply.)`;
+    }
+    if (ok && BROWSER_REPAIR_WRITE_ACTIONS.has(action)) {
+      browserCheckRepairRequired = null;
     }
     if (
       ok &&
