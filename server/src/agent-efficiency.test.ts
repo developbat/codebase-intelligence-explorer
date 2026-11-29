@@ -59,6 +59,7 @@ import {
   reportsRemainingWork,
   finishReportsRemainingWork,
   countCheckAssertions,
+  looksLikePlanningText,
   auditUnreferencedAssets,
   projectUsesDevServer,
   resolveWorkBriefForPlan,
@@ -745,6 +746,15 @@ test("framework assets are loaded through module imports and dev servers", async
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
+});
+
+test("short next-step finish notes are treated as planning text", () => {
+  assert.equal(looksLikePlanningText("Now the promotion dialog and styles."), true);
+  assert.equal(looksLikePlanningText("Next, wire the click handler."), true);
+  assert.equal(
+    looksLikePlanningText("Updated ui.js with Unicode glyphs and verified the page."),
+    false,
+  );
 });
 
 test("browser eval assertions count only with an expected value", () => {
