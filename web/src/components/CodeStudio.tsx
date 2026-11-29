@@ -71,6 +71,7 @@ import { EditorView, hoverTooltip } from "@codemirror/view";
 import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
 import { linter, lintGutter } from "@codemirror/lint";
 import { diffLines } from "diff";
+import { buildClarificationSubmission } from "./chatClarification";
 import {
   AlertTriangle,
   AtSign,
@@ -4512,8 +4513,12 @@ export function CodeStudio({
                       }
                       setClarification(null);
                       setChatInput("");
-                      void askProject(`${original}\n\n${option.instructionSuffix}`, false, {
-                        skipClarify: true,
+                      const submission = buildClarificationSubmission(
+                        original,
+                        option.instructionSuffix,
+                      );
+                      void askProject(submission.instruction, submission.appendUser, {
+                        skipClarify: submission.skipClarify,
                       });
                     }}
                   >
@@ -4526,7 +4531,10 @@ export function CodeStudio({
                   onClick={() => {
                     const original = clarification.original;
                     setClarification(null);
-                    void askProject(original, false, { skipClarify: true });
+                    const submission = buildClarificationSubmission(original);
+                    void askProject(submission.instruction, submission.appendUser, {
+                      skipClarify: submission.skipClarify,
+                    });
                   }}
                 >
                   {t("Send as written")}

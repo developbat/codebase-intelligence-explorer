@@ -4804,6 +4804,7 @@ export async function runAgentTask(
     "\n- A file that no HTML <script>/<link> loads does nothing; check the tags and duplicate tags before editing behavior." +
     "\n- Text that changes every frame is usually rewritten inside requestAnimationFrame or a loop; write one-time values once (guard with a flag), not on every tick." +
     "\n- Prove runtime behavior with browser_check and expectStable (800-1200ms), then save the steps to .cie/agent/scenarios/<name>.json and run them with run_test_scenario." +
+    "\n- expectStable is for detecting flicker. A turn/status label that legitimately changes after an action must use expectText on the expected final value or maxChanges:1; the default maxChanges:0 would fail a normal turn transition." +
     "\n- A failed tool call is not a blocker: fix its arguments (path/content) and retry in the same run. Read .cie/agent/runs/ to see the exact failed action." +
     "\n- Do not claim a feature from a config or variable that is never read at runtime. Wire it into the update/draw path or remove it." +
     "\n- For any complete list/audit (colors, inputs, buttons, links, functions, classes, components, env, routes, imports, selectors, assets, documents, markdown, todos, files), call extract_entities with the matching kind instead of manually reading/counting. Finish immediately with every item in the user's language; do not summarize or omit entries." +
