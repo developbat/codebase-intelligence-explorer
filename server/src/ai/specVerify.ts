@@ -1,0 +1,446 @@
+import crypto from "node:crypto";
+import type { BrowserCheckStep } from "../../../shared/browserCheck";
+import type {
+  Spec,
+  SpecBehavior,
+  SpecBinding,
+  SpecObservation,
+  SpecRelation,
+  SpecScenario,
+  SpecVerdict,
+} from "../../../shared/spec";
+import { runBrowserCheck } from "../browserCheck";
+
+const SCHEMA_VERSION = 1;
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonical(record[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function behaviorFor(spec: Spec, behaviorId: string): SpecBehavior {
+  const behavior = spec.behaviors.find((item) => item.id === behaviorId);
+  if (!behavior) throw new Error(`Spec behavior not found: ${behaviorId}`);
+  return behavior;
+}
+
+function observationKey(observation: SpecObservation): string {
+  return `${observation.read}:${observation.ref}:${observation.name ?? ""}`;
+}
+
+function relationObservations(relation: SpecRelation): SpecObservation[] {
+  return [
+    relation.left,
+    ...(relation.right && "ref" in relation.right ? [relation.right] : []),
+  ];
+}
+
+function usedRefs(behavior: SpecBehavior): string[] {
+  const refs = new Set<string>();
+  for (const relation of [...behavior.given, ...behavior.then]) {
+    for (const observation of relationObservations(relation)) refs.add(observation.ref);
+  }
+  for (const action of behavior.when) refs.add(action.ref);
+  return [...refs];
+}
+
+export function specScenarioHash(
+  spec: Spec,
+  binding: SpecBinding,
+  behaviorId: string,
+): string {
+  const behavior = behaviorFor(spec, behaviorId);
+  const refs = Object.fromEntries(
+    usedRefs(behavior).map((ref) => [ref, binding.refs[ref] ?? null]),
+  );
+  return crypto
+    .createHash("sha256")
+    .update(
+      canonical({
+        v: SCHEMA_VERSION,
+        behavior,
+        refs,
+        probe: binding.probe ?? null,
+      }),
+    )
+    .digest("hex")
+    .slice(0, 20);
+}
+
+function readHelpers(): string {
+  return `
+  const __refs = __DATA.refs;
+  const __observations = __DATA.observations;
+  function __elements(ref) {
+    return document.querySelectorAll(__refs[ref] || "__missing_ref__");
+  }
+  function __one(ref) {
+    return __elements(ref)[0] || null;
+  }
+  function __visible(el) {
+    if (!el) return false;
+    const style = getComputedStyle(el);
+    return el.getClientRects().length > 0 && style.display !== "none" && style.visibility !== "hidden";
+  }
+  function __read(o) {
+    const els = __elements(o.ref);
+    const el = els[0] || null;
+    if (o.read === "count") return els.length;
+    if (o.read === "exists") return Boolean(el);
+    if (o.read === "visible") return __visible(el);
+    if (!el) return null;
+    if (o.read === "text") return (el.textContent || "").trim();
+    if (o.read === "attr") return o.name ? el.getAttribute(o.name) : null;
+    if (o.read === "style") {
+      return o.name ? getComputedStyle(el).getPropertyValue(o.name).trim() : null;
+    }
+    return null;
+  }
+  function __key(o) {
+    return o.read + ":" + o.ref + ":" + (o.name || "");
+  }
+  function __readAll() {
+    const out = {};
+    for (const observation of __observations) {
+      out[__key(observation)] = __read(observation);
+    }
+    return out;
+  }
+  `;
+}
+
+/**
+ * One generated evaluator. It is created by the verifier, never by the
+ * executor, so relation literals and comparisons have a single source.
+ */
+function relationEvaluator(): string {
+  return `
+  function __operand(operand, current) {
+    if (operand && Object.prototype.hasOwnProperty.call(operand, "literal")) {
+      if (operand.source !== "user") {
+        return { ok: false, kind: "spec", reason: "non-user literal" };
+      }
+      return { ok: true, value: operand.literal };
+    }
+    const key = __key(operand);
+    if (!Object.prototype.hasOwnProperty.call(current, key) || current[key] === undefined) {
+      return { ok: false, kind: "binding", reason: "unreadable " + key };
+    }
+    return { ok: true, value: current[key] };
+  }
+  function __relation(relation, current, baseline) {
+    if (relation.op === "changed" || relation.op === "unchanged") {
+      const key = __key(relation.left);
+      if (!Object.prototype.hasOwnProperty.call(current, key) || !Object.prototype.hasOwnProperty.call(baseline, key)) {
+        return { ok: false, kind: "binding", reason: "missing baseline " + key };
+      }
+      const changed = current[key] !== baseline[key];
+      if (relation.op === "changed") {
+        return changed
+          ? { ok: true, kind: "effect", reason: key + " changed" }
+          : { ok: false, kind: "effect", reason: key + " did not change" };
+      }
+      return !changed
+        ? { ok: true, kind: "relation", reason: key + " unchanged" }
+        : { ok: false, kind: "relation", reason: key + " changed" };
+    }
+    const left = __operand(relation.left, current);
+    if (!left.ok) return left;
+    const right = relation.right ? __operand(relation.right, current) : null;
+    if (!right) return { ok: false, kind: "spec", reason: "missing right operand" };
+    if (!right.ok) return right;
+    let ok = false;
+    if (relation.op === "eq") ok = left.value === right.value;
+    else if (relation.op === "ne") ok = left.value !== right.value;
+    else if (relation.op === "gt") ok = Number(left.value) > Number(right.value);
+    else if (relation.op === "lt") ok = Number(left.value) < Number(right.value);
+    return ok
+      ? { ok: true, kind: "relation", reason: __key(relation.left) + " " + relation.op + " ok" }
+      : {
+          ok: false,
+          kind: "relation",
+          reason: __key(relation.left) + " expected " + relation.op + " " + String(right.value) + " got " + String(left.value),
+        };
+  }
+  `;
+}
+
+function dataScript(
+  binding: SpecBinding,
+  observations: SpecObservation[],
+): string {
+  return `const __DATA = ${JSON.stringify({
+    refs: Object.fromEntries(
+      Object.entries(binding.refs).map(([ref, value]) => [ref, value.locator]),
+    ),
+    observations,
+  })};`;
+}
+
+function l1Script(binding: SpecBinding, refs: string[]): string {
+  const items = refs.map((ref) => ({
+    ref,
+    locator: binding.refs[ref]?.locator ?? "",
+    cardinality: binding.refs[ref]?.cardinality,
+  }));
+  return `(() => {
+    const items = ${JSON.stringify(items)};
+    for (const item of items) {
+      if (!item.locator) return "FAIL:binding:" + item.ref + " has no locator";
+      const count = document.querySelectorAll(item.locator).length;
+      const expected = item.cardinality;
+      if (expected === undefined ? count === 0 : count !== expected) {
+        return "FAIL:binding:" + item.ref + " expected " + (expected === undefined ? ">0" : expected) + " got " + count;
+      }
+    }
+    return "PASS";
+  })()`;
+}
+
+function baselineScript(
+  binding: SpecBinding,
+  observations: SpecObservation[],
+  given: SpecRelation[],
+  then: SpecRelation[],
+): string {
+  return `(() => {
+    ${dataScript(binding, observations)}
+    ${readHelpers()}
+    ${relationEvaluator()}
+    const baseline = __readAll();
+    window.__specBaseline = baseline;
+    for (const relation of ${JSON.stringify(given)}) {
+      const result = __relation(relation, baseline, baseline);
+      if (!result.ok) return "FAIL:" + result.kind + ":" + result.reason;
+    }
+    const thenRelations = ${JSON.stringify(then)};
+    const staticThen = thenRelations.filter((relation) => relation.op !== "changed" && relation.op !== "unchanged");
+    if (
+      thenRelations.length > 0 &&
+      staticThen.length === thenRelations.length &&
+      staticThen.every((relation) => __relation(relation, baseline, baseline).ok)
+    ) {
+      return "FAIL:harness:vacuous check; every expectation is already true before the action";
+    }
+    return "PASS";
+  })()`;
+}
+
+function afterScript(
+  binding: SpecBinding,
+  observations: SpecObservation[],
+  then: SpecRelation[],
+): string {
+  return `(() => {
+    ${dataScript(binding, observations)}
+    ${readHelpers()}
+    ${relationEvaluator()}
+    const baseline = window.__specBaseline;
+    if (!baseline) return "FAIL:harness:baseline was not captured";
+    const current = __readAll();
+    for (const relation of ${JSON.stringify(then)}) {
+      const result = __relation(relation, current, baseline);
+      if (!result.ok) return "FAIL:" + result.kind + ":" + result.reason;
+    }
+    return "PASS";
+  })()`;
+}
+
+function actionSteps(binding: SpecBinding, behavior: SpecBehavior): BrowserCheckStep[] {
+  const steps: BrowserCheckStep[] = [];
+  for (const action of behavior.when) {
+    const selector = binding.refs[action.ref]?.locator;
+    if (!selector) throw new Error(`Spec action ref is not bound: ${action.ref}`);
+    if (action.do === "click") {
+      steps.push({ action: "click", selector });
+    } else if (action.do === "fill") {
+      steps.push({ action: "fill", selector, value: action.value ?? "" });
+    } else if (action.do === "press") {
+      steps.push({
+        action: "press",
+        selector,
+        key: action.keys?.[0] ?? action.value ?? "Enter",
+      });
+    } else {
+      steps.push({
+        action: "eval",
+        value: `(() => { const el = document.querySelector(${JSON.stringify(
+          selector,
+        )}); if (!el) return "MISSING"; el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 })); return "OK"; })()`,
+        expectText: "OK",
+      });
+    }
+  }
+  return steps;
+}
+
+export function compileSpec(
+  spec: Spec,
+  binding: SpecBinding,
+  behaviorId: string,
+): SpecScenario {
+  const behavior = behaviorFor(spec, behaviorId);
+  const refs = usedRefs(behavior);
+  const observations = [
+    ...new Map(
+      [...behavior.given, ...behavior.then]
+        .flatMap(relationObservations)
+        .map((observation) => [observationKey(observation), observation]),
+    ).values(),
+  ];
+  const steps: BrowserCheckStep[] = [
+    { action: "eval", value: l1Script(binding, refs), expectText: "PASS" },
+  ];
+  if (behavior.given.length > 0 || behavior.then.length > 0) {
+    steps.push({
+      action: "eval",
+      value: baselineScript(binding, observations, behavior.given, behavior.then),
+      expectText: "PASS",
+    });
+  }
+  steps.push(...actionSteps(binding, behavior));
+  if (behavior.then.length > 0) {
+    steps.push({
+      action: "eval",
+      value: afterScript(binding, observations, behavior.then),
+      expectText: "PASS",
+    });
+  }
+  return {
+    behaviorId,
+    hash: specScenarioHash(spec, binding, behaviorId),
+    steps,
+  };
+}
+
+function failureKind(detail: string): "binding" | "harness" | "spec" | "effect" | "relation" | null {
+  const match = detail.match(/FAIL:(binding|harness|spec|effect|relation):/);
+  return match ? (match[1] as "binding" | "harness" | "spec" | "effect" | "relation") : null;
+}
+
+export interface VerifySpecOptions {
+  spec: Spec;
+  binding: SpecBinding;
+  behaviorId: string;
+  projectId?: string;
+  rootPath?: string;
+  path?: string;
+  url?: string;
+  signal?: AbortSignal;
+}
+
+export async function verifySpec(options: VerifySpecOptions): Promise<SpecVerdict> {
+  const behavior = behaviorFor(options.spec, options.behaviorId);
+  const scenario = compileSpec(options.spec, options.binding, options.behaviorId);
+  if (options.binding.specRev !== options.spec.rev) {
+    return {
+      scenario,
+      status: "fail",
+      layer: "C",
+      blame: "spec",
+      evidence: [
+        `Binding specRev ${options.binding.specRev} does not match spec rev ${options.spec.rev}.`,
+      ],
+      fingerprint: scenario.hash,
+    };
+  }
+  const result = await runBrowserCheck(
+    options.projectId ?? "spec-verify",
+    options.rootPath ?? process.cwd(),
+    {
+      path: options.path ?? "index.html",
+      url: options.url,
+      steps: scenario.steps,
+      signal: options.signal,
+    },
+  );
+  const evidence = [
+    result.summary,
+    ...result.steps.map(
+      (step) =>
+        `${step.ok ? "PASS" : "FAIL"} #${step.index} ${step.action}: ${step.detail}`,
+    ),
+    ...result.pageErrors.map((error) => `Page error: ${error}`),
+    ...result.consoleErrors.map((error) => `Console error: ${error}`),
+  ];
+  if (result.pageErrors.length > 0 || result.consoleErrors.length > 0) {
+    return {
+      scenario,
+      status: "fail",
+      layer: "L0",
+      blame: "app",
+      evidence,
+      fingerprint: scenario.hash,
+    };
+  }
+  const l1 = result.steps[0];
+  if (!l1?.ok) {
+    return {
+      scenario,
+      status: "fail",
+      layer: "L1",
+      blame: "binding",
+      evidence,
+      fingerprint: scenario.hash,
+    };
+  }
+  if (behavior.then.length === 0) {
+    return {
+      scenario,
+      status: "observed",
+      layer: "L3",
+      blame: "none",
+      evidence,
+      fingerprint: scenario.hash,
+    };
+  }
+  const baseline = result.steps[1];
+  if (baseline && !baseline.ok) {
+    const kind = failureKind(baseline.detail);
+    if (kind === "harness") {
+      return { scenario, status: "fail", layer: "C", blame: "harness", evidence, fingerprint: scenario.hash };
+    }
+    if (kind === "spec") {
+      return { scenario, status: "fail", layer: "C", blame: "spec", evidence, fingerprint: scenario.hash };
+    }
+    if (kind === "binding") {
+      return { scenario, status: "fail", layer: "L1", blame: "binding", evidence, fingerprint: scenario.hash };
+    }
+    return { scenario, status: "fail", layer: "L2", blame: "app", evidence, fingerprint: scenario.hash };
+  }
+  const after = result.steps[result.steps.length - 1];
+  if (!after?.ok) {
+    const kind = failureKind(after.detail);
+    if (kind === "effect") {
+      return { scenario, status: "fail", layer: "L2", blame: "app", evidence, fingerprint: scenario.hash };
+    }
+    if (kind === "relation") {
+      return { scenario, status: "fail", layer: "L3", blame: "app", evidence, fingerprint: scenario.hash };
+    }
+    if (kind === "binding") {
+      return { scenario, status: "fail", layer: "L1", blame: "binding", evidence, fingerprint: scenario.hash };
+    }
+    if (kind === "harness") {
+      return { scenario, status: "fail", layer: "C", blame: "harness", evidence, fingerprint: scenario.hash };
+    }
+    if (kind === "spec") {
+      return { scenario, status: "fail", layer: "C", blame: "spec", evidence, fingerprint: scenario.hash };
+    }
+    return { scenario, status: "fail", layer: "L3", blame: "app", evidence, fingerprint: scenario.hash };
+  }
+  return {
+    scenario,
+    status: "pass",
+    layer: "L3",
+    blame: "none",
+    evidence,
+    fingerprint: scenario.hash,
+  };
+}
