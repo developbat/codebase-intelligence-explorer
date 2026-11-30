@@ -142,6 +142,7 @@ import type {
 import type { Spec, SpecBinding, SpecCoverageSummary } from "../../../shared/spec";
 import { compactSpec } from "./specPlanner";
 import { verifySpec, verifySpecAll } from "./specVerify";
+import { specCoverage as buildSpecCoverage } from "./specCoverage";
 import { AGENT_TOOL_GROUPS } from "../../../shared/intent";
 import { pickAlternateAgentModel } from "./agents";
 import { getPrompt, renderPrompt } from "./prompts";
@@ -4729,6 +4730,21 @@ export async function runAgentTask(
       : "";
   const toolGroups = resolveToolGroups(options.intent, instruction, workspaceMode);
   if (options.spec && !toolGroups.includes("verify")) toolGroups.push("verify");
+  const checklistIds = options.checklist?.map((item) => item.id) ?? [];
+  const coveragePlan =
+    options.spec && checklistIds.length > 0
+      ? buildSpecCoverage(options.spec, checklistIds)
+      : undefined;
+  const specCoversAll = Boolean(
+    coveragePlan &&
+      coveragePlan.missing.length === 0 &&
+      checklistIds.length > 0 &&
+      options.specBinding,
+  );
+  if (specCoversAll) {
+    const browserIndex = toolGroups.indexOf("browser");
+    if (browserIndex >= 0) toolGroups.splice(browserIndex, 1);
+  }
   if (
     workspaceMode === "build" &&
     latestProjectPlan &&
@@ -4742,7 +4758,7 @@ export async function runAgentTask(
   if (options.forceWrite === true && !toolGroups.includes("edit")) {
     toolGroups.push("edit");
   }
-  if (actionPlan.needsBrowser && !toolGroups.includes("browser")) {
+  if (actionPlan.needsBrowser && !specCoversAll && !toolGroups.includes("browser")) {
     toolGroups.push("browser");
   }
   if (actionPlan.needsCommand && !toolGroups.includes("command")) {
@@ -4757,7 +4773,7 @@ export async function runAgentTask(
     const allowed = new Set<AgentToolGroup>(["core", "browser", "command", "document"]);
     toolGroups.splice(0, toolGroups.length, ...toolGroups.filter((group) => allowed.has(group)));
   }
-  if (options.microEdit === true) {
+  if (options.microEdit === true && !specCoversAll) {
     toolGroups.splice(0, toolGroups.length, "edit", "browser");
   }
   const suggestedTools = suggestToolsForInstruction(actionPlanSource, toolGroups, 8);
@@ -4987,7 +5003,7 @@ export async function runAgentTask(
         : "\n\nThis is a micro edit. After the smallest exact edit, call finish immediately. Do not call browser_check: the server runs a deterministic real-page smoke check (page load, console errors, interaction) after your edit. Only run a saved scenario if the task explicitly names one."
       : "") +
     (options.spec
-      ? `\n\nPlanner verification spec (authoritative; the executor must not edit it or add expectations):\n${compactSpec(options.spec)}\nUse verify_spec for the behaviors covered by this spec; browser_check remains valid for behaviors it does not cover. Required call shape: {"action":"verify_spec","args":{"behaviorId":"b1","binding":{"specRev":1,"refs":{"Hint":{"locator":"#hint","cardinality":1}}}}}. Do not put specRev/refs at the top level. If the verdict blames binding, fix the binding; if it blames app, fix the code; if it is observed, report that behavior as observed.${options.specBinding ? ` Pre-bound binding (use this exact fixture binding): ${JSON.stringify(options.specBinding)}` : ""}`
+      ? `\n\nPlanner verification spec (authoritative; the executor must not edit it or add expectations):\n${compactSpec(options.spec)}\nUse verify_spec for the behaviors covered by this spec; browser_check remains valid for behaviors it does not cover. Required call shape: {"action":"verify_spec","args":{"behaviorId":"b1","binding":{"specRev":1,"refs":{"Hint":{"locator":"#hint","cardinality":1}}}}}. Do not put specRev/refs at the top level. If the verdict blames binding, fix the binding; if it blames app, fix the code; if it is observed, report that behavior as observed.${options.specBinding ? ` Pre-bound binding (use this exact fixture binding): ${JSON.stringify(options.specBinding)}` : ""}${specCoversAll ? "\nAll checklist items are covered by core spec behaviors. Do not call browser_check or verify_spec manually; make the edits and finish. The server runs verify_spec coverage automatically." : coveragePlan ? `\nSpec-covered checklist items: ${Object.keys(coveragePlan.covered).join(", ") || "none"}; missing: ${coveragePlan.missing.join(", ") || "none"}. Use verify_spec for covered items; browser_check remains required for missing items.` : ""}`
       : "");
   log(
     "info",
@@ -6636,6 +6652,7 @@ export async function runAgentTask(
         projectHasHtml &&
         uiFilesChanged &&
         !explainedNoCheck &&
+        !specCoverage?.complete &&
         options.microEdit !== true &&
         realBrowserChecks + realScenarioRuns === 0 &&
         modelTurns >= 2
@@ -6666,6 +6683,7 @@ export async function runAgentTask(
         !mappedChangeVerified &&
         verifyNudges < 2 &&
         uiFilesChanged &&
+        !specCoverage?.complete &&
         !steps.some((step) => step.action === "game_check" && step.ok) &&
         realCheckAssertions === 0 &&
         !explainedNoCheck
@@ -6811,6 +6829,7 @@ export async function runAgentTask(
       if (
         !readOnlyMode &&
         browserCheckCalls === 0 &&
+        !specCoverage?.complete &&
         changedFiles.some((file) => /\.(?:html?|css|scss|sass|less|jsx|tsx|vue|svelte)$/i.test(file))
       ) {
         summary += "\n\n**UI check:** browser_check was not run for the changed interface.";
@@ -7820,6 +7839,11 @@ export async function runAgentTask(
         ok = result.ok;
         if (ok && !scenarioSynthetic) verificationPassed = true;
       } else if (action === "browser_check") {
+        if (specCoversAll) {
+          throw new Error(
+            "All checklist items are covered by core spec behaviors. Do not call browser_check; finish and the server will run verify_spec coverage automatically.",
+          );
+        }
         const browserPath = typeof args.path === "string" ? args.path : "index.html";
         // Validate and normalize before consuming the per-task browser budget.
         // A bad step shape is a retryable argument error, not a spent check.
