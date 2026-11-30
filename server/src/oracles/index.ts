@@ -36,6 +36,11 @@ export const ORACLES: OracleDefinition[] = [
     version: 1,
     description: "Check that one move is legal for a square in a FEN position.",
   },
+  {
+    name: "minesweeper.probeShape",
+    version: 1,
+    description: "Validate a stage-1 Minesweeper probe: 9x9 board and cell arrays.",
+  },
 ];
 
 export interface OracleRun {
@@ -66,6 +71,15 @@ export function runOracle(name: string, input: unknown): OracleRun {
   if (name === "minesweeper.hasOpenedMine") {
     const result = minesweeperIsWon(record as unknown as Parameters<typeof minesweeperIsWon>[0]);
     return { name, version: definition.version, ok: !result.openedMine, result };
+  }
+  if (name === "minesweeper.probeShape") {
+    const result = minesweeperIsWon(record as unknown as Parameters<typeof minesweeperIsWon>[0]);
+    return {
+      name,
+      version: definition.version,
+      ok: record.width === 9 && record.height === 9 && result.totalSafe >= 0,
+      result: { width: record.width, height: record.height, ...result },
+    };
   }
   const result = chessLegalMoves(String(record.fen ?? ""), String(record.square ?? ""));
   if (name === "chess.hasLegalMove") {
