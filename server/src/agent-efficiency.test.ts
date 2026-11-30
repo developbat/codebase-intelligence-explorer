@@ -1344,7 +1344,7 @@ test("small builds collapse plan tasks into one build session with a checklist",
   const collapsed = collapseToBuildSession(queue, analysis, queue.goal);
   assert.equal(collapsed.tasks.length, 1);
   assert.equal(collapsed.tasks[0].buildSession, true);
-  assert.equal(collapsed.tasks[0].stepBudget, 20);
+  assert.equal(collapsed.tasks[0].stepBudget, 24);
   assert.equal(collapsed.tasks[0].checklist?.length, 3);
   assert.match(collapsed.tasks[0].detail, /Movement/);
   assert.match(collapsed.tasks[0].detail, /ONE build session/);

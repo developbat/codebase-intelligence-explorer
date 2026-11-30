@@ -3157,7 +3157,7 @@ export function collapseToBuildSession(
     preserve: intent?.preserve,
     evidence: evidence.length > 0 ? evidence : undefined,
     owns: owns.length > 0 ? owns : undefined,
-    stepBudget: 20,
+    stepBudget: 24,
     dependsOn: [],
     attempts: 0,
     changedFiles: [],

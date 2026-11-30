@@ -4328,6 +4328,7 @@ export async function runAgentTask(
   const steps: AiAgentStep[] = [];
   const changedFiles: string[] = [];
   const ranCommands: string[] = [];
+  const commandLimit = options.buildSession === true ? 12 : AGENT_MAX_COMMANDS;
   const failedCommands = new Map<string, number>();
   const logs: AiAgentLogEntry[] = [];
   let logCounter = 0;
@@ -4752,8 +4753,7 @@ export async function runAgentTask(
       coveragePlan.missing.length === 0 &&
       checklistIds.length > 0 &&
       options.specBinding &&
-      uiRequested &&
-      !specHasOracle,
+      uiRequested,
   );
   const browserRequiredItems =
     projectHasHtml && uiRequested
@@ -8567,7 +8567,9 @@ export async function runAgentTask(
         log("success", "File formatted", formatted.filePath);
         ok = true;
       } else if (action === "run_command") {
-        if (ranCommands.length >= AGENT_MAX_COMMANDS) throw new Error(`Command limit reached (${AGENT_MAX_COMMANDS}).`);
+        if (ranCommands.length >= commandLimit) {
+          throw new Error(`Command limit reached (${commandLimit}).`);
+        }
         const command = String(args.command ?? "").trim();
         if (!command) throw new Error("A command is required.");
         if (isBlockedAgentCommand(command)) {
@@ -8632,9 +8634,9 @@ export async function runAgentTask(
           verificationPassed = true;
         }
       } else if (action === "run_background") {
-        if (ranCommands.length >= AGENT_MAX_COMMANDS) {
+        if (ranCommands.length >= commandLimit) {
           throw new Error(
-            `Command limit reached (${AGENT_MAX_COMMANDS}). Stop a background job or finish with the evidence you already have.`,
+            `Command limit reached (${commandLimit}). Stop a background job or finish with the evidence you already have.`,
           );
         }
         const command = String(args.command ?? "").trim();
