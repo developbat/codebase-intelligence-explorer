@@ -165,3 +165,18 @@ test("a planner spec with covers and real relations is accepted", () => {
   });
   assert.equal(accepted?.behaviors.length, 1);
 });
+
+test("a behavior keeps more than twenty checklist covers", () => {
+  const covers = Array.from({ length: 30 }, (_, index) => `task-${index + 1}`);
+  const spec = parseSpec({
+    behaviors: [
+      {
+        text: "Large checklist",
+        covers,
+        when: [{ do: "click", ref: "Cell" }],
+        then: [{ op: "changed", left: { read: "attr", ref: "Cell", name: "class" } }],
+      },
+    ],
+  });
+  assert.equal(spec?.behaviors[0]?.covers?.length, 30);
+});
