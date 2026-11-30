@@ -83,3 +83,36 @@ test("the binder stays all-or-nothing when a ref is ambiguous", async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("the binder falls back to a unique tag or class", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "spec-binder-"));
+  try {
+    await writeFile(
+      path.join(root, "index.html"),
+      '<h1 class="headline">Başlık</h1>\n<p class="hint">Hazır</p>\n',
+    );
+    const tagSpec = spec();
+    tagSpec.behaviors[0]!.to = [
+      {
+        op: "eq",
+        left: { read: "text", ref: "H1" },
+        right: { literal: "Başlık", source: "user" },
+      },
+    ];
+    const tag = await bindSpecFromProject({ rootPath: root, files: ["index.html"] }, tagSpec);
+    assert.deepEqual(tag.binding?.refs.H1, { locator: "h1", cardinality: 1 });
+
+    const classSpec = spec();
+    classSpec.behaviors[0]!.to = [
+      {
+        op: "eq",
+        left: { read: "text", ref: "hint" },
+        right: { literal: "Hazır", source: "user" },
+      },
+    ];
+    const klass = await bindSpecFromProject({ rootPath: root, files: ["index.html"] }, classSpec);
+    assert.deepEqual(klass.binding?.refs.hint, { locator: ".hint", cardinality: 1 });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

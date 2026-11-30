@@ -35,6 +35,7 @@ import {
 import { intentNeedsConfirmation, isContinuationInstruction } from "./intent";
 import { loadSpecFile, parseSpec, planVerificationSpec, SPEC_PLANNER_RULES } from "./specPlanner";
 import { bindSpecFromProject } from "./specBinder";
+import { checklistForGoal } from "./goalAtoms";
 import type { Spec, SpecBinding } from "../../../shared/spec";
 import { behaviorRelations } from "../../../shared/spec";
 import { ensureDevServerForRequest } from "../processes";
@@ -1084,7 +1085,11 @@ export async function planProjectTasks(
     const specResult = await planVerificationSpec(analysis, goal, options.intent, {
       language: options.language,
       signal: options.signal,
-      checklist: tasks.map((task) => ({ id: task.id, title: task.title })),
+      checklist: checklistForGoal(tasks, goal).map(({ id, title, acceptance }) => ({
+        id,
+        title,
+        acceptance,
+      })),
     }).catch(() => null);
     if (specResult?.spec) {
       plannedSpec = specResult.spec;
@@ -3095,11 +3100,7 @@ export function collapseToBuildSession(
       .split(/\r?\n/)
       .map((line) => line.replace(/^#+\s*/, "").trim())
       .find(Boolean) ?? "Build the requested project";
-  const checklist = tasks.map((task) => ({
-    id: task.id,
-    title: task.title,
-    acceptance: task.acceptance ?? "The behavior works and is verified.",
-  }));
+  const checklist = checklistForGoal(tasks, goal);
   const evidence = [
     ...new Set(tasks.flatMap((task) => task.evidence ?? [])),
   ] as IntentEvidenceKind[];
@@ -3752,7 +3753,11 @@ export async function runProjectLoop(
           const specResult = await planVerificationSpec(analysis, goal, intent, {
             language: options.language,
             signal,
-            checklist: queue.tasks.map((task) => ({ id: task.id, title: task.title })),
+            checklist: checklistForGoal(queue.tasks, goal).map(({ id, title, acceptance }) => ({
+              id,
+              title,
+              acceptance,
+            })),
           }).catch(() => null);
           if (specResult?.spec) queue.spec = specResult.spec;
         }
@@ -3945,7 +3950,8 @@ export async function runProjectLoop(
     !queue.tasks.some((task) => (task.changedFiles?.length ?? 0) > 0) &&
     isSmallProjectForBuildSession(analysis)
   ) {
-    const before = queue.tasks.length;
+    const beforeTasks = queue.tasks.length;
+    const beforeItems = checklistForGoal(queue.tasks, goal).length;
     const collapsed = collapseToBuildSession(queue, analysis, goal, intent, verification);
     if (collapsed.tasks.length === 1 && collapsed.tasks[0]?.buildSession) {
       queue = await saveQueue(analysis.rootPath, collapsed);
@@ -3956,13 +3962,13 @@ export async function runProjectLoop(
           at: nowIso(),
           level: "info",
           label: "Build session",
-          detail: `${before} checklist items → 1 agent session · 20 turns · one end-to-end verify`,
+          detail: `${beforeItems} checklist items (${beforeTasks} plan tasks) → 1 agent session · 20 turns · one end-to-end verify`,
         },
       });
       await appendTaskContext(
         analysis.rootPath,
         "Build session",
-        `${before} plan tasks were merged into one build session to avoid one agent session per behavior. Checklist:
+        `${beforeTasks} plan tasks were merged into one build session; the user's explicit clauses became ${beforeItems} checklist items. Checklist:
 ${collapsed.tasks[0].checklist
           ?.map((item) => `- ${item.title}`)
           .join("\n")}`,

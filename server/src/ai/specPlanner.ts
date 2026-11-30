@@ -18,6 +18,7 @@ import type { AiTokenUsage } from "../../../shared/ai";
 import type { SpecBinding } from "../../../shared/spec";
 import { chat, type NativeToolDefinition } from "./providers";
 import { resolveAgentRole } from "./settings";
+import { buildSpecSkeleton, mergeSpecSkeletons } from "./specSkeleton";
 import { recordUsage } from "./usage";
 
 export const SPEC_PLANNER_RULES = `IMPORTANT: when spec verification is enabled, the top-level JSON object must contain a "spec" field in addition to "tasks". A reply without "spec" is invalid.
@@ -360,11 +361,24 @@ export async function planVerificationSpec(
   options: {
     language?: string;
     signal?: AbortSignal;
-    checklist?: Array<{ id: string; title: string }>;
+    checklist?: Array<{ id: string; title: string; acceptance?: string }>;
   } = {},
 ): Promise<{ spec: Spec; tokenUsage?: AiTokenUsage } | null> {
+  const checklist = options.checklist ?? [];
+  const skeleton =
+    checklist.length > 0
+      ? buildSpecSkeleton(
+          checklist.map((item) => ({
+            id: item.id,
+            title: item.title,
+            acceptance: item.acceptance ?? "",
+          })),
+        )
+      : null;
+  const skeletonResult =
+    skeleton && skeleton.spec.behaviors.length > 0 ? { spec: skeleton.spec } : null;
   const config = await resolveAgentRole("main").catch(() => null);
-  if (!config) return null;
+  if (!config) return skeletonResult;
   const intentFacts = intent
     ? [
         `Understanding: ${intent.understanding}`,
@@ -392,9 +406,11 @@ export async function planVerificationSpec(
         `Language: ${options.language ?? intent?.language ?? "en"}`,
         `User goal:\n${goal.trim()}`,
         intentFacts,
-        options.checklist?.length
-          ? `Checklist items (cover each id with exactly one core behavior):\n${options.checklist
-              .map((item) => `- ${item.id}: ${item.title}`)
+        checklist.length
+          ? `Checklist items (cover each id with exactly one core behavior):\n${checklist
+              .map((item) =>
+                `- ${item.id}: ${item.title}${item.acceptance ? ` (acceptance: ${item.acceptance.slice(0, 240)})` : ""}`,
+              )
               .join("\n")}`
           : "",
       ]
@@ -425,7 +441,7 @@ export async function planVerificationSpec(
       onUsage: addTokens,
     });
   } catch {
-    return null;
+    return skeletonResult;
   }
   const normalize = (value: unknown): { usable?: Spec; errors: string[] } => {
     const parsed = parseSpec(
@@ -475,11 +491,21 @@ Fix only these issues and call emit_spec again. Set covers to the checklist item
       );
       result = normalize(extractJson(corrected));
     } catch {
-      return null;
+      return skeletonResult;
     }
   }
-  if (!result.usable || result.errors.length > 0) return null;
-  const usable = result.usable;
+  if (!result.usable || result.errors.length > 0) return skeletonResult;
+  const usable =
+    skeleton && skeleton.spec.behaviors.length > 0
+      ? mergeSpecSkeletons(
+          skeleton.spec,
+          result.usable,
+          checklist.map((item) => item.id),
+        )
+      : result.usable;
+  if (lintSpec(usable, { requireCovers: checklist.length > 0 }).length > 0) {
+    return skeletonResult;
+  }
   if (tokenUsage) {
     await recordUsage({
       projectId: analysis.id,

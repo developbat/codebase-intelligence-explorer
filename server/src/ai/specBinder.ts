@@ -65,6 +65,8 @@ export async function bindSpecFromProject(
   const files = project.files.filter((file) => MARKUP_EXTENSIONS.test(file)).slice(0, MAX_FILES);
   const dataRefCounts = new Map<string, number>();
   const idCounts = new Map<string, number>();
+  const classCounts = new Map<string, number>();
+  const tagCounts = new Map<string, number>();
   const evidence: string[] = [];
   for (const file of files) {
     const absolute = path.join(project.rootPath, file);
@@ -75,6 +77,15 @@ export async function bindSpecFromProject(
     }
     for (const [name, count] of countMatches(source, /\bid\s*=\s*["']([^"']+)["']/g)) {
       idCounts.set(name, (idCounts.get(name) ?? 0) + count);
+    }
+    for (const match of source.matchAll(/\bclass(?:Name)?\s*=\s*["']([^"']+)["']/g)) {
+      for (const name of (match[1] ?? "").split(/\s+/).filter(Boolean)) {
+        classCounts.set(name, (classCounts.get(name) ?? 0) + 1);
+      }
+    }
+    for (const match of source.matchAll(/<([a-z][a-z0-9-]*)\b/gi)) {
+      const name = (match[1] ?? "").toLowerCase();
+      tagCounts.set(name, (tagCounts.get(name) ?? 0) + 1);
     }
   }
   const resolved: Record<string, { locator: string; cardinality: number }> = {};
@@ -92,9 +103,32 @@ export async function bindSpecFromProject(
       evidence.push(`${ref} → #${ref} (unique id)`);
       continue;
     }
+    const classCount = classCounts.get(ref) ?? 0;
+    if (classCount === 1) {
+      resolved[ref] = { locator: `.${ref}`, cardinality: 1 };
+      evidence.push(`${ref} → .${ref} (unique class)`);
+      continue;
+    }
+    const tagName = ref.toLowerCase();
+    const tagCount = tagCounts.get(tagName) ?? 0;
+    if (tagCount === 1) {
+      resolved[ref] = { locator: tagName, cardinality: 1 };
+      evidence.push(`${ref} → ${tagName} (unique tag)`);
+      continue;
+    }
     unresolved.push(ref);
     evidence.push(
-      `${ref} → unresolved (${dataRefCount > 1 ? "duplicate data-ref" : idCount > 1 ? "duplicate id" : "no data-ref or id"})`,
+      `${ref} → unresolved (${
+        dataRefCount > 1
+          ? "duplicate data-ref"
+          : idCount > 1
+            ? "duplicate id"
+            : classCount > 1
+              ? "duplicate class"
+              : tagCount > 1
+                ? "duplicate tag"
+                : "no data-ref, id, class or tag"
+      })`,
     );
   }
   if (unresolved.length > 0) {
