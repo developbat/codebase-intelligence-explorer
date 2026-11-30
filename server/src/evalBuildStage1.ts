@@ -59,6 +59,16 @@ const COVERS = [
   "task-5-g1",
   "task-5-g2",
   "task-6",
+  "task-cov-1",
+  "task-cov-2",
+  "task-cov-3",
+  "task-cov-4",
+  "task-cov-5",
+  "task-cov-6",
+  "task-cov-7",
+  "task-cov-8",
+  "task-cov-8-g1",
+  "task-cov-8-g2",
 ];
 const SPEC = {
   spec: {

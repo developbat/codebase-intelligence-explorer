@@ -9487,6 +9487,41 @@ export async function runAgentTask(
     }
   }
 
+  if (
+    stoppedReason !== "finished" &&
+    changedFiles.length > 0 &&
+    options.spec &&
+    options.specBinding &&
+    options.checklist &&
+    options.checklist.length > 0
+  ) {
+    const coverage = await verifySpecAll({
+      spec: options.spec,
+      binding: options.specBinding,
+      checklistIds: options.checklist.map((item) => item.id),
+      projectId: analysis.id,
+      rootPath: analysis.rootPath,
+      path: "index.html",
+      // The run signal is often already aborted at a budget stop; verification
+      // must still get a chance to prove the files that were written.
+      signal: signal?.aborted ? undefined : signal,
+    }).catch(() => null);
+    if (coverage) {
+      specCoverage = coverage.summary;
+      log(
+        "info",
+        "Spec coverage at stop",
+        `${coverage.summary.items.filter((item) => item.status === "pass").length}/${coverage.summary.items.length} pass · missing ${coverage.summary.missing.length}`,
+      );
+    }
+  }
+  const verifiedPartial =
+    stoppedReason !== "finished" &&
+    changedFiles.length > 0 &&
+    syntaxFailures.length === 0 &&
+    (realBrowserChecks > 0 ||
+      verificationPassed ||
+      specCoverage?.complete === true);
   return {
     instruction: instruction.trim(),
     summary,
@@ -9494,6 +9529,7 @@ export async function runAgentTask(
     changedFiles: [...new Set(changedFiles)],
     ranCommands: [...new Set(ranCommands)],
     stoppedReason,
+    verifiedPartial,
     finishStatus,
     finishOutcome,
     error: errorMessage,

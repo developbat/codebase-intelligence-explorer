@@ -733,6 +733,8 @@ export interface AiAgentResult {
   finishStatus?: "complete" | "partial" | "blocked";
   /** Structured change outcome from the finish call, when supplied. */
   finishOutcome?: "edited" | "already-present" | "verified";
+  /** The run stopped at a turn/token limit, but real verification passed. */
+  verifiedPartial?: boolean;
   error?: string;
   provider: string;
   model: string;

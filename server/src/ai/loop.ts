@@ -5204,6 +5204,14 @@ ${collapsed.tasks[0].checklist
           ? "failed"
           : "done";
     if (!constraintAudit.ok) status = "failed";
+    if (
+      result.changedFiles.length > 0 &&
+      (result.verifiedPartial ||
+        result.stoppedReason === "max_steps" ||
+        result.stoppedReason === "budget")
+    ) {
+      status = result.specCoverage?.complete ? "done" : "blocked";
+    }
     const specCoverageDone = specCoverageCompletesTask(task, result);
     if (specCoverageDone && constraintAudit.ok) status = "done";
     const requiredScenarioSatisfied =
@@ -5605,6 +5613,34 @@ ${collapsed.tasks[0].checklist
               ? "kept reading instead of editing"
               : "produced no file change";
       const latestTask = queue.tasks.find((item) => item.id === task.id) ?? task;
+      const hardStopWithWork =
+        (result.stoppedReason === "max_steps" || result.stoppedReason === "budget") &&
+        result.changedFiles.length > 0;
+      if ((result.verifiedPartial || hardStopWithWork) && result.changedFiles.length > 0) {
+        queue = markTask(queue, task.id, {
+          ...latestTask,
+          status: "blocked",
+          notes: [
+            latestTask.notes,
+            "Verified partial: real checks passed but the turn/token limit was reached. Automatic recovery was skipped to avoid an expensive repeat.",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        });
+        queue = await saveQueue(analysis.rootPath, queue);
+        emit({ type: "task", queue });
+        emit({
+          type: "log",
+          entry: {
+            id: `log-${Date.now()}-verified-partial`,
+            at: nowIso(),
+            level: "warn",
+            label: "Verified partial · no auto-retry",
+            detail: `${task.id}: ${result.stoppedReason} · ${result.changedFiles.length} file(s)`,
+          },
+        });
+        continue;
+      }
       const repairAttempts = latestTask.repairAttempts ?? 0;
       // A soft budget hit after code was written is not a reason to replay the
       // whole task: the files and changed-file evidence are already there. Keep
