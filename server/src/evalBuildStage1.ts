@@ -10,15 +10,23 @@ import { runBrowserCheck } from "./browserCheck";
 const exec = promisify(execFile);
 const API = process.env.CIE_API ?? "http://127.0.0.1:4317";
 const RUNS = Number(process.env.SHADOW_RUNS ?? 10);
+const STAGE = process.env.SHADOW_STAGE ?? "1";
 const STAMP = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
-const BASE = path.join(os.homedir(), "Desktop", "BAD", `build-stage1-${STAMP}`);
+const BASE = path.join(os.homedir(), "Desktop", "BAD", `build-stage${STAGE}-${STAMP}`);
 const TEMPLATE = path.join(os.homedir(), "Desktop", "BAD", "blank-build-template");
-const GOAL = [
-  "Minesweeper Aşama 1: boş projede yalnızca iskeleti kur.",
-  "9x9 tahta olsun; her hücre .cell sınıfında ve toplam 81 hücre olsun.",
-  "Gizli window.__cieProbe ekle; width=9, height=9, mineCells=[] ve openedCells=[] döndürsün.",
-  "Mayın, açma, bayrak, süre ve oyun mantığı bu aşamada yok.",
-].join("\n");
+const GOAL = STAGE === "2"
+  ? [
+      "Minesweeper Aşama 2: mevcut 9x9 iskelete mayın ve açma ekle.",
+      "10 mayın yerleştir; ilk tıklama her zaman güvenli olsun.",
+      "Bir hücreye tıklayınca hücre açılsın; komşu mayın yoksa flood fill çalışsın.",
+      "81 .cell ve gizli window.__cieProbe korunsun; probe gerçek mineCells ve openedCells alanlarını [row, col] çiftleri olarak döndürsün.",
+    ].join("\n")
+  : [
+      "Minesweeper Aşama 1: boş projede yalnızca iskeleti kur.",
+      "9x9 tahta olsun; her hücre .cell sınıfında ve toplam 81 hücre olsun.",
+      "Gizli window.__cieProbe ekle; width=9, height=9, mineCells=[] ve openedCells=[] döndürsün.",
+      "Mayın, açma, bayrak, süre ve oyun mantığı bu aşamada yok.",
+    ].join("\n");
 
 const COVERS = [
   "task-1",
@@ -36,6 +44,13 @@ const COVERS = [
   "task-2-g4",
   "task-3",
   "task-3-g1",
+  "task-4",
+  "task-4-g1",
+  "task-4-g2",
+  "task-5",
+  "task-5-g1",
+  "task-5-g2",
+  "task-6",
 ];
 const SPEC = {
   spec: {
@@ -62,15 +77,17 @@ const SPEC = {
       },
       {
         id: "b2",
-        text: "The hidden probe returns a 9x9 empty state",
+        text: STAGE === "2"
+          ? "The first click is safe and opens a cell"
+          : "The hidden probe returns a 9x9 empty state",
         tier: "core",
-        kind: "target",
+        kind: STAGE === "2" ? "interaction" : "target",
         covers: COVERS,
         given: [],
-        when: [],
+        when: STAGE === "2" ? [{ do: "click", ref: "Cell" }] : [],
         then: [],
         to: [],
-        oracle: { name: "minesweeper.probeShape" },
+        oracle: { name: STAGE === "2" ? "minesweeper.safeFirstClick" : "minesweeper.probeShape" },
         provenance: "derived",
       },
     ],
@@ -181,6 +198,17 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
             "(() => { const raw = window.__cieProbe; const p = typeof raw === 'function' ? raw() : raw; const ok = p && p.width === 9 && p.height === 9 && Array.isArray(p.mineCells) && p.mineCells.length === 0 && Array.isArray(p.openedCells) && p.openedCells.length === 0; return ok ? 'probe=ok' : 'probe=bad'; })()",
           expectText: "probe=ok",
         },
+        ...(STAGE === "2"
+          ? [
+              { action: "click" as const, selector: ".cell" },
+              {
+                action: "eval" as const,
+                value:
+                  "(() => { const raw = window.__cieProbe; const p = typeof raw === 'function' ? raw() : raw; const key = (c) => c[0] + ',' + c[1]; const mines = new Set((p.mineCells || []).map(key)); const safe = p && p.mineCells.length === 10 && p.openedCells.length > 0 && !p.openedCells.some((c) => mines.has(key(c))); return safe ? 'stage2=ok' : 'stage2=bad'; })()",
+                expectText: "stage2=ok",
+              },
+            ]
+          : []),
         {
           action: "eval",
           value: "document.body.innerText.includes('__cieProbe') ? 'visible=true' : 'visible=false'",
@@ -221,6 +249,21 @@ async function runOnce(run: number): Promise<RunResult> {
   };
   let text = await postStream(`${API}/api/projects/${analysis.id}/ai/loop/stream`, base);
   let events = parseEvents(text);
+  const clarify = events.find((event) => event.type === "clarify");
+  if (clarify) {
+    const options = Array.isArray(clarify.request?.options) ? clarify.request.options : [];
+    const chosen =
+      options.find((option: { instructionSuffix?: string }) =>
+        /9x9|array|row.*col|seed/i.test(option.instructionSuffix ?? ""),
+      ) ?? options[0];
+    const suffix = typeof chosen?.instructionSuffix === "string" ? ` ${chosen.instructionSuffix}` : "";
+    text = await postStream(`${API}/api/projects/${analysis.id}/ai/loop/stream`, {
+      ...base,
+      instruction: `${GOAL}${suffix}`,
+      clarified: true,
+    });
+    events = parseEvents(text);
+  }
   if (events.some((event) => event.type === "confirm")) {
     const intent = events.find((event) => event.type === "confirm")?.intent;
     text = await postStream(`${API}/api/projects/${analysis.id}/ai/loop/stream`, {

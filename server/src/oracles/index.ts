@@ -41,6 +41,11 @@ export const ORACLES: OracleDefinition[] = [
     version: 1,
     description: "Validate a stage-1 Minesweeper probe: 9x9 board and cell arrays.",
   },
+  {
+    name: "minesweeper.safeFirstClick",
+    version: 1,
+    description: "Validate 10 mines, an opened cell and no opened mine after the first click.",
+  },
 ];
 
 export interface OracleRun {
@@ -79,6 +84,28 @@ export function runOracle(name: string, input: unknown): OracleRun {
       version: definition.version,
       ok: record.width === 9 && record.height === 9 && result.totalSafe >= 0,
       result: { width: record.width, height: record.height, ...result },
+    };
+  }
+  if (name === "minesweeper.safeFirstClick") {
+    const result = minesweeperIsWon(record as unknown as Parameters<typeof minesweeperIsWon>[0]);
+    const mines = Array.isArray(record.mineCells) ? record.mineCells.length : 0;
+    const opened = Array.isArray(record.openedCells) ? record.openedCells.length : 0;
+    return {
+      name,
+      version: definition.version,
+      ok:
+        record.width === 9 &&
+        record.height === 9 &&
+        mines === 10 &&
+        opened > 0 &&
+        !result.openedMine,
+      result: {
+        width: record.width,
+        height: record.height,
+        mines,
+        opened,
+        ...result,
+      },
     };
   }
   const result = chessLegalMoves(String(record.fen ?? ""), String(record.square ?? ""));
