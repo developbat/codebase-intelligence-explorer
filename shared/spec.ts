@@ -115,7 +115,7 @@ export type SpecBlame = "app" | "binding" | "harness" | "spec" | "oracle" | "non
 
 export interface SpecVerdict {
   scenario: SpecScenario;
-  status: "pass" | "fail" | "observed";
+  status: "pass" | "fail" | "observed" | "already_satisfied";
   layer: SpecLayer;
   blame: SpecBlame;
   evidence: string[];

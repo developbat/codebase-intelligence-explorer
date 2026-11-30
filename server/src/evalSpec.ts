@@ -9,6 +9,7 @@ function arg(name: string): string | undefined {
 async function run(): Promise<void> {
   const name = arg("scenario");
   const url = arg("url");
+  const baselineUrl = arg("baseline-url");
   const fixture = name ? SPEC_SCENARIOS[name] : undefined;
   if (!name || !fixture) {
     throw new Error(
@@ -26,6 +27,7 @@ async function run(): Promise<void> {
     rootPath: process.cwd(),
     path: fixture.path,
     url,
+    baselineUrl,
   });
   console.log(
     JSON.stringify(

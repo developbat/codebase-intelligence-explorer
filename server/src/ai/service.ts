@@ -7922,14 +7922,14 @@ export async function runAgentTask(
           url: typeof args.url === "string" ? args.url : undefined,
           signal,
         });
-        ok = verdict.status === "pass";
-        if (verdict.status === "pass") {
+        ok = verdict.status === "pass" || verdict.status === "already_satisfied";
+        if (verdict.status === "pass" || verdict.status === "already_satisfied") {
           verificationPassed = true;
           realBrowserChecks += 1;
           realCheckAssertions += 1;
         }
         observation = [
-          `Spec verdict: ${verdict.status} · ${verdict.layer} · blame ${verdict.blame} · hash ${verdict.fingerprint}${verdict.status === "observed" ? " · observed is not verification; use a real check or report it as observed" : ""}`,
+          `Spec verdict: ${verdict.status} · ${verdict.layer} · blame ${verdict.blame} · hash ${verdict.fingerprint}${verdict.status === "observed" ? " · observed is not verification; use a real check or report it as observed" : ""}${verdict.status === "already_satisfied" ? " · target was already satisfied at the pre-change baseline" : ""}`,
           ...verdict.evidence.slice(0, 12),
         ].join("\n");
         evidence.push({

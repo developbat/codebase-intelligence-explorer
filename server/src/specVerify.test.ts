@@ -246,6 +246,79 @@ test("a target behavior checks final-state relations without an action", async (
   assert.equal(verdict.layer, "L3");
 });
 
+async function withTwoPages<T>(
+  beforeHtml: string,
+  afterHtml: string,
+  run: (beforeUrl: string, afterUrl: string) => Promise<T>,
+): Promise<T> {
+  const server = http.createServer((request, response) => {
+    response.setHeader("Content-Type", "text/html; charset=utf-8");
+    response.end(request.url === "/after" ? afterHtml : beforeHtml);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address() as AddressInfo;
+  try {
+    return await run(
+      `http://127.0.0.1:${address.port}/before`,
+      `http://127.0.0.1:${address.port}/after`,
+    );
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+test("target baseline distinguishes a real change from an already-satisfied state", async () => {
+  const target: Spec = spec({
+    behaviors: [
+      {
+        id: "b1",
+        text: "The hint reads Hazır",
+        tier: "core",
+        kind: "target",
+        given: [],
+        when: [],
+        then: [],
+        to: [
+          {
+            op: "eq",
+            left: { read: "text", ref: "Hint" },
+            right: { literal: "Hazır", source: "user" },
+          },
+        ],
+        provenance: "user",
+      },
+    ],
+  });
+  const before = PAGE.replace("Hazır", "Eski");
+  const real = await withTwoPages(before, PAGE, (baselineUrl, url) =>
+    verifySpec({
+      spec: target,
+      binding: binding(),
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+      baselineUrl,
+    }),
+  );
+  assert.equal(real.status, "pass");
+  assert.equal(real.layer, "L3");
+
+  const already = await withTwoPages(PAGE, PAGE, (baselineUrl, url) =>
+    verifySpec({
+      spec: target,
+      binding: binding(),
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+      baselineUrl,
+    }),
+  );
+  assert.equal(already.status, "already_satisfied");
+  assert.match(already.evidence.join("\n"), /already satisfied/);
+});
+
 test("a behavior without a then relation is observed, not failed", async () => {
   const observed = spec({
     behaviors: [

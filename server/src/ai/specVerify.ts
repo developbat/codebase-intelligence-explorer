@@ -363,10 +363,33 @@ export interface VerifySpecOptions {
   rootPath?: string;
   path?: string;
   url?: string;
+  /** Optional pre-change page for Target behaviors. */
+  baselineUrl?: string;
   signal?: AbortSignal;
 }
 
 export async function verifySpec(options: VerifySpecOptions): Promise<SpecVerdict> {
+  const behavior = behaviorFor(options.spec, options.behaviorId);
+  if (behavior.kind === "target" && options.baselineUrl) {
+    const baseline = await runSpecCheck({ ...options, baselineUrl: undefined }, options.baselineUrl);
+    if (baseline.status === "pass") {
+      return {
+        ...baseline,
+        status: "already_satisfied",
+        evidence: [
+          ...baseline.evidence,
+          "Target was already satisfied at the pre-change baseline; no change ticket is needed.",
+        ],
+      };
+    }
+  }
+  return runSpecCheck(options);
+}
+
+async function runSpecCheck(
+  options: VerifySpecOptions,
+  urlOverride?: string,
+): Promise<SpecVerdict> {
   const behavior = behaviorFor(options.spec, options.behaviorId);
   const relations = behaviorRelations(behavior);
   const scenario = compileSpec(options.spec, options.binding, options.behaviorId);
@@ -387,7 +410,7 @@ export async function verifySpec(options: VerifySpecOptions): Promise<SpecVerdic
     options.rootPath ?? process.cwd(),
     {
       path: options.path ?? "index.html",
-      url: options.url,
+      url: urlOverride ?? options.url,
       steps: scenario.steps,
       signal: options.signal,
     },
