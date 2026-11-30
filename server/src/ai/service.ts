@@ -139,9 +139,9 @@ import type {
   IntentContext,
   IntentHistory,
 } from "../../../shared/intent";
-import type { Spec, SpecBinding } from "../../../shared/spec";
+import type { Spec, SpecBinding, SpecCoverageSummary } from "../../../shared/spec";
 import { compactSpec } from "./specPlanner";
-import { verifySpec } from "./specVerify";
+import { verifySpec, verifySpecAll } from "./specVerify";
 import { AGENT_TOOL_GROUPS } from "../../../shared/intent";
 import { pickAlternateAgentModel } from "./agents";
 import { getPrompt, renderPrompt } from "./prompts";
@@ -4273,6 +4273,8 @@ export async function runAgentTask(
     spec?: Spec;
     /** Pre-bound selectors for a test fixture or planner-assisted run. */
     specBinding?: SpecBinding;
+    /** Build-session checklist; used for item-level spec coverage. */
+    checklist?: Array<{ id: string; title: string; acceptance: string }>;
     /** A collapsed build session; prefer focused context over a project-wide dump. */
     buildSession?: boolean;
     /** Current relevant code included by the loop so the agent does not re-read it. */
@@ -5191,6 +5193,10 @@ export async function runAgentTask(
   let browserCheckCalls = 0;
   let browserCheckRepairRequired: string | null = null;
   let finalCoreCheckUsed = false;
+  let specCoverage: SpecCoverageSummary | undefined;
+  let specCoverageVersion = -1;
+  let coverageNudges = 0;
+  let writeVersion = 0;
   const browserAssertionFailureCounts = new Map<string, number>();
   const BROWSER_REPAIR_BLOCKED_ACTIONS = new Set([
     "read_file",
@@ -6524,6 +6530,62 @@ export async function runAgentTask(
           }
           continue;
         }
+      }
+
+      if (
+        !readOnlyMode &&
+        options.spec &&
+        options.specBinding &&
+        options.checklist &&
+        options.checklist.length > 0 &&
+        specCoverageVersion !== writeVersion
+      ) {
+        const coverage = await verifySpecAll({
+          spec: options.spec,
+          binding: options.specBinding,
+          checklistIds: options.checklist.map((item) => item.id),
+          projectId: analysis.id,
+          rootPath: analysis.rootPath,
+          path: "index.html",
+          signal,
+        }).catch(() => null);
+        if (coverage) {
+          specCoverage = coverage.summary;
+          specCoverageVersion = writeVersion;
+          log(
+            "info",
+            "Spec coverage",
+            `${coverage.summary.items.filter((item) => item.status === "pass").length}/${coverage.summary.items.length} pass · missing ${coverage.summary.missing.length}`,
+          );
+        }
+      }
+      if (
+        !readOnlyMode &&
+        specCoverage &&
+        (specCoverage.failed.length > 0 || specCoverage.observed.length > 0) &&
+        coverageNudges < 2
+      ) {
+        coverageNudges += 1;
+        const details = specCoverage.items
+          .filter((item) => item.status === "fail" || item.status === "observed")
+          .map((item) => `${item.id}: ${item.status}${item.blame ? ` (${item.blame})` : ""}`)
+          .join(", ");
+        const observation = `Planner spec coverage is not complete: ${details}. Missing items: ${specCoverage.missing.join(", ") || "none"}. Fix the app for failed items; for observed items add a real browser_check or report them as observed.`;
+        log("warn", "Finish rejected: spec coverage", details);
+        recordStep({
+          index,
+          action: "invalid",
+          args: {},
+          observation,
+          ok: false,
+          durationMs: Date.now() - started,
+          tokenUsage: stepUsage,
+        });
+        transcript.push({
+          role: "user",
+          content: `Observation (step ${index}) [spec-coverage]: ${observation}`,
+        });
+        continue;
       }
 
       const projectHasHtml = analysis.files.some((file) => /\.html?$/i.test(file.path));
@@ -8770,6 +8832,7 @@ export async function runAgentTask(
     }
     if (ok && BROWSER_REPAIR_WRITE_ACTIONS.has(action)) {
       browserCheckRepairRequired = null;
+      writeVersion += 1;
     }
     if (
       ok &&
@@ -9236,6 +9299,7 @@ export async function runAgentTask(
     },
     tokenUsage: tokenTotal,
     costUsd,
+    specCoverage,
     logs,
     changeReport,
     extraction: lastExtraction ?? undefined,

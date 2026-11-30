@@ -2156,6 +2156,19 @@ export function softTaskTokenBudget(effort: ProjectTaskEffort): number {
 }
 
 /** Absolute safety cap across manual retries; Continue must not reset it. */
+/** A checklist build is done only when every item has a passing spec behavior. */
+export function specCoverageCompletesTask(
+  task: ProjectTask,
+  result: Pick<AiAgentResult, "specCoverage" | "changedFiles" | "stoppedReason">,
+): boolean {
+  return (
+    task.buildSession === true &&
+    result.specCoverage?.complete === true &&
+    result.stoppedReason === "finished" &&
+    result.changedFiles.length > 0
+  );
+}
+
 export function hardTaskTokenCap(task: ProjectTask): number {
   return Math.max(240_000, Math.round(taskBudgetForEffort(taskBudgetEffort(task)).tokens * 1.5));
 }
@@ -4403,6 +4416,7 @@ ${collapsed.tasks[0].checklist
         liveBrowser: options.liveBrowser === true,
         spec: queue.spec,
         specBinding: queue.specBinding,
+        checklist: current.checklist,
         microEdit,
         tightReads,
         buildSession: current.buildSession === true,
@@ -5007,6 +5021,8 @@ ${collapsed.tasks[0].checklist
           ? "failed"
           : "done";
     if (!constraintAudit.ok) status = "failed";
+    const specCoverageDone = specCoverageCompletesTask(task, result);
+    if (specCoverageDone && constraintAudit.ok) status = "done";
     const requiredScenarioSatisfied =
       !requiredScenario ||
       Boolean(scenarioRescue?.ok) ||
@@ -5253,7 +5269,8 @@ ${collapsed.tasks[0].checklist
       review?.verdict === "issues" &&
       status === "done" &&
       !effectiveVerification?.ok &&
-      !scenarioVerified
+      !scenarioVerified &&
+      !specCoverageDone
     ) {
       status = "failed";
     }
@@ -5282,6 +5299,13 @@ ${collapsed.tasks[0].checklist
       costUsd:
         reviewCost === undefined ? totalCost : Number(((totalCost ?? 0) + reviewCost).toFixed(6)),
       verification:
+        (specCoverageDone
+          ? {
+              command: "verify_spec",
+              ok: true,
+              output: "Every checklist item has a passing core spec behavior.",
+            }
+          : undefined) ??
         scenarioVerification ??
         microVerification ??
         effectiveVerification ??

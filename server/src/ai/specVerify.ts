@@ -6,6 +6,7 @@ import type {
   SpecBinding,
   SpecObservation,
   SpecRelation,
+  SpecCoverageSummary,
   SpecScenario,
   SpecVerdict,
 } from "../../../shared/spec";
@@ -496,5 +497,79 @@ async function runSpecCheck(
     blame: "none",
     evidence,
     fingerprint: scenario.hash,
+  };
+}
+
+
+export interface VerifySpecAllOptions extends Omit<VerifySpecOptions, "behaviorId"> {
+  checklistIds: string[];
+}
+
+/** Run every core behavior and map the results back to checklist items. */
+export async function verifySpecAll(
+  options: VerifySpecAllOptions,
+): Promise<{ summary: SpecCoverageSummary; verdicts: SpecVerdict[] }> {
+  const behaviors = options.spec.behaviors.filter((behavior) => behavior.tier === "core");
+  const verdicts: SpecVerdict[] = [];
+  for (const behavior of behaviors) {
+    verdicts.push(
+      await verifySpec({
+        spec: options.spec,
+        binding: options.binding,
+        behaviorId: behavior.id,
+        projectId: options.projectId,
+        rootPath: options.rootPath,
+        path: options.path,
+        url: options.url,
+        baselineUrl: options.baselineUrl,
+        signal: options.signal,
+      }),
+    );
+  }
+  const items = options.checklistIds.map((id) => {
+    const covering = behaviors.filter((behavior) => behavior.covers?.includes(id));
+    if (covering.length === 0) {
+      return { id, status: "missing" as const, behaviors: [] };
+    }
+    const itemVerdicts = verdicts.filter((verdict) =>
+      covering.some((behavior) => behavior.id === verdict.scenario.behaviorId),
+    );
+    const fail = itemVerdicts.find((verdict) => verdict.status === "fail");
+    if (fail) {
+      return {
+        id,
+        status: "fail" as const,
+        behaviors: covering.map((behavior) => behavior.id),
+        blame: fail.blame,
+      };
+    }
+    const observed = itemVerdicts.find((verdict) => verdict.status === "observed");
+    if (observed) {
+      return {
+        id,
+        status: "observed" as const,
+        behaviors: covering.map((behavior) => behavior.id),
+      };
+    }
+    return {
+      id,
+      status: "pass" as const,
+      behaviors: covering.map((behavior) => behavior.id),
+    };
+  });
+  const missing = items.filter((item) => item.status === "missing").map((item) => item.id);
+  const failed = items.filter((item) => item.status === "fail").map((item) => item.id);
+  const observed = items.filter((item) => item.status === "observed").map((item) => item.id);
+  return {
+    summary: {
+      complete:
+        options.checklistIds.length > 0 &&
+        items.every((item) => item.status === "pass"),
+      items,
+      missing,
+      failed,
+      observed,
+    },
+    verdicts,
   };
 }

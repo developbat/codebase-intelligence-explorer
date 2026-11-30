@@ -113,6 +113,21 @@ export interface SpecScenario {
 export type SpecLayer = "L0" | "L1" | "C" | "L2" | "L3";
 export type SpecBlame = "app" | "binding" | "harness" | "spec" | "oracle" | "none";
 
+export interface SpecCoverageItem {
+  id: string;
+  status: "pass" | "fail" | "observed" | "missing";
+  behaviors: string[];
+  blame?: SpecBlame;
+}
+
+export interface SpecCoverageSummary {
+  complete: boolean;
+  items: SpecCoverageItem[];
+  missing: string[];
+  failed: string[];
+  observed: string[];
+}
+
 export interface SpecVerdict {
   scenario: SpecScenario;
   status: "pass" | "fail" | "observed" | "already_satisfied";

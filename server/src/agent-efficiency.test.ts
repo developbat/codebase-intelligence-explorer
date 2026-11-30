@@ -51,6 +51,7 @@ import {
   compactRetryContext,
   normalizeTasks,
   hasCoreBrowserEvidence,
+  specCoverageCompletesTask,
 } from "./ai/loop";
 import {
   budgetExceeded,
@@ -824,6 +825,37 @@ test("a failed check with several passing steps still counts as core evidence", 
     false,
   );
   assert.equal(hasCoreBrowserEvidence([]), false);
+});
+
+test("a build session completes only when every checklist item has a passing behavior", () => {
+  const task = { buildSession: true } as never;
+  const result = {
+    changedFiles: ["index.html"],
+    stoppedReason: "finished" as const,
+    specCoverage: {
+      complete: true,
+      items: [],
+      missing: [],
+      failed: [],
+      observed: [],
+    },
+  };
+  assert.equal(specCoverageCompletesTask(task, result), true);
+  assert.equal(
+    specCoverageCompletesTask(task, {
+      ...result,
+      specCoverage: { ...result.specCoverage, complete: false },
+    }),
+    false,
+  );
+  assert.equal(
+    specCoverageCompletesTask(task, { ...result, stoppedReason: "max_steps" }),
+    false,
+  );
+  assert.equal(
+    specCoverageCompletesTask({ buildSession: false } as never, result),
+    false,
+  );
 });
 
 test("blank build sessions keep project context", () => {

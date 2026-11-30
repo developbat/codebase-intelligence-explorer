@@ -2,6 +2,7 @@ import type { ClarificationRequest, IntentAnalysis } from "./intent";
 import type { ProjectTaskQueue, ProjectTaskStageUsage } from "./tasks";
 import type { ChangeReport } from "./types";
 import type { ExtractionTable } from "./extraction";
+import type { SpecCoverageSummary } from "./spec";
 
 export type BuiltInAiProviderId =
   | "openai"
@@ -746,6 +747,8 @@ export interface AiAgentResult {
   taskQueue?: ProjectTaskQueue;
   /** Diff/impact report for the files changed by this run. */
   changeReport?: ChangeReport;
+  /** Deterministic spec coverage for a checklist build session. */
+  specCoverage?: SpecCoverageSummary;
   /** Files/ranges/symbols actually read by tools in this run. */
   readMap?: AiReadMapEntry[];
   /** Last complete extraction produced by extract_entities in this run. */

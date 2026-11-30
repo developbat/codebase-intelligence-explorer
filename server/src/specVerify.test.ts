@@ -3,7 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 import type { Spec, SpecBinding } from "../../shared/spec";
-import { compileSpec, specScenarioHash, verifySpec } from "./ai/specVerify";
+import { compileSpec, specScenarioHash, verifySpec, verifySpecAll } from "./ai/specVerify";
 
 const PAGE = `<!doctype html>
 <html><head><meta charset="utf-8"><title>Spec</title></head>
@@ -317,6 +317,106 @@ test("target baseline distinguishes a real change from an already-satisfied stat
   );
   assert.equal(already.status, "already_satisfied");
   assert.match(already.evidence.join("\n"), /already satisfied/);
+});
+
+test("verifySpecAll maps behaviors to checklist coverage", async () => {
+  const covered: Spec = spec({
+    behaviors: [
+      {
+        id: "b1",
+        text: "Click changes the hint",
+        tier: "core",
+        covers: ["item-1"],
+        given: [],
+        when: [{ do: "click", ref: "Go" }],
+        then: [{ op: "changed", left: { read: "text", ref: "Hint" } }],
+        provenance: "user",
+      },
+      {
+        id: "b2",
+        text: "The hint is visible",
+        tier: "core",
+        covers: ["item-2"],
+        kind: "target",
+        given: [],
+        when: [],
+        then: [],
+        to: [
+          {
+            op: "eq",
+            left: { read: "visible", ref: "Hint" },
+            right: { literal: true, source: "user" },
+          },
+        ],
+        provenance: "user",
+      },
+    ],
+  });
+  const result = await withPage(PAGE, (url) =>
+    verifySpecAll({
+      spec: covered,
+      binding: binding(),
+      checklistIds: ["item-1", "item-2"],
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(result.summary.complete, true);
+  assert.deepEqual(result.summary.missing, []);
+  assert.equal(result.summary.items.find((item) => item.id === "item-1")?.status, "pass");
+  assert.equal(result.summary.items.find((item) => item.id === "item-2")?.status, "pass");
+
+  const missing = await withPage(PAGE, (url) =>
+    verifySpecAll({
+      spec: covered,
+      binding: binding(),
+      checklistIds: ["item-1", "item-3"],
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(missing.summary.complete, false);
+  assert.deepEqual(missing.summary.missing, ["item-3"]);
+});
+
+test("verifySpecAll reports a failing covered item", async () => {
+  const failing: Spec = spec({
+    behaviors: [
+      {
+        id: "b1",
+        text: "The hint is wrong",
+        tier: "core",
+        covers: ["item-1"],
+        kind: "target",
+        given: [],
+        when: [],
+        then: [],
+        to: [
+          {
+            op: "eq",
+            left: { read: "text", ref: "Hint" },
+            right: { literal: "Yanlış", source: "user" },
+          },
+        ],
+        provenance: "user",
+      },
+    ],
+  });
+  const result = await withPage(PAGE, (url) =>
+    verifySpecAll({
+      spec: failing,
+      binding: binding(),
+      checklistIds: ["item-1"],
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(result.summary.complete, false);
+  assert.deepEqual(result.summary.failed, ["item-1"]);
+  assert.equal(result.summary.items[0]?.blame, "app");
 });
 
 test("a behavior without a then relation is observed, not failed", async () => {
