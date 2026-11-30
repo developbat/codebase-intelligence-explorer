@@ -446,3 +446,139 @@ test("a behavior without a then relation is observed, not failed", async () => {
   assert.equal(verdict.status, "observed");
   assert.equal(verdict.blame, "none");
 });
+
+function invariant(relation: Spec["behaviors"][number]["holds"] extends (infer R)[] | undefined ? R : never): Spec {
+  return spec({
+    behaviors: [
+      {
+        id: "b1",
+        text: "Invariant holds",
+        tier: "core",
+        kind: "invariant",
+        control: "blank-dom",
+        given: [],
+        when: [],
+        then: [],
+        holds: [relation],
+        provenance: "user",
+      },
+    ],
+  });
+}
+
+test("a vacuous invariant is rejected by the blank-DOM control", async () => {
+  const verdict = await withPage(PAGE, (url) =>
+    verifySpec({
+      spec: invariant({
+        op: "gt",
+        left: { read: "count", ref: "Hint" },
+        right: { literal: -1, source: "user" },
+      }),
+      binding: binding(),
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(verdict.status, "fail");
+  assert.equal(verdict.layer, "C");
+  assert.equal(verdict.blame, "spec");
+  assert.match(verdict.evidence.join("\n"), /vacuous/);
+});
+
+test("a meaningful invariant passes the blank-DOM control", async () => {
+  const verdict = await withPage(PAGE, (url) =>
+    verifySpec({
+      spec: invariant({
+        op: "eq",
+        left: { read: "count", ref: "Hint" },
+        right: { literal: 1, source: "user" },
+      }),
+      binding: binding(),
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(verdict.status, "pass");
+  assert.equal(verdict.layer, "L3");
+});
+
+const DATA_REF_PAGE = `<!doctype html>
+<html><head><meta charset="utf-8"><title>Spec</title></head>
+<body><p data-ref="Hint">Hazır</p></body></html>`;
+
+function dataRefTarget(): Spec {
+  return spec({
+    behaviors: [
+      {
+        id: "b1",
+        text: "The hint reads Hazır",
+        tier: "core",
+        kind: "target",
+        given: [],
+        when: [],
+        then: [],
+        to: [
+          {
+            op: "eq",
+            left: { read: "text", ref: "Hint" },
+            right: { literal: "Hazır", source: "user" },
+          },
+        ],
+        provenance: "user",
+      },
+    ],
+  });
+}
+
+test("data-ref binding passes L1 and a renamed attribute fails L1 as a binding mutation", async () => {
+  const bound = binding({ refs: { Hint: { locator: '[data-ref="Hint"]', cardinality: 1 } } });
+  const pass = await withPage(DATA_REF_PAGE, (url) =>
+    verifySpec({
+      spec: dataRefTarget(),
+      binding: bound,
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(pass.status, "pass");
+  assert.equal(pass.layer, "L3");
+
+  const mutated = DATA_REF_PAGE.replace('data-ref="Hint"', 'data-ref="Other"');
+  const fail = await withPage(mutated, (url) =>
+    verifySpec({
+      spec: dataRefTarget(),
+      binding: bound,
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(fail.status, "fail");
+  assert.equal(fail.layer, "L1");
+  assert.equal(fail.blame, "binding");
+});
+
+test("a data-ref locator that names another ref violates the contract", async () => {
+  const verdict = await withPage(DATA_REF_PAGE, (url) =>
+    verifySpec({
+      spec: dataRefTarget(),
+      binding: binding({
+        refs: { Hint: { locator: '[data-ref="Other"]', cardinality: 1 } },
+      }),
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(verdict.status, "fail");
+  assert.equal(verdict.layer, "C");
+  assert.equal(verdict.blame, "spec");
+});

@@ -34,6 +34,7 @@ import {
 } from "./planReview";
 import { intentNeedsConfirmation, isContinuationInstruction } from "./intent";
 import { loadSpecFile, parseSpec, planVerificationSpec, SPEC_PLANNER_RULES } from "./specPlanner";
+import { bindSpecFromProject } from "./specBinder";
 import type { Spec, SpecBinding } from "../../../shared/spec";
 import { behaviorRelations } from "../../../shared/spec";
 import { ensureDevServerForRequest } from "../processes";
@@ -3781,6 +3782,41 @@ export async function runProjectLoop(
     }
   }
 
+  if (queue?.spec && !queue.specBinding && options.specVerify) {
+    const bound = await bindSpecFromProject(
+      { rootPath: analysis.rootPath, files: analysis.files.map((file) => file.path) },
+      queue.spec,
+    ).catch(() => null);
+    if (bound?.binding) {
+      queue = { ...queue, specBinding: bound.binding, updatedAt: nowIso() };
+      queue = await saveQueue(analysis.rootPath, queue);
+      emit({ type: "task", queue });
+      emit({
+        type: "log",
+        entry: {
+          id: `log-${Date.now()}-binder`,
+          at: nowIso(),
+          level: "info",
+          label: "Binder pass",
+          detail: `${bound.evidence.length} ref(s) bound deterministically · ${bound.evidence
+            .slice(0, 6)
+            .join(" · ")}`,
+        },
+      });
+    } else if (bound && bound.unresolved.length > 0) {
+      emit({
+        type: "log",
+        entry: {
+          id: `log-${Date.now()}-binder-skip`,
+          at: nowIso(),
+          level: "warn",
+          label: "Binder pass skipped",
+          detail: `No all-ref binding: ${bound.unresolved.join(", ")}. Covered items keep browser_check.`,
+        },
+      });
+    }
+  }
+
   if (diagnosis && queue) {
     const stageUsage = queue.stageUsage ?? {};
     queue = {
@@ -5117,13 +5153,13 @@ ${collapsed.tasks[0].checklist
               {
                 role: "system" as const,
                 content:
-                  'You are a strict senior code reviewer. Review only the changed files shown and the agent\'s evidence. Reply with compact JSON only: {"verdict":"ok"|"issues","issues":["short issue"],"summary":"one sentence"}. Do not rewrite code. File excerpts may end with "… [excerpt truncated; the file continues] …": never report a syntax error, missing closing brace/tag or an incomplete file solely because the excerpt ends there; that is a display cut, not the file. Only flag concrete broken syntax, wrong behavior or missing wiring visible before the marker, or runtime evidence.',
+                  'You are a strict senior code reviewer. Review only the changed files shown and the agent\'s evidence. Reply with compact JSON only: {"verdict":"ok"|"issues","issues":["short issue"],"summary":"one sentence"}. Do not rewrite code. File excerpts may end with "… [excerpt truncated; the file continues] …": never report a syntax error, missing closing brace/tag or an incomplete file solely because the excerpt ends there; that is a display cut, not the file. Only flag concrete broken syntax, wrong behavior or missing wiring visible before the marker, or runtime evidence. When the run reports complete spec coverage (a deterministic verify_spec check over every checklist item), that is end-to-end runtime verification; do not ask for a separate browser_check.',
               },
               {
                 role: "user" as const,
                 content: `Task: ${current.title}\n${current.detail}\n\nAcceptance: ${current.acceptance ?? ""}\n\nAgent result:\n${(result.summary ?? "").slice(0, 2_000)}\n\nVerification: ${
                   effectiveVerification ? `${effectiveVerification.command ?? ""} ok=${effectiveVerification.ok}` : "none"
-                }\n\nChanged files:\n${files
+                }${result.specCoverage?.complete ? "\nSpec coverage: verify_spec passed for every checklist item (deterministic runtime check; browser_check not required)." : ""}\n\nChanged files:\n${files
                   .map((file) => `--- ${file.path} ---\n${file.content}`)
                   .join("\n\n")}`,
               },

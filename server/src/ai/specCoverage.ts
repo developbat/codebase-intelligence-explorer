@@ -50,3 +50,17 @@ export function specCoverageComplete(
 ): boolean {
   return specCoverage(spec, checklistItems).missing.length === 0;
 }
+
+/**
+ * Items that still need a legacy real-page check. With a binding, only items
+ * without a core behavior need one. Without a binding the automatic coverage
+ * pass cannot run, so every checklist item stays on the legacy path.
+ */
+export function checklistItemsNeedingLegacyCheck(
+  coverage: SpecCoverageReport | undefined,
+  bindingPresent: boolean,
+  checklistIds: string[],
+): string[] {
+  if (!coverage) return [];
+  return bindingPresent ? coverage.missing : [...new Set(checklistIds)];
+}

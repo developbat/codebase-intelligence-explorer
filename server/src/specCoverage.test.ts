@@ -45,3 +45,23 @@ test("duplicate item claims and uncovered behaviors are reported", () => {
   assert.deepEqual(report.duplicates, ["item-1"]);
   assert.deepEqual(report.uncoveredBehaviors, ["b3"]);
 });
+
+import { checklistItemsNeedingLegacyCheck } from "./ai/specCoverage";
+
+test("only items without spec coverage need a legacy check when bound", () => {
+  const coverage = {
+    covered: { "item-1": ["b1"] },
+    missing: ["item-2"],
+    duplicates: [],
+    uncoveredBehaviors: [],
+  };
+  assert.deepEqual(
+    checklistItemsNeedingLegacyCheck(coverage, true, ["item-1", "item-2"]),
+    ["item-2"],
+  );
+  assert.deepEqual(
+    checklistItemsNeedingLegacyCheck(coverage, false, ["item-1", "item-2"]),
+    ["item-1", "item-2"],
+  );
+  assert.deepEqual(checklistItemsNeedingLegacyCheck(undefined, true, ["item-1"]), []);
+});

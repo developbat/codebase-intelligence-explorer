@@ -12,6 +12,7 @@ import type {
 } from "../../../shared/spec";
 import { behaviorActions, behaviorRelations } from "../../../shared/spec";
 import { runBrowserCheck } from "../browserCheck";
+import { dataRefName } from "./specBinder";
 
 const SCHEMA_VERSION = 1;
 
@@ -276,6 +277,38 @@ function afterScript(
   })()`;
 }
 
+/**
+ * Admission control for invariants. A relation that is also true with no app
+ * elements (count 0, missing text/attr/style, invisible) is not an invariant:
+ * it is a tautology that can never catch a regression. The control runs the
+ * same relations against blank reads and requires at least one to fail.
+ */
+function blankDomScript(
+  binding: SpecBinding,
+  observations: SpecObservation[],
+  holds: SpecRelation[],
+): string {
+  return `(() => {
+    ${dataScript(binding, observations)}
+    ${readHelpers()}
+    ${relationEvaluator()}
+    const blank = {};
+    for (const observation of __observations) {
+      blank[__key(observation)] =
+        observation.read === "count"
+          ? 0
+          : observation.read === "exists" || observation.read === "visible"
+            ? false
+            : null;
+    }
+    const results = ${JSON.stringify(holds)}.map((relation) => __relation(relation, blank, blank));
+    if (results.every((result) => result.ok)) {
+      return "FAIL:spec:invariant is vacuous; every holds relation also passes on a blank DOM";
+    }
+    return "PASS";
+  })()`;
+}
+
 function actionSteps(binding: SpecBinding, behavior: SpecBehavior): BrowserCheckStep[] {
   const steps: BrowserCheckStep[] = [];
   for (const action of behaviorActions(behavior)) {
@@ -333,6 +366,13 @@ export function compileSpec(
         relations,
         actions.length > 0,
       ),
+      expectText: "PASS",
+    });
+  }
+  if (behavior.kind === "invariant" && behavior.control === "blank-dom") {
+    steps.push({
+      action: "eval",
+      value: blankDomScript(binding, observations, relations),
       expectText: "PASS",
     });
   }
@@ -406,6 +446,24 @@ async function runSpecCheck(
       fingerprint: scenario.hash,
     };
   }
+  // data-ref locators are a semantic contract: a ref named Hint must bind to
+  // [data-ref="Hint"], never to another element that happens to exist.
+  for (const ref of usedRefs(behavior)) {
+    const locator = options.binding.refs[ref]?.locator ?? "";
+    const name = dataRefName(locator);
+    if (name && name !== ref) {
+      return {
+        scenario,
+        status: "fail",
+        layer: "C",
+        blame: "spec",
+        evidence: [
+          `data-ref contract violated: ${ref} is bound to ${locator}, but the ref name must match the data-ref value.`,
+        ],
+        fingerprint: scenario.hash,
+      };
+    }
+  }
   const result = await runBrowserCheck(
     options.projectId ?? "spec-verify",
     options.rootPath ?? process.cwd(),
@@ -469,6 +527,20 @@ async function runSpecCheck(
       return { scenario, status: "fail", layer: "L1", blame: "binding", evidence, fingerprint: scenario.hash };
     }
     return { scenario, status: "fail", layer: "L2", blame: "app", evidence, fingerprint: scenario.hash };
+  }
+  // Semantic controls (for example the invariant blank-DOM control) sit
+  // between the baseline and the final relation check. A failure there is a
+  // spec/harness problem, not a missing app behavior.
+  for (let index = 2; index < result.steps.length - 1; index += 1) {
+    const control = result.steps[index];
+    if (control.ok) continue;
+    const kind = failureKind(control.detail);
+    if (kind === "spec") {
+      return { scenario, status: "fail", layer: "C", blame: "spec", evidence, fingerprint: scenario.hash };
+    }
+    if (kind === "harness") {
+      return { scenario, status: "fail", layer: "C", blame: "harness", evidence, fingerprint: scenario.hash };
+    }
   }
   const after = result.steps[result.steps.length - 1];
   if (!after?.ok) {

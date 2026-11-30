@@ -40,7 +40,8 @@
     "fetch:node:win": "node scripts/fetch-node.mjs --platform=win32 --arch=x64",
     "fetch:node:win:arm64": "node scripts/fetch-node.mjs --platform=win32 --arch=arm64",
     "eval:ui": "tsx server/src/frontendE2E.ts",
-    "eval:spec": "tsx server/src/evalSpec.ts"
+    "eval:spec": "tsx server/src/evalSpec.ts",
+    "eval:shadow": "tsx server/src/evalShadow.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

@@ -142,7 +142,7 @@ import type {
 import type { Spec, SpecBinding, SpecCoverageSummary } from "../../../shared/spec";
 import { compactSpec } from "./specPlanner";
 import { verifySpec, verifySpecAll } from "./specVerify";
-import { specCoverage as buildSpecCoverage } from "./specCoverage";
+import { checklistItemsNeedingLegacyCheck, specCoverage as buildSpecCoverage } from "./specCoverage";
 import { AGENT_TOOL_GROUPS } from "../../../shared/intent";
 import { pickAlternateAgentModel } from "./agents";
 import { getPrompt, renderPrompt } from "./prompts";
@@ -4741,6 +4741,11 @@ export async function runAgentTask(
       checklistIds.length > 0 &&
       options.specBinding,
   );
+  const browserRequiredItems = checklistItemsNeedingLegacyCheck(
+    coveragePlan,
+    Boolean(options.specBinding),
+    checklistIds,
+  );
   if (specCoversAll) {
     const browserIndex = toolGroups.indexOf("browser");
     if (browserIndex >= 0) toolGroups.splice(browserIndex, 1);
@@ -5003,7 +5008,10 @@ export async function runAgentTask(
         : "\n\nThis is a micro edit. After the smallest exact edit, call finish immediately. Do not call browser_check: the server runs a deterministic real-page smoke check (page load, console errors, interaction) after your edit. Only run a saved scenario if the task explicitly names one."
       : "") +
     (options.spec
-      ? `\n\nPlanner verification spec (authoritative; the executor must not edit it or add expectations):\n${compactSpec(options.spec)}\nUse verify_spec for the behaviors covered by this spec; browser_check remains valid for behaviors it does not cover. Required call shape: {"action":"verify_spec","args":{"behaviorId":"b1","binding":{"specRev":1,"refs":{"Hint":{"locator":"#hint","cardinality":1}}}}}. Do not put specRev/refs at the top level. If the verdict blames binding, fix the binding; if it blames app, fix the code; if it is observed, report that behavior as observed.${options.specBinding ? ` Pre-bound binding (use this exact fixture binding): ${JSON.stringify(options.specBinding)}` : ""}${specCoversAll ? "\nAll checklist items are covered by core spec behaviors. Do not call browser_check or verify_spec manually; make the edits and finish. The server runs verify_spec coverage automatically." : coveragePlan ? `\nSpec-covered checklist items: ${Object.keys(coveragePlan.covered).join(", ") || "none"}; missing: ${coveragePlan.missing.join(", ") || "none"}. Use verify_spec for covered items; browser_check remains required for missing items.` : ""}`
+      ? `\n\nPlanner verification spec (authoritative; the executor must not edit it or add expectations):\n${compactSpec(options.spec)}\nUse verify_spec for the behaviors covered by this spec; browser_check remains valid for behaviors it does not cover. Required call shape: {"action":"verify_spec","args":{"behaviorId":"b1","binding":{"specRev":1,"refs":{"Hint":{"locator":"#hint","cardinality":1}}}}}. Do not put specRev/refs at the top level. If the verdict blames binding, fix the binding; if it blames app, fix the code; if it is observed, report that behavior as observed.${options.specBinding ? ` Pre-bound binding (use this exact fixture binding): ${JSON.stringify(options.specBinding)}` : ""}${specCoversAll ? "\nAll checklist items are covered by core spec behaviors. Do not call browser_check or verify_spec manually; make the edits and finish. The server runs verify_spec coverage automatically." : coveragePlan ? `\nSpec-covered checklist items${options.specBinding ? " (verified automatically at finish; do not call verify_spec manually)" : " (verify each with verify_spec before finishing)"}: ${Object.keys(coveragePlan.covered).join(", ") || "none"}. ${browserRequiredItems.length > 0 ? `Checklist items that still need a real-page check: ${options.checklist
+          ?.filter((item) => browserRequiredItems.includes(item.id))
+          .map((item) => `${item.id} (${item.title}: ${item.acceptance})`)
+          .join("; ")}. Run browser_check on the real entry page for these items; set args.covers to the item ids it asserts, one assertion per item.` : ""}` : ""}`
       : "");
   log(
     "info",
@@ -5240,6 +5248,8 @@ export async function runAgentTask(
   let syntheticBrowserChecks = 0;
   let realScenarioRuns = 0;
   let realCheckAssertions = 0;
+  const browserCoveredItems = new Set<string>();
+  let coverageItemNudges = 0;
   let verificationPassed = false;
   let verifyNudges = 0;
   let claimNudges = 0;
@@ -6647,6 +6657,32 @@ export async function runAgentTask(
 
       if (
         !readOnlyMode &&
+        browserRequiredItems.length > 0 &&
+        coverageItemNudges < 2 &&
+        browserRequiredItems.some((id) => !browserCoveredItems.has(id))
+      ) {
+        coverageItemNudges += 1;
+        const uncovered = browserRequiredItems.filter((id) => !browserCoveredItems.has(id));
+        const items = options.checklist?.filter((item) => uncovered.includes(item.id)) ?? [];
+        const observation = `These checklist items have no passing real-page check yet: ${items
+          .map((item) => `${item.id} (${item.title}: ${item.acceptance})`)
+          .join("; ")}. Run browser_check on the real entry page and set args.covers to these item ids, with one assertion per item. Items covered by the spec are already verified automatically.`;
+        log("warn", "Finish rejected: uncovered checklist items", uncovered.join(", "));
+        recordStep({
+          index,
+          action: "invalid",
+          args: {},
+          observation,
+          ok: false,
+          durationMs: Date.now() - started,
+          tokenUsage: stepUsage,
+        });
+        transcript.push({ role: "user", content: `Observation (step ${index}) [coverage-items]: ${observation}` });
+        continue;
+      }
+
+      if (
+        !readOnlyMode &&
         !mappedChangeVerified &&
         verifyNudges < 1 &&
         projectHasHtml &&
@@ -7848,6 +7884,23 @@ export async function runAgentTask(
         // Validate and normalize before consuming the per-task browser budget.
         // A bad step shape is a retryable argument error, not a spent check.
         const rawSteps = normalizeBrowserSteps(args.steps);
+        const requestedCovers = Array.isArray(args.covers)
+          ? [...new Set(args.covers.filter((item): item is string => typeof item === "string"))]
+          : [];
+        if (browserRequiredItems.length > 0) {
+          const unknown = requestedCovers.filter((id) => !browserRequiredItems.includes(id));
+          if (unknown.length > 0) {
+            throw new Error(
+              `args.covers may only name checklist items that still need a real-page check: ${browserRequiredItems.join(", ")}. Unknown: ${unknown.join(", ")}.`,
+            );
+          }
+          const assertions = countCheckAssertions(rawSteps);
+          if (requestedCovers.length > 0 && assertions < requestedCovers.length) {
+            throw new Error(
+              `args.covers names ${requestedCovers.length} item(s) but the check has ${assertions} assertion step(s). Use one assertion per covered item.`,
+            );
+          }
+        }
         const browserKey = `${browserPath}::${JSON.stringify(rawSteps)}`;
         const cachedCheckFiles = browserCheckCache.get(browserKey);
         if (cachedCheckFiles !== undefined && cachedCheckFiles === changedFiles.length) {
@@ -7898,6 +7951,9 @@ export async function runAgentTask(
         else {
           realBrowserChecks += 1;
           realCheckAssertions += countCheckAssertions(rawSteps);
+          if (result.ok) {
+            for (const id of requestedCovers) browserCoveredItems.add(id);
+          }
         }
         const authoringError = !result.ok ? browserCheckAuthoringError(result) : null;
         const failedAssertions = result.steps
@@ -8013,6 +8069,10 @@ export async function runAgentTask(
           verificationPassed = true;
           realBrowserChecks += 1;
           realCheckAssertions += 1;
+          const verifiedBehavior = options.spec.behaviors.find(
+            (behavior) => behavior.id === behaviorId,
+          );
+          for (const id of verifiedBehavior?.covers ?? []) browserCoveredItems.add(id);
         }
         observation = [
           `Spec verdict: ${verdict.status} · ${verdict.layer} · blame ${verdict.blame} · hash ${verdict.fingerprint}${verdict.status === "observed" ? " · observed is not verification; use a real check or report it as observed" : ""}${verdict.status === "already_satisfied" ? " · target was already satisfied at the pre-change baseline" : ""}`,
