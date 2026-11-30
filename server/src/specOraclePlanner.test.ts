@@ -79,3 +79,13 @@ test("an oracle-only spec covers every checklist atom", () => {
   assert.deepEqual(attached.spec.behaviors[0]?.covers, ["task-1", "task-2"]);
   assert.equal(attached.spec.behaviors[0]?.oracle?.name, "minesweeper.hasOpenedMine");
 });
+
+test("a larger build checklist is not blanket-covered by one oracle", () => {
+  const empty: Spec = { id: "empty", rev: 1, behaviors: [], preserve: [], oracles: [] };
+  const attached = attachGameOracle(empty, "Minesweeper oyunu yap", [
+    { id: "task-1", title: "Board" },
+    { id: "task-2", title: "Mines" },
+    { id: "task-3", title: "Flags" },
+  ]);
+  assert.deepEqual(attached.spec.behaviors[0]?.covers, ["task-1"]);
+});

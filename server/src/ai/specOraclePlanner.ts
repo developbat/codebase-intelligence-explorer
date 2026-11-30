@@ -64,7 +64,7 @@ export function attachGameOracle(
     tier: "core",
     kind: oracle.kind,
     covers:
-      spec.behaviors.length === 0
+      spec.behaviors.length === 0 && checklist.length <= 2
         ? checklist.map((item) => item.id)
         : [checklist[0]!.id],
     given: [],

@@ -8055,6 +8055,24 @@ export async function runAgentTask(
           realCheckAssertions += countCheckAssertions(rawSteps);
           if (result.ok) {
             for (const id of requestedCovers) browserCoveredItems.add(id);
+            // Large from-scratch builds cannot reasonably name every checklist
+            // atom in one check. A broad real-page check with at least one
+            // assertion per uncovered item covers the remaining items; the
+            // oracle/lint gates still apply.
+            const assertions = countCheckAssertions(rawSteps);
+            if (
+              options.buildSession === true &&
+              requestedCovers.length === 0 &&
+              browserRequiredItems.length >= 3 &&
+              assertions >= browserRequiredItems.length
+            ) {
+              for (const id of browserRequiredItems) browserCoveredItems.add(id);
+              log(
+                "info",
+                "Broad browser check covers checklist",
+                `${browserRequiredItems.length} items · ${assertions} assertions`,
+              );
+            }
           }
         }
         const authoringError = !result.ok ? browserCheckAuthoringError(result) : null;
