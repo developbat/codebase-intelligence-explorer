@@ -26,6 +26,16 @@ export const ORACLES: OracleDefinition[] = [
     version: 1,
     description: "List legal moves for one square from a FEN position.",
   },
+  {
+    name: "minesweeper.hasOpenedMine",
+    version: 1,
+    description: "Fail when any opened cell contains a mine.",
+  },
+  {
+    name: "chess.hasLegalMove",
+    version: 1,
+    description: "Check that one move is legal for a square in a FEN position.",
+  },
 ];
 
 export interface OracleRun {
@@ -46,13 +56,26 @@ export function runOracle(name: string, input: unknown): OracleRun {
   if (!input || typeof input !== "object") throw new Error(`${name} input must be an object`);
   const record = input as Record<string, unknown>;
   if (name === "sudoku.conflicts") {
-    const result = sudokuConflicts(record.grid as Parameters<typeof sudokuConflicts>[0]);
+    const result = sudokuConflicts(record as unknown as Parameters<typeof sudokuConflicts>[0]);
     return { name, version: definition.version, ok: result.valid, result };
   }
   if (name === "minesweeper.isWon") {
     const result = minesweeperIsWon(record as unknown as Parameters<typeof minesweeperIsWon>[0]);
     return { name, version: definition.version, ok: result.won, result };
   }
+  if (name === "minesweeper.hasOpenedMine") {
+    const result = minesweeperIsWon(record as unknown as Parameters<typeof minesweeperIsWon>[0]);
+    return { name, version: definition.version, ok: !result.openedMine, result };
+  }
   const result = chessLegalMoves(String(record.fen ?? ""), String(record.square ?? ""));
+  if (name === "chess.hasLegalMove") {
+    const move = String(record.move ?? "");
+    return {
+      name,
+      version: definition.version,
+      ok: result.moves.includes(move),
+      result: { ...result, move },
+    };
+  }
   return { name, version: definition.version, ok: true, result };
 }

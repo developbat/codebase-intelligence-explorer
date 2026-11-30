@@ -91,6 +91,26 @@ export const ORACLE_GOLDEN: OracleGoldenCase[] = [
     },
   },
   {
+    name: "minesweeper.hasOpenedMine",
+    input: { width: 2, height: 2, mineCells: [0], openedCells: [1] },
+    expected: { won: false, lost: false, openedMine: false, remainingSafe: 2, totalSafe: 3 },
+  },
+  {
+    name: "minesweeper.hasOpenedMine",
+    input: { width: 2, height: 2, mineCells: [0], openedCells: [0] },
+    expected: { won: false, lost: true, openedMine: true, remainingSafe: 3, totalSafe: 3 },
+  },
+  {
+    name: "chess.hasLegalMove",
+    input: { fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", square: "e2", move: "e4" },
+    expected: {
+      fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      square: "e2",
+      moves: ["e3", "e4"],
+      move: "e4",
+    },
+  },
+  {
     name: "chess.legalMoves",
     input: { fen: "4k3/P7/8/8/8/8/8/4K3 w - - 0 1", square: "a7" },
     expected: { fen: "4k3/P7/8/8/8/8/8/4K3 w - - 0 1", square: "a7", moves: ["a8=B", "a8=N", "a8=Q", "a8=R"] },

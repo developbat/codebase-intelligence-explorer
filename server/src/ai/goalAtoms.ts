@@ -291,3 +291,36 @@ export function checklistForGoal(tasks: ProjectTask[], goal: string): ChecklistI
   });
   return items;
 }
+
+const FILE_PATTERN =
+  /\b([A-Za-z0-9_./-]+\.(?:py|js|mjs|cjs|ts|tsx|jsx|html?|css|scss|json|md|ya?ml|toml|txt|vue|svelte|go|rs|java|rb|php))\b/g;
+
+export function filesNamedByChecklistItem(item: ChecklistItem): string[] {
+  const files = new Set<string>();
+  for (const match of `${item.title}\n${item.acceptance}`.matchAll(FILE_PATTERN)) {
+    const file = match[1]!.replace(/^\.\//, "");
+    if (file.includes("://")) continue;
+    files.add(file);
+  }
+  return [...files];
+}
+
+/**
+ * A checklist item that names concrete project files must change at least one
+ * of them. This catches the common false pass where an agent implements only
+ * the first clause and runs the existing test suite.
+ */
+export function checklistItemsMissingFiles(
+  checklist: ChecklistItem[],
+  changedFiles: string[],
+  projectFiles: string[],
+): ChecklistItem[] {
+  const changed = new Set(changedFiles.map((file) => file.replace(/^\.\//, "")));
+  const known = new Set(projectFiles.map((file) => file.replace(/^\.\//, "")));
+  return checklist.filter((item) => {
+    const files = filesNamedByChecklistItem(item);
+    const relevant = files.filter((file) => known.has(file));
+    if (relevant.length === 0) return false;
+    return !relevant.some((file) => changed.has(file));
+  });
+}

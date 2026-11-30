@@ -185,3 +185,12 @@ test("suffixed Turkish colors and explicit rgb values stay style relations", () 
   assert.equal(relation?.left.name, "color");
   assert.equal(relation?.right && "literal" in relation.right ? relation.right.literal : null, "red");
 });
+
+test("file extensions are not semantic class targets", () => {
+  const skeleton = buildSpecSkeleton([
+    { id: "task-1", title: "app.py içine /health rotasını ekle", acceptance: "" },
+    { id: "task-2", title: "test_app.py içine /health testini ekle", acceptance: "" },
+  ]);
+  assert.deepEqual(skeleton.unresolved, ["task-1", "task-2"]);
+  assert.equal(skeleton.spec.behaviors.length, 0);
+});

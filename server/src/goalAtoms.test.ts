@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ProjectTask } from "../../shared/tasks";
-import { checklistForGoal, extractGoalAtoms } from "./ai/goalAtoms";
+import { checklistForGoal, checklistItemsMissingFiles, extractGoalAtoms } from "./ai/goalAtoms";
 
 function task(patch: Partial<ProjectTask> & Pick<ProjectTask, "id" | "title">): ProjectTask {
   return {
@@ -90,5 +90,22 @@ test("an unowned tag in task detail does not keep a duplicate clause", () => {
   assert.deepEqual(
     checklist.map((item) => item.id),
     ["task-1-a1", "task-1-a2", "task-2"],
+  );
+});
+
+test("checklist file coverage catches an unimplemented test clause", () => {
+  const checklist = [
+    { id: "task-1", title: "app.py içine /health ekle", acceptance: "" },
+    { id: "task-2", title: "test_app.py içine /health testi ekle", acceptance: "" },
+  ];
+  const missing = checklistItemsMissingFiles(
+    checklist,
+    ["app.py"],
+    ["app.py", "test_app.py", "templates/index.html"],
+  );
+  assert.deepEqual(missing.map((item) => item.id), ["task-2"]);
+  assert.deepEqual(
+    checklistItemsMissingFiles(checklist, ["app.py", "test_app.py"], ["app.py", "test_app.py"]),
+    [],
   );
 });

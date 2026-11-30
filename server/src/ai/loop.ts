@@ -35,7 +35,7 @@ import {
 import { intentNeedsConfirmation, isContinuationInstruction } from "./intent";
 import { loadSpecFile, planVerificationSpec, SPEC_PLANNER_RULES, usablePlannerSpec } from "./specPlanner";
 import { bindSpecFromProject } from "./specBinder";
-import { checklistForGoal } from "./goalAtoms";
+import { checklistForGoal, checklistItemsMissingFiles, extractGoalAtoms } from "./goalAtoms";
 import { buildSpecSkeleton, mergeSpecSkeletons } from "./specSkeleton";
 import type { Spec, SpecBinding } from "../../../shared/spec";
 import { ensureDevServerForRequest } from "../processes";
@@ -3083,10 +3083,12 @@ export function collapseToBuildSession(
   intent?: IntentAnalysis,
   verification?: string,
 ): ProjectTaskQueue {
-  if (queue.tasks.length <= 1) return queue;
+  const explicitSingle =
+    queue.tasks.length <= 1 && extractGoalAtoms(goal).length >= 2;
+  if (queue.tasks.length <= 1 && !explicitSingle) return queue;
   if (!queue.tasks.every((task) => task.status === "pending")) return queue;
   if (queue.tasks.some((task) => (task.changedFiles?.length ?? 0) > 0)) return queue;
-  if (!isSmallProjectForBuildSession(analysis)) return queue;
+  if (!explicitSingle && !isSmallProjectForBuildSession(analysis)) return queue;
 
   const tasks = queue.tasks.filter((task) => !isPlanningMetaTask(task));
   if (tasks.length === 0) return queue;
@@ -3118,7 +3120,9 @@ export function collapseToBuildSession(
         .filter(Boolean)
         .join("\n"),
     ),
-    "After implementing, run browser_check on the real entry page. Prefer one end-to-end check, but every checklist item must have its own concrete assertion: the spawned object's resolved cell is walkable/reachable and collectible, the removed selector is absent (querySelector null or expectCount 0, not hidden), and repeated starts yield a different level. Do not run redundant checks.",
+    intent && isUiIntent(goal, intent)
+      ? "After implementing, run browser_check on the real entry page. Prefer one end-to-end check, but every checklist item must have its own concrete assertion: the spawned object's resolved cell is walkable/reachable and collectible, the removed selector is absent (querySelector null or expectCount 0, not hidden), and repeated starts yield a different level. Do not run redundant checks."
+      : "After implementing, run the project's test or verification command (for example unittest/pytest/npm test) and make it pass. This is a non-UI task; do not call browser_check.",
     verification ? `Verification command: ${verification}` : "",
   ]
     .filter(Boolean)
@@ -3906,7 +3910,7 @@ export async function runProjectLoop(
     plannedNow &&
     workspaceMode === "build" &&
     queue &&
-    queue.tasks.length > 1 &&
+    (queue.tasks.length > 1 || extractGoalAtoms(goal).length >= 2) &&
     queue.tasks.every((task) => task.status === "pending") &&
     !queue.tasks.some((task) => (task.changedFiles?.length ?? 0) > 0) &&
     isSmallProjectForBuildSession(analysis)
@@ -4994,20 +4998,51 @@ ${collapsed.tasks[0].checklist
     // A build-session continuation that changed nothing but passed a real
     // end-to-end browser check is complete: the previous attempt already wrote
     // the code. Do not fail it for "no file change" alone.
-    const verifiedNoChange =
+    const accumulatedChanged = [
+      ...new Set([...(current.changedFiles ?? []), ...result.changedFiles]),
+    ];
+    const checklistFilesCovered =
+      !task.checklist?.length ||
+      checklistItemsMissingFiles(
+        task.checklist,
+        accumulatedChanged,
+        analysis.files.map((file) => file.path),
+      ).length === 0;
+    const successfulTestCommand = result.steps.some(
+      (step) =>
+        step.action === "run_command" &&
+        step.ok &&
+        /(?:unittest|pytest|npm\s+(?:run\s+)?test|vitest|jest|go test|cargo test|mvn test|gradle test)/i.test(
+          stepEvidenceText(step),
+        ),
+    );
+    const nonUiVerified =
       task.buildSession === true &&
-      result.changedFiles.length === 0 &&
       !mutatingCommand &&
-      hadPassedRealBrowserCheck &&
-      noChangeEvidence.ok &&
-      !reportsBlocker;
+      !reportsBlocker &&
+      !accumulatedChanged.some((file) =>
+        /\.(?:html?|css|scss|sass|less|jsx|tsx|vue|svelte|mjs|cjs|js)$/i.test(file),
+      ) &&
+      (effectiveVerification?.ok === true || successfulTestCommand) &&
+      checklistFilesCovered;
+    const nonUiNoChangeVerified =
+      nonUiVerified && result.changedFiles.length === 0;
+    const verifiedNoChange =
+      (task.buildSession === true &&
+        result.changedFiles.length === 0 &&
+        !mutatingCommand &&
+        hadPassedRealBrowserCheck &&
+        noChangeEvidence.ok &&
+        !reportsBlocker) ||
+      nonUiNoChangeVerified;
     const writeWithoutChange =
       !inspectionTask &&
       taskLooksLikeWrite(task) &&
       result.changedFiles.length === 0 &&
       !mutatingCommand &&
       !summaryAllowsCompletion &&
-      !verifiedNoChange;
+      !verifiedNoChange &&
+      !nonUiVerified;
     const verificationBlocker =
       !inspectionTask &&
       taskLooksLikeVerification(task) &&
@@ -5017,6 +5052,7 @@ ${collapsed.tasks[0].checklist
       !verifiedNoChange;
     const pendingWork =
       !inspectionTask &&
+      !nonUiVerified &&
       (result.finishStatus
         ? result.finishStatus !== "complete"
         : reportsRemainingWork(result.summary));
@@ -5060,19 +5096,23 @@ ${collapsed.tasks[0].checklist
     const missingUiVerification = needsUiVerification && !microVerified;
     const missingVisualVerification =
       !inspectionTask &&
+      uiFilesChanged &&
       needsRenderedGeometryEvidence(task, result.steps, projectHasUi);
     const missingSpawnVerification =
       !inspectionTask &&
+      uiFilesChanged &&
       taskLooksLikeSpawnPlacement(task) &&
       projectHasUi &&
       !result.steps.some(isSpawnPlacementEvidenceCheck);
     const missingRemovalVerification =
       !inspectionTask &&
+      uiFilesChanged &&
       taskLooksLikeRemoval(task) &&
       projectHasUi &&
       !result.steps.some(isRemovalEvidenceCheck);
     const missingRandomVerification =
       !inspectionTask &&
+      uiFilesChanged &&
       taskLooksLikeRandomStart(task) &&
       projectHasUi &&
       !result.steps.some(isRandomStartEvidenceCheck);
@@ -5083,7 +5123,7 @@ ${collapsed.tasks[0].checklist
       queue.tasks.length === 1 ? queue.goal : undefined,
     );
     const missingBehaviorVerification =
-      !inspectionTask && projectHasUi && !behaviorEvidence.ok;
+      !inspectionTask && projectHasUi && uiFilesChanged && !behaviorEvidence.ok;
     const missingStyleChange =
       !inspectionTask &&
       result.stoppedReason === "finished" &&
@@ -5117,7 +5157,7 @@ ${collapsed.tasks[0].checklist
         : inspectionAnswer
           ? "done"
           : result.stoppedReason !== "finished" ||
-            !noChangeEvidence.ok ||
+            (!noChangeEvidence.ok && !nonUiVerified) ||
             !constraintAudit.ok ||
             malformedToolReply ||
             writeWithoutChange ||

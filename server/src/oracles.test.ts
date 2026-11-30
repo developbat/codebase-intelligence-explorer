@@ -7,7 +7,13 @@ test("oracle SDK advertises a versioned registry", () => {
   assert.equal(ORACLE_SDK_VERSION, 1);
   assert.deepEqual(
     ORACLES.map((oracle) => oracle.name).sort(),
-    ["chess.legalMoves", "minesweeper.isWon", "sudoku.conflicts"],
+    [
+      "chess.hasLegalMove",
+      "chess.legalMoves",
+      "minesweeper.hasOpenedMine",
+      "minesweeper.isWon",
+      "sudoku.conflicts",
+    ],
   );
 });
 
@@ -20,4 +26,18 @@ test("golden vectors match the Node-side oracles", () => {
 
 test("unknown oracles fail instead of silently passing", () => {
   assert.throws(() => runOracle("chess.bestMove", {}), /unknown oracle/);
+});
+
+test("sudoku oracle supports an 8x8 board with 2x4 boxes", () => {
+  const grid = Array.from({ length: 8 }, () => Array(8).fill(0));
+  grid[0]![0] = 1;
+  grid[1]![1] = 2;
+  const run = runOracle("sudoku.conflicts", { grid, size: 8, boxRows: 2, boxCols: 4 });
+  assert.equal(run.ok, true);
+  assert.deepEqual(run.result, {
+    valid: true,
+    solved: false,
+    empty: 62,
+    conflicts: [],
+  });
 });

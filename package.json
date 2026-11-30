@@ -42,7 +42,9 @@
     "eval:ui": "tsx server/src/frontendE2E.ts",
     "eval:spec": "tsx server/src/evalSpec.ts",
     "eval:shadow": "tsx server/src/evalShadow.ts",
-    "eval:agent-shadow": "tsx server/src/evalAgentShadow.ts"
+    "eval:agent-shadow": "tsx server/src/evalAgentShadow.ts",
+    "eval:game-oracle": "tsx server/src/evalGameOracle.ts",
+    "eval:flask-shadow": "tsx server/src/evalFlaskShadow.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

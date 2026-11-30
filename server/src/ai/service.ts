@@ -143,6 +143,7 @@ import type { Spec, SpecBinding, SpecCoverageSummary } from "../../../shared/spe
 import { compactSpec } from "./specPlanner";
 import { verifySpec, verifySpecAll } from "./specVerify";
 import { checklistItemsNeedingLegacyCheck, specCoverage as buildSpecCoverage } from "./specCoverage";
+import { checklistItemsMissingFiles } from "./goalAtoms";
 import { AGENT_TOOL_GROUPS } from "../../../shared/intent";
 import { pickAlternateAgentModel } from "./agents";
 import { getPrompt, renderPrompt } from "./prompts";
@@ -4729,24 +4730,32 @@ export async function runAgentTask(
         ).catch(() => "")
       : "";
   const toolGroups = resolveToolGroups(options.intent, instruction, workspaceMode);
-  if (options.spec && !toolGroups.includes("verify")) toolGroups.push("verify");
   const checklistIds = options.checklist?.map((item) => item.id) ?? [];
+  const projectHasHtml = analysis.files.some((file) => /\.html?$/i.test(file.path));
+  const uiRequested =
+    !options.intent?.behaviors?.length ||
+    options.intent.behaviors.some((behavior) => behavior.surface === "ui");
+  if (options.spec && uiRequested && !toolGroups.includes("verify")) toolGroups.push("verify");
   const coveragePlan =
-    options.spec && checklistIds.length > 0
+    options.spec && uiRequested && checklistIds.length > 0
       ? buildSpecCoverage(options.spec, checklistIds)
       : undefined;
   const specCoversAll = Boolean(
     coveragePlan &&
       coveragePlan.missing.length === 0 &&
       checklistIds.length > 0 &&
-      options.specBinding,
+      options.specBinding &&
+      uiRequested,
   );
-  const browserRequiredItems = checklistItemsNeedingLegacyCheck(
-    coveragePlan,
-    Boolean(options.specBinding),
-    checklistIds,
-  );
-  if (specCoversAll) {
+  const browserRequiredItems =
+    projectHasHtml && uiRequested
+      ? checklistItemsNeedingLegacyCheck(
+          coveragePlan,
+          Boolean(options.specBinding),
+          checklistIds,
+        )
+      : [];
+  if (specCoversAll || !uiRequested || !projectHasHtml) {
     const browserIndex = toolGroups.indexOf("browser");
     if (browserIndex >= 0) toolGroups.splice(browserIndex, 1);
   }
@@ -4763,7 +4772,13 @@ export async function runAgentTask(
   if (options.forceWrite === true && !toolGroups.includes("edit")) {
     toolGroups.push("edit");
   }
-  if (actionPlan.needsBrowser && !specCoversAll && !toolGroups.includes("browser")) {
+  if (
+    actionPlan.needsBrowser &&
+    uiRequested &&
+    projectHasHtml &&
+    !specCoversAll &&
+    !toolGroups.includes("browser")
+  ) {
     toolGroups.push("browser");
   }
   if (actionPlan.needsCommand && !toolGroups.includes("command")) {
@@ -4779,7 +4794,8 @@ export async function runAgentTask(
     toolGroups.splice(0, toolGroups.length, ...toolGroups.filter((group) => allowed.has(group)));
   }
   if (options.microEdit === true && !specCoversAll) {
-    toolGroups.splice(0, toolGroups.length, "edit", "browser");
+    toolGroups.splice(0, toolGroups.length, "edit");
+    if (uiRequested && projectHasHtml) toolGroups.push("browser");
   }
   const suggestedTools = suggestToolsForInstruction(actionPlanSource, toolGroups, 8);
   if (suggestedTools.length > 0) {
@@ -5007,7 +5023,7 @@ export async function runAgentTask(
         ? "\n\nThis is a micro style edit. Make the smallest exact edit, then run ONE browser_check on the real entry page: an eval step with getComputedStyle(<target>).color and expectText for the requested color, plus a visible-text assertion only when the text was part of the request. Do not assert unrelated text. Then finish."
         : "\n\nThis is a micro edit. After the smallest exact edit, call finish immediately. Do not call browser_check: the server runs a deterministic real-page smoke check (page load, console errors, interaction) after your edit. Only run a saved scenario if the task explicitly names one."
       : "") +
-    (options.spec
+    (options.spec && uiRequested
       ? `\n\nPlanner verification spec (authoritative; the executor must not edit it or add expectations):\n${compactSpec(options.spec)}\nUse verify_spec for the behaviors covered by this spec; browser_check remains valid for behaviors it does not cover. Required call shape: {"action":"verify_spec","args":{"behaviorId":"b1","binding":{"specRev":1,"refs":{"Hint":{"locator":"#hint","cardinality":1}}}}}. Do not put specRev/refs at the top level. If the verdict blames binding, fix the binding; if it blames app, fix the code; if it is observed, report that behavior as observed.${options.specBinding ? ` Pre-bound binding (use this exact fixture binding): ${JSON.stringify(options.specBinding)}` : ""}${specCoversAll ? "\nAll checklist items are covered by core spec behaviors. Do not call browser_check or verify_spec manually; make the edits and finish. The server runs verify_spec coverage automatically." : coveragePlan ? `\nSpec-covered checklist items${options.specBinding ? " (verified automatically at finish; do not call verify_spec manually)" : " (verify each with verify_spec before finishing)"}: ${Object.keys(coveragePlan.covered).join(", ") || "none"}. ${browserRequiredItems.length > 0 ? `Checklist items that still need a real-page check: ${options.checklist
           ?.filter((item) => browserRequiredItems.includes(item.id))
           .map((item) => `${item.id} (${item.title}: ${item.acceptance})`)
@@ -5245,6 +5261,7 @@ export async function runAgentTask(
   let browserCheckBlocked = false;
   const maxBrowserChecks = 4;
   let realBrowserChecks = 0;
+  let fileCoverageNudges = 0;
   let syntheticBrowserChecks = 0;
   let realScenarioRuns = 0;
   let realCheckAssertions = 0;
@@ -6560,6 +6577,7 @@ export async function runAgentTask(
 
       if (
         !readOnlyMode &&
+        uiRequested &&
         options.spec &&
         options.specBinding &&
         options.checklist &&
@@ -6653,6 +6671,39 @@ export async function runAgentTask(
         });
         transcript.push({ role: "user", content: `Observation (step ${index}) [claim]: ${observation}` });
         continue;
+      }
+
+      if (
+        !readOnlyMode &&
+        options.buildSession === true &&
+        options.checklist &&
+        options.checklist.length > 0 &&
+        fileCoverageNudges < 2 &&
+        changedFiles.length > 0
+      ) {
+        const missingFiles = checklistItemsMissingFiles(
+          options.checklist,
+          changedFiles,
+          analysis.files.map((file) => file.path),
+        );
+        if (missingFiles.length > 0) {
+          fileCoverageNudges += 1;
+          const observation = `These checklist items name project files that did not change: ${missingFiles
+            .map((item) => `${item.id} (${item.title})`)
+            .join("; ")}. Implement the missing item and rerun the verification command. A passing existing test is not proof that a new clause was implemented.`;
+          log("warn", "Finish rejected: checklist file not changed", missingFiles.map((item) => item.id).join(", "));
+          recordStep({
+            index,
+            action: "invalid",
+            args: {},
+            observation,
+            ok: false,
+            durationMs: Date.now() - started,
+            tokenUsage: stepUsage,
+          });
+          transcript.push({ role: "user", content: `Observation (step ${index}) [checklist-files]: ${observation}` });
+          continue;
+        }
       }
 
       if (
@@ -7875,6 +7926,11 @@ export async function runAgentTask(
         ok = result.ok;
         if (ok && !scenarioSynthetic) verificationPassed = true;
       } else if (action === "browser_check") {
+        if (!uiRequested || !projectHasHtml) {
+          throw new Error(
+            "browser_check is not available for this non-UI task. Run the project test/verification command instead.",
+          );
+        }
         if (specCoversAll) {
           throw new Error(
             "All checklist items are covered by core spec behaviors. Do not call browser_check; finish and the server will run verify_spec coverage automatically.",
@@ -8043,6 +8099,11 @@ export async function runAgentTask(
         );
         ok = result.ok;
       } else if (action === "verify_spec") {
+        if (!uiRequested) {
+          throw new Error(
+            "verify_spec is only available for UI tasks. This task is non-UI; run the project test/verification command instead.",
+          );
+        }
         if (!options.spec) {
           throw new Error(
             "No planner verification spec is available. verify_spec is only valid when the planner emitted a spec; the executor must not invent one.",
