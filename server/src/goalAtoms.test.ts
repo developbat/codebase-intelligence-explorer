@@ -75,3 +75,20 @@ test("a repeated follow-up task and a verify-only task do not add checklist item
     ["task-1", "task-2-a1", "task-2-a2"],
   );
 });
+
+test("an unowned tag in task detail does not keep a duplicate clause", () => {
+  const tasks = [
+    task({ id: "task-1", title: "h1 rengini kırmızı yap ve #go 'Git' yap", detail: "styles.css h1; <button id=\"go\">Git</button>" }),
+    task({ id: "task-2", title: "#hint 'Hazır' yap" }),
+    task({
+      id: "task-3",
+      title: "#go düğmesinin metnini 'Git' yap",
+      detail: "index.html:3 satırındaki <button id=\"go\"> etiketini Git yap.",
+    }),
+  ];
+  const checklist = checklistForGoal(tasks, GOAL);
+  assert.deepEqual(
+    checklist.map((item) => item.id),
+    ["task-1-a1", "task-1-a2", "task-2"],
+  );
+});

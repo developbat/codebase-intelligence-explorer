@@ -162,8 +162,25 @@ function behavior(value: unknown, index: number): SpecBehavior | undefined {
   const effectiveWhen = kindValue === "interaction" ? when : [];
   const effectiveTo = kindValue === "target" ? to : undefined;
   const effectiveHolds = kindValue === "invariant" ? holds : undefined;
-  if (kindValue === "target" && (!effectiveTo || effectiveTo.length === 0)) return undefined;
-  if (kindValue === "invariant" && (!effectiveHolds || effectiveHolds.length === 0)) return undefined;
+  const rawOracle = record.oracle;
+  const oracle =
+    rawOracle && typeof rawOracle === "object" && !Array.isArray(rawOracle)
+      ? (() => {
+          const oracleRecord = rawOracle as Record<string, unknown>;
+          const name = text(oracleRecord.name, 80);
+          if (!name) return undefined;
+          const id = text(oracleRecord.id, 80);
+          const expect =
+            oracleRecord.expect === "fail" ? ("fail" as const) : ("ok" as const);
+          return { name, ...(id ? { id } : {}), expect };
+        })()
+      : undefined;
+  if (kindValue === "target" && (!effectiveTo || effectiveTo.length === 0) && !oracle) {
+    return undefined;
+  }
+  if (kindValue === "invariant" && (!effectiveHolds || effectiveHolds.length === 0) && !oracle) {
+    return undefined;
+  }
   const tier = typeof record.tier === "string" && TIERS.has(record.tier as SpecTier)
     ? (record.tier as SpecTier)
     : "core";
@@ -173,6 +190,7 @@ function behavior(value: unknown, index: number): SpecBehavior | undefined {
     tier,
     kind: kindValue,
     ...(covers && covers.length > 0 ? { covers } : {}),
+    ...(oracle ? { oracle } : {}),
     given,
     when: effectiveWhen,
     then: effectiveThen,
@@ -203,6 +221,23 @@ export function parseSpec(value: unknown): Spec | undefined {
   };
 }
 
+/**
+ * A planner-emitted spec is accepted only when every behavior is real and
+ * covers a checklist atom. Otherwise the dedicated skeleton/spec writer owns
+ * the spec; this prevents empty interaction behaviors from bypassing lint.
+ */
+export function usablePlannerSpec(value: unknown): Spec | undefined {
+  const parsed = parseSpec(value);
+  if (!parsed) return undefined;
+  const behaviors = parsed.behaviors.filter(
+    (behavior) => behaviorRelations(behavior).length > 0 || Boolean(behavior.oracle),
+  );
+  if (behaviors.length === 0) return undefined;
+  const spec = { ...parsed, behaviors };
+  if (lintSpec(spec, { requireCovers: true }).length > 0) return undefined;
+  return spec;
+}
+
 export function compactSpec(spec: Spec): string {
   return JSON.stringify({
     rev: spec.rev,
@@ -212,6 +247,7 @@ export function compactSpec(spec: Spec): string {
       tier: item.tier,
       kind: item.kind ?? "interaction",
       covers: item.covers,
+      ...(item.oracle ? { oracle: item.oracle } : {}),
       given: item.given,
       when: item.when,
       then: item.then,
@@ -264,6 +300,16 @@ const SPEC_TOOL: NativeToolDefinition = {
                   text: { type: "string" },
                   tier: { type: "string", enum: ["core", "extended"] },
                   covers: { type: "array", items: { type: "string" } },
+                  oracle: {
+                    type: "object",
+                    additionalProperties: false,
+                    properties: {
+                      id: { type: "string" },
+                      name: { type: "string" },
+                      expect: { type: "string", enum: ["ok", "fail"] },
+                    },
+                    required: ["name"],
+                  },
                   given: {
                     type: "array",
                     items: { $ref: "#/$defs/relation" },

@@ -582,3 +582,111 @@ test("a data-ref locator that names another ref violates the contract", async ()
   assert.equal(verdict.layer, "C");
   assert.equal(verdict.blame, "spec");
 });
+
+const ORACLE_PAGE = `<!doctype html>
+<html><head><meta charset="utf-8"><title>Oracle</title></head>
+<body><div id="board"></div><script>
+window.__TEST_STATE = {
+  grid: [
+    [5,3,4,6,7,8,9,1,2],
+    [6,7,2,1,9,5,3,4,8],
+    [1,9,8,3,4,2,5,6,7],
+    [8,5,9,7,6,1,4,2,3],
+    [4,2,6,8,5,3,7,9,1],
+    [7,1,3,9,2,4,8,5,6],
+    [9,6,1,5,3,7,2,8,4],
+    [2,8,7,4,1,9,6,3,5],
+    [3,4,5,2,8,6,1,7,9]
+  ]
+};
+</script></body></html>`;
+
+function oracleSpec(name = "sudoku.conflicts"): Spec {
+  return spec({
+    behaviors: [
+      {
+        id: "b1",
+        text: "The board satisfies the Sudoku rules",
+        tier: "core",
+        kind: "target",
+        given: [],
+        when: [],
+        then: [],
+        to: [],
+        oracle: { name },
+        provenance: "user",
+      },
+    ],
+  });
+}
+
+function oracleBinding(probe = "() => ({ grid: window.__TEST_STATE.grid })") {
+  return binding({ refs: {}, probe });
+}
+
+test("a Node-side oracle accepts valid app state", async () => {
+  const verdict = await withPage(ORACLE_PAGE, (url) =>
+    verifySpec({
+      spec: oracleSpec(),
+      binding: oracleBinding(),
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(verdict.status, "pass");
+  assert.equal(verdict.layer, "L3");
+  assert.match(verdict.evidence.join("\n"), /Oracle sudoku\.conflicts/);
+});
+
+test("a Node-side oracle blames the app when the domain rule fails", async () => {
+  const broken = ORACLE_PAGE.replace("[5,3,4,6,7,8,9,1,2]", "[5,5,4,6,7,8,9,1,2]");
+  const verdict = await withPage(broken, (url) =>
+    verifySpec({
+      spec: oracleSpec(),
+      binding: oracleBinding(),
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(verdict.status, "fail");
+  assert.equal(verdict.layer, "L3");
+  assert.equal(verdict.blame, "app");
+  assert.match(verdict.evidence.join("\n"), /Oracle sudoku\.conflicts \(b1\): fail/);
+});
+
+test("a probe failure is a harness failure, not an app failure", async () => {
+  const verdict = await withPage(ORACLE_PAGE, (url) =>
+    verifySpec({
+      spec: oracleSpec(),
+      binding: oracleBinding("() => { throw new Error('no state'); }"),
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(verdict.status, "fail");
+  assert.equal(verdict.layer, "C");
+  assert.equal(verdict.blame, "harness");
+});
+
+test("an unknown oracle is blamed on the oracle, not the app", async () => {
+  const verdict = await withPage(ORACLE_PAGE, (url) =>
+    verifySpec({
+      spec: oracleSpec("chess.bestMove"),
+      binding: oracleBinding("() => ({ grid: window.__TEST_STATE.grid })"),
+      behaviorId: "b1",
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(verdict.status, "fail");
+  assert.equal(verdict.layer, "C");
+  assert.equal(verdict.blame, "oracle");
+  assert.match(verdict.evidence.join("\n"), /unknown oracle/);
+});

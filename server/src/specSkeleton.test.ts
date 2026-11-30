@@ -48,6 +48,10 @@ test("Turkish apostrophes do not swallow the quoted literal", () => {
     literal: "Hazır",
     source: "user",
   });
+  assert.deepEqual(skeleton.spec.behaviors[0]?.to?.[1]?.right, {
+    literal: "Git",
+    source: "user",
+  });
 });
 
 test("the skeleton never invents a literal for an unresolved clause", () => {
@@ -122,4 +126,62 @@ test("interaction clauses are not turned into static targets", () => {
   ]);
   assert.equal(skeleton.spec.behaviors.length, 0);
   assert.deepEqual(skeleton.unresolved, ["task-1"]);
+});
+
+test("an acceptance that mentions preserving a click does not hide a static title", () => {
+  const skeleton = buildSpecSkeleton([
+    {
+      id: "task-2",
+      title: "index.html içinde #hint metnini 'Hazır', #go düğmesini 'Git' yap",
+      acceptance:
+        "Sayfa ilk yüklendiğinde #hint 'Hazır' ve #go 'Git' okunur. #go tıklandığında app.js davranışı değişmez.",
+    },
+  ]);
+  assert.deepEqual(skeleton.covered, ["task-2"]);
+  assert.deepEqual(skeleton.spec.behaviors[0]?.to?.[0]?.left.ref, "hint");
+  assert.deepEqual(skeleton.spec.behaviors[0]?.to?.[0]?.right, {
+    literal: "Hazır",
+    source: "user",
+  });
+  assert.deepEqual(skeleton.spec.behaviors[0]?.to?.[1]?.left.ref, "go");
+  assert.deepEqual(skeleton.spec.behaviors[0]?.to?.[1]?.right, {
+    literal: "Git",
+    source: "user",
+  });
+});
+
+test("acceptance literals are used when the title has no values", () => {
+  const skeleton = buildSpecSkeleton([
+    {
+      id: "task-2",
+      title: "index.html içindeki #hint ve #go metinlerini güncelle",
+      acceptance:
+        "browser_check ile index.html açıldığında #hint metni tam olarak 'Hazır', #go düğme metni tam olarak 'Git' okunur; app.js değişmemiştir ve #go tıklandığında #hint 'Tıklandı' olur.",
+    },
+  ]);
+  assert.deepEqual(skeleton.covered, ["task-2"]);
+  assert.deepEqual(
+    skeleton.spec.behaviors[0]?.to?.map((relation) => [
+      relation.left.ref,
+      relation.right && "literal" in relation.right ? relation.right.literal : null,
+    ]),
+    [
+      ["hint", "Hazır"],
+      ["go", "Git"],
+    ],
+  );
+});
+
+test("suffixed Turkish colors and explicit rgb values stay style relations", () => {
+  const skeleton = buildSpecSkeleton([
+    {
+      id: "task-1",
+      title: "h1 rengini kırmızıya çevir",
+      acceptance: "h1 hesaplanmış rengi 'rgb(255, 0, 0)' olmalı",
+    },
+  ]);
+  const relation = skeleton.spec.behaviors[0]?.to?.[0];
+  assert.equal(relation?.left.read, "style");
+  assert.equal(relation?.left.name, "color");
+  assert.equal(relation?.right && "literal" in relation.right ? relation.right.literal : null, "red");
 });

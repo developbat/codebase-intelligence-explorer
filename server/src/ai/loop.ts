@@ -33,11 +33,11 @@ import {
   shouldReviewPlan,
 } from "./planReview";
 import { intentNeedsConfirmation, isContinuationInstruction } from "./intent";
-import { loadSpecFile, parseSpec, planVerificationSpec, SPEC_PLANNER_RULES } from "./specPlanner";
+import { loadSpecFile, planVerificationSpec, SPEC_PLANNER_RULES, usablePlannerSpec } from "./specPlanner";
 import { bindSpecFromProject } from "./specBinder";
 import { checklistForGoal } from "./goalAtoms";
+import { buildSpecSkeleton, mergeSpecSkeletons } from "./specSkeleton";
 import type { Spec, SpecBinding } from "../../../shared/spec";
-import { behaviorRelations } from "../../../shared/spec";
 import { ensureDevServerForRequest } from "../processes";
 import { checkFileSyntax } from "../syntax";
 import { pngStats } from "../pngStats";
@@ -926,10 +926,8 @@ export async function planProjectTasks(
       });
       const raw = extractJson(text) as { tasks?: unknown; spec?: unknown } | undefined;
       if (options.specVerify) {
-        const parsed = parseSpec(raw?.spec);
-        if (parsed?.behaviors.some((behavior) => behaviorRelations(behavior).length > 0)) {
-          plannedSpec = parsed;
-        }
+        const parsed = usablePlannerSpec(raw?.spec);
+        if (parsed) plannedSpec = parsed;
       }
       const usableRaw = usableRawPlannerTasks(raw);
       if (!usableRaw) {
@@ -977,10 +975,8 @@ export async function planProjectTasks(
       );
       const minimalRaw = extractJson(minimalText) as { tasks?: unknown; spec?: unknown } | undefined;
       if (options.specVerify) {
-        const parsed = parseSpec(minimalRaw?.spec);
-        if (parsed?.behaviors.some((behavior) => behaviorRelations(behavior).length > 0)) {
-          plannedSpec = parsed;
-        }
+        const parsed = usablePlannerSpec(minimalRaw?.spec);
+        if (parsed) plannedSpec = parsed;
       }
       const usableMinimal = usableRawPlannerTasks(minimalRaw);
       if (usableMinimal) {
@@ -3787,41 +3783,6 @@ export async function runProjectLoop(
     }
   }
 
-  if (queue?.spec && !queue.specBinding && options.specVerify) {
-    const bound = await bindSpecFromProject(
-      { rootPath: analysis.rootPath, files: analysis.files.map((file) => file.path) },
-      queue.spec,
-    ).catch(() => null);
-    if (bound?.binding) {
-      queue = { ...queue, specBinding: bound.binding, updatedAt: nowIso() };
-      queue = await saveQueue(analysis.rootPath, queue);
-      emit({ type: "task", queue });
-      emit({
-        type: "log",
-        entry: {
-          id: `log-${Date.now()}-binder`,
-          at: nowIso(),
-          level: "info",
-          label: "Binder pass",
-          detail: `${bound.evidence.length} ref(s) bound deterministically · ${bound.evidence
-            .slice(0, 6)
-            .join(" · ")}`,
-        },
-      });
-    } else if (bound && bound.unresolved.length > 0) {
-      emit({
-        type: "log",
-        entry: {
-          id: `log-${Date.now()}-binder-skip`,
-          at: nowIso(),
-          level: "warn",
-          label: "Binder pass skipped",
-          detail: `No all-ref binding: ${bound.unresolved.join(", ")}. Covered items keep browser_check.`,
-        },
-      });
-    }
-  }
-
   if (diagnosis && queue) {
     const stageUsage = queue.stageUsage ?? {};
     queue = {
@@ -3996,6 +3957,115 @@ ${collapsed.tasks[0].checklist
   queue = tightenLocalizedTaskEffort(queue, analysis, intent);
   queue = await saveQueue(analysis.rootPath, queue);
   emit({ type: "task", queue });
+
+  // The checklist can change after planning (collapse and task merging). Make
+  // the spec follow the final checklist so a stale planner spec cannot leave
+  // items uncovered or drop into browser fallback silently.
+  const finalChecklist = queue.tasks[0]?.buildSession ? queue.tasks[0].checklist : undefined;
+  if (options.specVerify && queue.spec && finalChecklist?.length) {
+    const checklistIds = finalChecklist.map((item) => item.id);
+    const coveredIds = new Set(
+      queue.spec.behaviors
+        .filter((behavior) => behavior.tier === "core")
+        .flatMap((behavior) => behavior.covers ?? []),
+    );
+    const missing = finalChecklist.filter((item) => !coveredIds.has(item.id));
+    if (missing.length > 0) {
+      const skeleton = buildSpecSkeleton(
+        missing.map((item) => ({
+          id: item.id,
+          title: item.title,
+          acceptance: item.acceptance,
+        })),
+      );
+      let spec = queue.spec;
+      let tokenUsage: AiTokenUsage | undefined;
+      if (skeleton.spec.behaviors.length === missing.length) {
+        spec = mergeSpecSkeletons(queue.spec, skeleton.spec, checklistIds);
+      } else {
+        const refreshed = await planVerificationSpec(analysis, goal, intent, {
+          language: options.language,
+          signal,
+          checklist: finalChecklist.map(({ id, title, acceptance }) => ({
+            id,
+            title,
+            acceptance,
+          })),
+        }).catch(() => null);
+        if (refreshed?.spec) {
+          spec = refreshed.spec;
+          tokenUsage = refreshed.tokenUsage;
+        }
+      }
+      let specCost = 0;
+      if (tokenUsage) {
+        const role = await resolveAgentRole("main").catch(() => null);
+        if (role) {
+          specCost = (await estimateUsageCost(role.id, role.model, tokenUsage).catch(() => 0)) ?? 0;
+        }
+      }
+      queue = {
+        ...queue,
+        spec,
+        specBinding: undefined,
+        stageUsage: tokenUsage
+          ? {
+              ...(queue.stageUsage ?? {}),
+              planner: addUsage(queue.stageUsage?.planner ?? emptyUsage(), tokenUsage),
+              costUsd: (queue.stageUsage?.costUsd ?? 0) + specCost,
+            }
+          : queue.stageUsage,
+        updatedAt: nowIso(),
+      };
+      queue = await saveQueue(analysis.rootPath, queue);
+      emit({ type: "task", queue });
+      emit({
+        type: "log",
+        entry: {
+          id: `log-${Date.now()}-spec-refresh`,
+          at: nowIso(),
+          level: "info",
+          label: "Spec refreshed for final checklist",
+          detail: `${missing.length} uncovered item(s) · ${spec.behaviors.length} behavior(s)`,
+        },
+      });
+    }
+  }
+
+  if (queue?.spec && !queue.specBinding && options.specVerify) {
+    const bound = await bindSpecFromProject(
+      { rootPath: analysis.rootPath, files: analysis.files.map((file) => file.path) },
+      queue.spec,
+    ).catch(() => null);
+    if (bound?.binding) {
+      queue = { ...queue, specBinding: bound.binding, updatedAt: nowIso() };
+      queue = await saveQueue(analysis.rootPath, queue);
+      emit({ type: "task", queue });
+      emit({
+        type: "log",
+        entry: {
+          id: `log-${Date.now()}-binder`,
+          at: nowIso(),
+          level: "info",
+          label: "Binder pass",
+          detail: `${bound.evidence.length} ref(s) bound deterministically · ${bound.evidence
+            .slice(0, 6)
+            .join(" · ")}`,
+        },
+      });
+    } else if (bound && bound.unresolved.length > 0) {
+      emit({
+        type: "log",
+        entry: {
+          id: `log-${Date.now()}-binder-skip`,
+          at: nowIso(),
+          level: "warn",
+          label: "Binder pass skipped",
+          detail: `No all-ref binding: ${bound.unresolved.join(", ")}. Covered items keep browser_check.`,
+        },
+      });
+    }
+  }
 
   const readOnlyRequest = workspaceMode === "ask" || workspaceMode === "research";
   const questionGoal =

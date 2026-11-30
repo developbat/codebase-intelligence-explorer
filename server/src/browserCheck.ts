@@ -486,6 +486,8 @@ async function runStep(page: Page, step: BrowserCheckStep): Promise<string> {
     });
     const text =
       typeof result === "string" ? result : result === undefined ? "" : JSON.stringify(result);
+    // Keep the raw value for Node-side checks; the human detail stays bounded.
+    (step as BrowserCheckStep & { data?: unknown }).data = result;
     const expected = step.expectText ?? step.text;
     if (expected && !text.includes(expected)) {
       throw new Error(
@@ -675,6 +677,7 @@ export async function runBrowserCheck(
           ok: true,
           detail,
           durationMs: Date.now() - started,
+          data: (step as BrowserCheckStep & { data?: unknown }).data,
         });
         if (showingWindow) await page.waitForTimeout(220);
       } catch (error) {

@@ -69,6 +69,8 @@ export interface BrowserCheckStepResult {
   ok: boolean;
   detail: string;
   durationMs: number;
+  /** Raw JSON value for eval steps, used by Node-side oracle checks. */
+  data?: unknown;
   /** A case-only expectText mismatch that may be tolerated with other evidence. */
   caseOnly?: boolean;
 }

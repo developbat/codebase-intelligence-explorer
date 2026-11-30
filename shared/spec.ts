@@ -45,12 +45,23 @@ export interface SpecAction {
   keys?: string[];
 }
 
+export interface SpecOracleRef {
+  /** Key in the probe payload. Defaults to the behavior id. */
+  id?: string;
+  /** Registered Node-side oracle name, for example sudoku.conflicts. */
+  name: string;
+  /** Expected oracle outcome; default ok. */
+  expect?: "ok" | "fail";
+}
+
 export interface SpecBehavior {
   id: string;
   text: string;
   tier: SpecTier;
   /** Checklist atom ids covered by this behavior. */
   covers?: string[];
+  /** Optional Node-side domain check fed by the binding probe. */
+  oracle?: SpecOracleRef;
   /**
    * interaction: when + then; target: final-state to; invariant: holds.
    * Omitted kind is treated as interaction for older specs.
@@ -108,6 +119,12 @@ export interface SpecScenario {
   behaviorId: string;
   hash: string;
   steps: BrowserCheckStep[];
+  /** Index of the probe eval step in steps, when the behavior has an oracle. */
+  probeIndex?: number;
+  /** Index of the baseline eval step, when relations exist. */
+  baselineIndex?: number;
+  /** Index of the final relation eval step, when relations exist. */
+  afterIndex?: number;
 }
 
 export type SpecLayer = "L0" | "L1" | "C" | "L2" | "L3";

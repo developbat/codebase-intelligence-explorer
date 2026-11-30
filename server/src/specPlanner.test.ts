@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compactSpec, parseSpec } from "./ai/specPlanner";
+import { compactSpec, parseSpec, usablePlannerSpec } from "./ai/specPlanner";
 
 test("planner spec parsing keeps semantic refs and user literals", () => {
   const spec = parseSpec({
@@ -108,4 +108,60 @@ test("selectors and expectations are not accepted in a planner spec", () => {
   });
   // A raw selector is an executor leak; it must not be accepted as a ref.
   assert.equal(spec?.behaviors[0].when.length, 0);
+});
+
+test("oracle-backed behavior parses with a probe key", () => {
+  const spec = parseSpec({
+    behaviors: [
+      {
+        text: "Board satisfies Sudoku rules",
+        kind: "target",
+        to: [],
+        oracle: { name: "sudoku.conflicts", id: "board", expect: "ok" },
+        covers: ["item-1"],
+      },
+    ],
+  });
+  assert.deepEqual(spec?.behaviors[0]?.oracle, {
+    name: "sudoku.conflicts",
+    id: "board",
+    expect: "ok",
+  });
+  assert.match(compactSpec(spec!), /"oracle"/);
+});
+
+test("a planner spec with empty behaviors is rejected for the dedicated writer", () => {
+  const rejected = usablePlannerSpec({
+    behaviors: [
+      { id: "b1", text: "Empty interaction", kind: "interaction", given: [], when: [], then: [] },
+      { id: "b2", text: "No covers", kind: "target", covers: [], when: [], to: [
+        { op: "eq", left: { read: "text", ref: "hint" }, right: { literal: "Hazır", source: "user" } },
+      ] },
+    ],
+  });
+  assert.equal(rejected, undefined);
+});
+
+test("a planner spec with covers and real relations is accepted", () => {
+  const accepted = usablePlannerSpec({
+    behaviors: [
+      {
+        id: "b1",
+        text: "The hint reads Hazır",
+        kind: "target",
+        covers: ["task-1"],
+        given: [],
+        when: [],
+        then: [],
+        to: [
+          {
+            op: "eq",
+            left: { read: "text", ref: "hint" },
+            right: { literal: "Hazır", source: "user" },
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(accepted?.behaviors.length, 1);
 });

@@ -163,3 +163,21 @@ test("covers is enforced when requested and cannot duplicate an item", () => {
   assert.ok(errors.some((error) => /no checklist item/.test(error)));
   assert.ok(errors.some((error) => /covered twice/.test(error)));
 });
+
+test("an oracle-backed behavior does not need DOM relations", () => {
+  const value = spec([
+    {
+      id: "b1",
+      text: "The board satisfies Sudoku rules",
+      tier: "core",
+      kind: "target",
+      given: [],
+      when: [],
+      then: [],
+      to: [],
+      oracle: { name: "sudoku.conflicts" },
+      provenance: "user",
+    },
+  ]);
+  assert.deepEqual(lintSpec(value), []);
+});

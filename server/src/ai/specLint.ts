@@ -27,18 +27,27 @@ export function lintSpec(spec: Spec, options: SpecLintOptions = {}): string[] {
     const kind = kindOf(behavior);
     const relations = behaviorRelations(behavior);
     const actions = behaviorActions(behavior);
-    if (relations.length === 0) {
+    const hasOracle = Boolean(behavior.oracle?.name);
+    if (relations.length === 0 && !hasOracle) {
       errors.push(`${behavior.id}: ${kind} has no ${kind === "target" ? "to" : kind === "invariant" ? "holds" : "then"} relations`);
     }
+    if (behavior.oracle && !behavior.oracle.name.trim()) {
+      errors.push(`${behavior.id}: oracle needs a name`);
+    }
+    if (behavior.oracle && behavior.oracle.expect && !["ok", "fail"].includes(behavior.oracle.expect)) {
+      errors.push(`${behavior.id}: oracle expect must be ok|fail`);
+    }
     if (kind === "target") {
-      if ((behavior.to ?? []).length === 0) errors.push(`${behavior.id}: target needs at least one to relation`);
+      if ((behavior.to ?? []).length === 0 && !hasOracle) errors.push(`${behavior.id}: target needs at least one to relation`);
       if (actions.length > 0) errors.push(`${behavior.id}: target cannot have actions`);
       if (behavior.then.length > 0) errors.push(`${behavior.id}: target must use to, not then`);
     } else if (kind === "invariant") {
-      if ((behavior.holds ?? []).length === 0) errors.push(`${behavior.id}: invariant needs at least one holds relation`);
+      if ((behavior.holds ?? []).length === 0 && !hasOracle) errors.push(`${behavior.id}: invariant needs at least one holds relation`);
       if (actions.length > 0) errors.push(`${behavior.id}: invariant cannot have actions`);
       if (behavior.then.length > 0) errors.push(`${behavior.id}: invariant must use holds, not then`);
-      if (!behavior.control) errors.push(`${behavior.id}: invariant needs control=blank-dom|baseline`);
+      if ((behavior.holds ?? []).length > 0 && !behavior.control) {
+        errors.push(`${behavior.id}: invariant needs control=blank-dom|baseline`);
+      }
     } else {
       if (behavior.when.length === 0) {
         for (const relation of behavior.then) {

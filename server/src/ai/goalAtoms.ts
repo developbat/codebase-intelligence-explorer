@@ -122,10 +122,17 @@ function splitClauses(value: string): string[] {
   let current = "";
   let quote: string | null = null;
   let depth = 0;
-  for (const char of value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value[index]!;
     if (quote) {
       current += char;
       if (char === quote) quote = null;
+      continue;
+    }
+    if (char === "'" && index > 0 && /[\p{L}\p{N}]/u.test(value[index - 1]!)) {
+      // Turkish apostrophes such as index.html'de are word characters, not
+      // quote delimiters.
+      current += char;
       continue;
     }
     if (char === "'" || char === '"' || char === "`" || char === "“" || char === "‘") {
@@ -245,14 +252,15 @@ export function checklistForGoal(tasks: ProjectTask[], goal: string): ChecklistI
       // A planner task can repeat a clause another task already owns (for
       // example a separate "#go" follow-up). Drop it instead of creating a
       // duplicate checklist item that can never add coverage.
-      const hints = targetHints(taskText);
+      const atomHints = new Set(atoms.flatMap((atom) => targetHints(atom)));
+      const ownedHints = new Set(
+        atoms
+          .filter((_atom, index) => used.has(index))
+          .flatMap((atom) => targetHints(atom)),
+      );
+      const relevantHints = targetHints(taskText).filter((hint) => atomHints.has(hint));
       const allOwned =
-        hints.length > 0 &&
-        hints.every((hint) =>
-          atoms.some(
-            (atom, index) => used.has(index) && targetHints(atom).includes(hint),
-          ),
-        );
+        relevantHints.length > 0 && relevantHints.every((hint) => ownedHints.has(hint));
       if (allOwned) continue;
     }
     if (matches.length > 1) {

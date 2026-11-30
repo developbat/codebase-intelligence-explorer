@@ -52,9 +52,12 @@ function quotedLiterals(value: string): string[] {
 function colorLiteral(value: string): string | null {
   const normalized = normalize(value);
   for (const [word, css] of Object.entries(COLORS)) {
-    if (new RegExp(`\\b${word}\\b`, "i").test(normalized)) return css;
+    // Turkish suffixes attach to color words (kırmızıya, maviye); a trailing
+    // word boundary would miss them.
+    if (new RegExp(`\\b${word}`, "i").test(normalized)) return css;
   }
-  return null;
+  const explicit = value.match(/(?:rgba?\([^)]+\)|#[0-9a-f]{6}\b|#[0-9a-f]{3}\b)/i);
+  return explicit?.[0] ?? null;
 }
 
 interface SkeletonTarget {
@@ -82,8 +85,53 @@ function targetFor(value: string, colorContext: boolean): SkeletonTarget | null 
 const INTERACTION_CUE =
   /(tıkla|tikla|tıklan|tiklan|bas|press|click|fill|doldur|seç|sec|select|hover|üzerine\s+gel|uzerine\s+gel|drag|sürükle|surukle|tuş|tus|keydown|keypress)/i;
 
-function relationFor(item: ChecklistItem): { target: SkeletonTarget; relation: SpecRelation } | null {
-  const text = `${item.title}\n${item.acceptance}`;
+function splitSegments(value: string): string[] {
+  const segments: string[] = [];
+  let current = "";
+  let quote: string | null = null;
+  let depth = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value[index]!;
+    if (quote) {
+      current += char;
+      if (char === quote) quote = null;
+      continue;
+    }
+    if (char === "'" && index > 0 && /[\p{L}\p{N}]/u.test(value[index - 1]!)) {
+      // Turkish apostrophes such as index.html'de are word characters, not
+      // quote delimiters.
+      current += char;
+      continue;
+    }
+    if (char === "'" || char === '"' || char === "`" || char === "“" || char === "‘") {
+      quote = char;
+      current += char;
+      continue;
+    }
+    if (char === "(" || char === "[") depth += 1;
+    if (char === ")" || char === "]") depth = Math.max(0, depth - 1);
+    if (depth === 0 && (char === "," || char === ";")) {
+      segments.push(current);
+      current = "";
+      continue;
+    }
+    if (depth === 0 && /\s/.test(char)) {
+      const rest = value.slice(index);
+      const conjunction = rest.match(/^\s+(?:ve|and)\s+/i);
+      if (conjunction) {
+        segments.push(current);
+        current = "";
+        index += conjunction[0].length - 1;
+        continue;
+      }
+    }
+    current += char;
+  }
+  segments.push(current);
+  return segments.map((segment) => segment.trim()).filter(Boolean);
+}
+
+function relationFromText(text: string): { target: SkeletonTarget; relation: SpecRelation } | null {
   // A literal that appears only after an interaction is not a static target.
   // Leave it to the interaction spec writer instead of failing the app on load.
   if (INTERACTION_CUE.test(normalize(text))) return null;
@@ -142,6 +190,40 @@ function relationFor(item: ChecklistItem): { target: SkeletonTarget; relation: S
   return null;
 }
 
+const INITIAL_STATE_CUE =
+  /(ilk|initial|yüklen|yuklen|açıldı|acildi|önce|once|başlangıç|baslangic|before|okunur)/i;
+
+function staticRelations(value: string): SpecRelation[] {
+  const relations: SpecRelation[] = [];
+  const seen = new Set<string>();
+  let sawInteraction = false;
+  for (const segment of splitSegments(value)) {
+    if (INTERACTION_CUE.test(normalize(segment))) {
+      sawInteraction = true;
+      continue;
+    }
+    // After an interaction clause, later segments are effects unless they
+    // explicitly describe the initial state.
+    if (sawInteraction && !INITIAL_STATE_CUE.test(normalize(segment))) continue;
+    const derived = relationFromText(segment);
+    if (!derived) continue;
+    const key = JSON.stringify(derived.relation);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    relations.push(derived.relation);
+  }
+  return relations;
+}
+
+function relationsFor(item: ChecklistItem): SpecRelation[] {
+  // Prefer the title: acceptance text often mentions preserving an unrelated
+  // click behavior, which must not turn a static title clause into an
+  // unresolved interaction.
+  const fromTitle = staticRelations(item.title);
+  if (fromTitle.length > 0) return fromTitle;
+  return staticRelations(item.acceptance);
+}
+
 export interface SpecSkeleton {
   spec: Spec;
   covered: string[];
@@ -162,8 +244,8 @@ export function buildSpecSkeleton(
   const covered: string[] = [];
   const unresolved: string[] = [];
   for (const item of checklist) {
-    const derived = relationFor(item);
-    if (!derived) {
+    const derived = relationsFor(item);
+    if (derived.length === 0) {
       unresolved.push(item.id);
       continue;
     }
@@ -176,7 +258,7 @@ export function buildSpecSkeleton(
       given: [],
       when: [],
       then: [],
-      to: [derived.relation],
+      to: derived,
       provenance: "user",
     });
     covered.push(item.id);

@@ -13,6 +13,7 @@ import type {
 import { behaviorActions, behaviorRelations } from "../../../shared/spec";
 import { runBrowserCheck } from "../browserCheck";
 import { dataRefName } from "./specBinder";
+import { runOracle } from "../oracles";
 
 const SCHEMA_VERSION = 1;
 
@@ -337,6 +338,19 @@ function actionSteps(binding: SpecBinding, behavior: SpecBehavior): BrowserCheck
   return steps;
 }
 
+function probeScript(binding: SpecBinding, behavior: SpecBehavior): string {
+  if (!binding.probe) throw new Error(`behavior ${behavior.id} needs binding.probe`);
+  return `(() => {
+    try {
+      const probe = (${binding.probe});
+      const value = typeof probe === "function" ? probe() : probe;
+      return JSON.stringify({ value });
+    } catch (error) {
+      return "PROBE_ERROR:" + (error && error.message ? error.message : String(error));
+    }
+  })()`;
+}
+
 export function compileSpec(
   spec: Spec,
   binding: SpecBinding,
@@ -356,7 +370,11 @@ export function compileSpec(
   const steps: BrowserCheckStep[] = [
     { action: "eval", value: l1Script(binding, refs), expectText: "PASS" },
   ];
+  let baselineIndex: number | undefined;
+  let probeIndex: number | undefined;
+  let afterIndex: number | undefined;
   if (behavior.given.length > 0 || relations.length > 0) {
+    baselineIndex = steps.length;
     steps.push({
       action: "eval",
       value: baselineScript(
@@ -377,7 +395,12 @@ export function compileSpec(
     });
   }
   steps.push(...actionSteps(binding, behavior));
+  if (behavior.oracle) {
+    probeIndex = steps.length;
+    steps.push({ action: "eval", value: probeScript(binding, behavior) });
+  }
   if (relations.length > 0) {
+    afterIndex = steps.length;
     steps.push({
       action: "eval",
       value: afterScript(binding, observations, relations),
@@ -388,6 +411,9 @@ export function compileSpec(
     behaviorId,
     hash: specScenarioHash(spec, binding, behaviorId),
     steps,
+    ...(baselineIndex !== undefined ? { baselineIndex } : {}),
+    ...(probeIndex !== undefined ? { probeIndex } : {}),
+    ...(afterIndex !== undefined ? { afterIndex } : {}),
   };
 }
 
@@ -504,7 +530,7 @@ async function runSpecCheck(
       fingerprint: scenario.hash,
     };
   }
-  if (relations.length === 0) {
+  if (relations.length === 0 && !behavior.oracle) {
     return {
       scenario,
       status: "observed",
@@ -514,7 +540,8 @@ async function runSpecCheck(
       fingerprint: scenario.hash,
     };
   }
-  const baseline = result.steps[1];
+  const baseline =
+    scenario.baselineIndex !== undefined ? result.steps[scenario.baselineIndex] : undefined;
   if (baseline && !baseline.ok) {
     const kind = failureKind(baseline.detail);
     if (kind === "harness") {
@@ -542,8 +569,8 @@ async function runSpecCheck(
       return { scenario, status: "fail", layer: "C", blame: "harness", evidence, fingerprint: scenario.hash };
     }
   }
-  const after = result.steps[result.steps.length - 1];
-  if (!after?.ok) {
+  const after = scenario.afterIndex !== undefined ? result.steps[scenario.afterIndex] : undefined;
+  if (after && !after.ok) {
     const kind = failureKind(after.detail);
     if (kind === "effect") {
       return { scenario, status: "fail", layer: "L2", blame: "app", evidence, fingerprint: scenario.hash };
@@ -561,6 +588,96 @@ async function runSpecCheck(
       return { scenario, status: "fail", layer: "C", blame: "spec", evidence, fingerprint: scenario.hash };
     }
     return { scenario, status: "fail", layer: "L3", blame: "app", evidence, fingerprint: scenario.hash };
+  }
+  if (behavior.oracle) {
+    if (scenario.probeIndex === undefined) {
+      return {
+        scenario,
+        status: "fail",
+        layer: "C",
+        blame: "harness",
+        evidence: [...evidence, "Oracle behavior compiled without a probe step."],
+        fingerprint: scenario.hash,
+      };
+    }
+    const probeStep = result.steps[scenario.probeIndex];
+    if (!probeStep?.ok || probeStep.data === undefined) {
+      return {
+        scenario,
+        status: "fail",
+        layer: "C",
+        blame: "harness",
+        evidence: [...evidence, "Oracle probe did not return a value."],
+        fingerprint: scenario.hash,
+      };
+    }
+    let payload: unknown = probeStep.data;
+    if (typeof payload === "string") {
+      if (payload.startsWith("PROBE_ERROR:")) {
+        return {
+          scenario,
+          status: "fail",
+          layer: "C",
+          blame: "harness",
+          evidence: [...evidence, `Probe failed: ${payload.slice(0, 300)}`],
+          fingerprint: scenario.hash,
+        };
+      }
+      try {
+        payload = JSON.parse(payload);
+      } catch {
+        return {
+          scenario,
+          status: "fail",
+          layer: "C",
+          blame: "harness",
+          evidence: [...evidence, "Probe result is not JSON."],
+          fingerprint: scenario.hash,
+        };
+      }
+    }
+    const value =
+      payload && typeof payload === "object" && "value" in (payload as Record<string, unknown>)
+        ? (payload as Record<string, unknown>).value
+        : payload;
+    const oracleId = behavior.oracle.id ?? behavior.id;
+    const oracleInput =
+      value && typeof value === "object" && oracleId in (value as Record<string, unknown>)
+        ? (value as Record<string, unknown>)[oracleId]
+        : value;
+    let run;
+    try {
+      run = runOracle(behavior.oracle.name, oracleInput);
+    } catch (error) {
+      return {
+        scenario,
+        status: "fail",
+        layer: "C",
+        blame: "oracle",
+        evidence: [
+          ...evidence,
+          `Oracle ${behavior.oracle.name} could not run: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        ],
+        fingerprint: scenario.hash,
+      };
+    }
+    const expected = behavior.oracle.expect ?? "ok";
+    const actual = run.ok ? "ok" : "fail";
+    evidence.push(
+      `Oracle ${behavior.oracle.name} (${oracleId}): ${actual} · ${JSON.stringify(run.result).slice(0, 600)}`,
+    );
+    if (actual !== expected) {
+      return {
+        scenario,
+        status: "fail",
+        layer: "L3",
+        blame: "app",
+        evidence,
+        fingerprint: scenario.hash,
+      };
+    }
   }
   return {
     scenario,
