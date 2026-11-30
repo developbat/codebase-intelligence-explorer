@@ -144,6 +144,7 @@ import { compactSpec } from "./specPlanner";
 import { verifySpec, verifySpecAll } from "./specVerify";
 import { checklistItemsNeedingLegacyCheck, specCoverage as buildSpecCoverage } from "./specCoverage";
 import { checklistItemsMissingFiles } from "./goalAtoms";
+import { oracleProbeInstruction } from "../oracles/probes";
 import { AGENT_TOOL_GROUPS } from "../../../shared/intent";
 import { pickAlternateAgentModel } from "./agents";
 import { getPrompt, renderPrompt } from "./prompts";
@@ -4732,9 +4733,15 @@ export async function runAgentTask(
   const toolGroups = resolveToolGroups(options.intent, instruction, workspaceMode);
   const checklistIds = options.checklist?.map((item) => item.id) ?? [];
   const projectHasHtml = analysis.files.some((file) => /\.html?$/i.test(file.path));
+  const specHasOracle = Boolean(
+    options.spec?.behaviors.some((behavior) => behavior.oracle),
+  );
   const uiRequested =
+    specHasOracle ||
     !options.intent?.behaviors?.length ||
-    options.intent.behaviors.some((behavior) => behavior.surface === "ui");
+    options.intent.behaviors.some(
+      (behavior) => behavior.surface === "ui" || behavior.surface === "game",
+    );
   if (options.spec && uiRequested && !toolGroups.includes("verify")) toolGroups.push("verify");
   const coveragePlan =
     options.spec && uiRequested && checklistIds.length > 0
@@ -4745,7 +4752,8 @@ export async function runAgentTask(
       coveragePlan.missing.length === 0 &&
       checklistIds.length > 0 &&
       options.specBinding &&
-      uiRequested,
+      uiRequested &&
+      !specHasOracle,
   );
   const browserRequiredItems =
     projectHasHtml && uiRequested
@@ -5024,7 +5032,7 @@ export async function runAgentTask(
         : "\n\nThis is a micro edit. After the smallest exact edit, call finish immediately. Do not call browser_check: the server runs a deterministic real-page smoke check (page load, console errors, interaction) after your edit. Only run a saved scenario if the task explicitly names one."
       : "") +
     (options.spec && uiRequested
-      ? `\n\nPlanner verification spec (authoritative; the executor must not edit it or add expectations):\n${compactSpec(options.spec)}\nUse verify_spec for the behaviors covered by this spec; browser_check remains valid for behaviors it does not cover. Required call shape: {"action":"verify_spec","args":{"behaviorId":"b1","binding":{"specRev":1,"refs":{"Hint":{"locator":"#hint","cardinality":1}}}}}. Do not put specRev/refs at the top level. If the verdict blames binding, fix the binding; if it blames app, fix the code; if it is observed, report that behavior as observed.${options.specBinding ? ` Pre-bound binding (use this exact fixture binding): ${JSON.stringify(options.specBinding)}` : ""}${specCoversAll ? "\nAll checklist items are covered by core spec behaviors. Do not call browser_check or verify_spec manually; make the edits and finish. The server runs verify_spec coverage automatically." : coveragePlan ? `\nSpec-covered checklist items${options.specBinding ? " (verified automatically at finish; do not call verify_spec manually)" : " (verify each with verify_spec before finishing)"}: ${Object.keys(coveragePlan.covered).join(", ") || "none"}. ${browserRequiredItems.length > 0 ? `Checklist items that still need a real-page check: ${options.checklist
+      ? `\n\nPlanner verification spec (authoritative; the executor must not edit it or add expectations):\n${compactSpec(options.spec)}\nUse verify_spec for the behaviors covered by this spec; browser_check remains valid for behaviors it does not cover. Required call shape: {"action":"verify_spec","args":{"behaviorId":"b1","binding":{"specRev":1,"refs":{"Hint":{"locator":"#hint","cardinality":1}}}}}. Do not put specRev/refs at the top level. If the verdict blames binding, fix the binding; if it blames app, fix the code; if it is observed, report that behavior as observed.${options.specBinding ? ` Pre-bound binding (use this exact fixture binding): ${JSON.stringify(options.specBinding)}` : ""}${oracleProbeInstruction(options.spec, options.specBinding)}${specCoversAll ? "\nAll checklist items are covered by core spec behaviors. Do not call browser_check or verify_spec manually; make the edits and finish. The server runs verify_spec coverage automatically." : coveragePlan ? `\nSpec-covered checklist items${options.specBinding ? " (verified automatically at finish; do not call verify_spec manually)" : " (verify each with verify_spec before finishing)"}: ${Object.keys(coveragePlan.covered).join(", ") || "none"}. ${browserRequiredItems.length > 0 ? `Checklist items that still need a real-page check: ${options.checklist
           ?.filter((item) => browserRequiredItems.includes(item.id))
           .map((item) => `${item.id} (${item.title}: ${item.acceptance})`)
           .join("; ")}. Run browser_check on the real entry page for these items; set args.covers to the item ids it asserts, one assertion per item.` : ""}` : ""}`
@@ -6612,7 +6620,12 @@ export async function runAgentTask(
         coverageNudges += 1;
         const details = specCoverage.items
           .filter((item) => item.status === "fail" || item.status === "observed")
-          .map((item) => `${item.id}: ${item.status}${item.blame ? ` (${item.blame})` : ""}`)
+          .map(
+            (item) =>
+              `${item.id}: ${item.status}${item.blame ? ` (${item.blame})` : ""}${
+                item.reason ? ` — ${item.reason.slice(0, 240)}` : ""
+              }`,
+          )
           .join(", ");
         const observation = `Planner spec coverage is not complete: ${details}. Missing items: ${specCoverage.missing.join(", ") || "none"}. Fix the app for failed items; for observed items add a real browser_check or report them as observed.`;
         log("warn", "Finish rejected: spec coverage", details);

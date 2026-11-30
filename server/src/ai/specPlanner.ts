@@ -587,7 +587,9 @@ export async function loadSpecFile(
         ? (bindingValue as SpecBinding)
         : undefined;
     return {
-      spec: spec?.behaviors.some((behavior) => behaviorRelations(behavior).length > 0)
+      spec: spec?.behaviors.some(
+        (behavior) => behaviorRelations(behavior).length > 0 || Boolean(behavior.oracle),
+      )
         ? spec
         : undefined,
       binding,

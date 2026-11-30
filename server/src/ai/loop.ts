@@ -37,6 +37,7 @@ import { loadSpecFile, planVerificationSpec, SPEC_PLANNER_RULES, usablePlannerSp
 import { bindSpecFromProject } from "./specBinder";
 import { checklistForGoal, checklistItemsMissingFiles, extractGoalAtoms } from "./goalAtoms";
 import { buildSpecSkeleton, mergeSpecSkeletons } from "./specSkeleton";
+import { oracleProbeExpression } from "../oracles/probes";
 import type { Spec, SpecBinding } from "../../../shared/spec";
 import { ensureDevServerForRequest } from "../processes";
 import { checkFileSyntax } from "../syntax";
@@ -4066,6 +4067,30 @@ ${collapsed.tasks[0].checklist
           level: "warn",
           label: "Binder pass skipped",
           detail: `No all-ref binding: ${bound.unresolved.join(", ")}. Covered items keep browser_check.`,
+        },
+      });
+    }
+  }
+
+  if (queue?.spec && options.specVerify && !queue.specBinding?.probe) {
+    const probe = oracleProbeExpression(queue.spec);
+    if (probe) {
+      const binding = queue.specBinding ?? { specRev: queue.spec.rev, refs: {} };
+      queue = {
+        ...queue,
+        specBinding: { ...binding, probe },
+        updatedAt: nowIso(),
+      };
+      queue = await saveQueue(analysis.rootPath, queue);
+      emit({ type: "task", queue });
+      emit({
+        type: "log",
+        entry: {
+          id: `log-${Date.now()}-probe`,
+          at: nowIso(),
+          level: "info",
+          label: "Oracle probe bound",
+          detail: `${probe} · the executor must add window.__cieProbe`,
         },
       });
     }

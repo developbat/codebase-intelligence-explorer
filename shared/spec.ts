@@ -135,6 +135,8 @@ export interface SpecCoverageItem {
   status: "pass" | "fail" | "observed" | "missing";
   behaviors: string[];
   blame?: SpecBlame;
+  /** Last concrete verifier reason for a fail/observed item. */
+  reason?: string;
 }
 
 export interface SpecCoverageSummary {

@@ -14,6 +14,7 @@ import { behaviorActions, behaviorRelations } from "../../../shared/spec";
 import { runBrowserCheck } from "../browserCheck";
 import { dataRefName } from "./specBinder";
 import { runOracle } from "../oracles";
+import { validateOracleInput } from "../oracles/probes";
 
 const SCHEMA_VERSION = 1;
 
@@ -645,6 +646,17 @@ async function runSpecCheck(
       value && typeof value === "object" && oracleId in (value as Record<string, unknown>)
         ? (value as Record<string, unknown>)[oracleId]
         : value;
+    const inputError = validateOracleInput(behavior.oracle.name, oracleInput);
+    if (inputError) {
+      return {
+        scenario,
+        status: "fail",
+        layer: "C",
+        blame: "harness",
+        evidence: [...evidence, `Probe shape error: ${inputError}`],
+        fingerprint: scenario.hash,
+      };
+    }
     let run;
     try {
       run = runOracle(behavior.oracle.name, oracleInput);
@@ -725,11 +737,15 @@ export async function verifySpecAll(
     );
     const fail = itemVerdicts.find((verdict) => verdict.status === "fail");
     if (fail) {
+      const reason = fail.evidence
+        .filter((line) => /Oracle|Probe|FAIL|failed/i.test(line))
+        .slice(-1)[0];
       return {
         id,
         status: "fail" as const,
         behaviors: covering.map((behavior) => behavior.id),
         blame: fail.blame,
+        ...(reason ? { reason } : {}),
       };
     }
     const observed = itemVerdicts.find((verdict) => verdict.status === "observed");
