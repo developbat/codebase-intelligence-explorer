@@ -6591,7 +6591,7 @@ export async function runAgentTask(
         options.specBinding &&
         options.checklist &&
         options.checklist.length > 0 &&
-        specCoverageVersion !== writeVersion
+        (specCoverageVersion !== writeVersion || specCoverage?.oracleFailed === true)
       ) {
         const coverage = await verifySpecAll({
           spec: options.spec,

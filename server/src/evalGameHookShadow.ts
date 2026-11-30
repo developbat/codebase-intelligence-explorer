@@ -1,14 +1,45 @@
 import { cp, mkdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 
+const exec = promisify(execFile);
 const API = process.env.CIE_API ?? "http://127.0.0.1:4317";
 const RUNS = Number(process.env.SHADOW_RUNS ?? 3);
+const GAME = process.env.SHADOW_GAME ?? "minesweeper";
 const STAMP = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
-const BASE = path.join(os.homedir(), "Desktop", "BAD", `game-hook-mine-${STAMP}`);
-const SOURCE = path.join(os.homedir(), "Desktop", "BAD", "test-mine-field-eval-20261129-2");
-const GOAL =
-  "Minesweeper oyununda app.js içine gizli window.__cieProbe test hook'unu ekle; hook width, height ve mineCells ile openedCells alanlarını [row, col] çiftleri olarak döndüren kodu ekle.";
+const BASE = path.join(os.homedir(), "Desktop", "BAD", `game-hook-${GAME}-${STAMP}`);
+
+interface GameConfig {
+  source: string;
+  goal: string;
+  hookFile: string;
+}
+
+const GAMES: Record<string, GameConfig> = {
+  minesweeper: {
+    source: path.join(os.homedir(), "Desktop", "BAD", "test-mine-field-eval-20261129-2"),
+    goal:
+      "Minesweeper oyununda app.js içine gizli window.__cieProbe test hook'unu ekle; hook width, height ve mineCells ile openedCells alanlarını [row, col] çiftleri olarak döndüren kodu ekle.",
+    hookFile: "app.js",
+  },
+  sudoku: {
+    source: path.join(os.homedir(), "Desktop", "BAD", "test-sudoku-eval-20261129-2"),
+    goal:
+      "Sudoku oyununda index.html içine gizli window.__cieProbe test hook'unu ekle; hook görünür tahtayı grid, size, boxRows ve boxCols alanlarıyla döndüren kodu ekle.",
+    hookFile: "index.html",
+  },
+  chess: {
+    source: path.join(os.homedir(), "Desktop", "BAD", "test-cat-chest-eval-20261129-23"),
+    goal:
+      "Satranç oyununda ui.js içine gizli window.__cieProbe test hook'unu ekle; hook güncel FEN'i, square 'e2' ve move 'e4' alanlarını döndüren kodu ekle.",
+    hookFile: "ui.js",
+  },
+};
+
+const CONFIG = GAMES[GAME];
+if (!CONFIG) throw new Error(`unknown SHADOW_GAME: ${GAME}`);
 
 interface RunResult {
   run: number;
@@ -65,13 +96,11 @@ function parseEvents(text: string): any[] {
 async function runOnce(run: number): Promise<RunResult> {
   const root = path.join(BASE, `run-${run}`);
   await rm(root, { recursive: true, force: true });
-  await cp(SOURCE, root, {
+  await cp(CONFIG.source, root, {
     recursive: true,
     filter: (source) => !/[\\/](?:\.git|\.cie|\.venv)(?:[\\/]|$)/.test(source),
   });
-  const { execFile } = await import("node:child_process");
-  const { promisify } = await import("node:util");
-  const exec = promisify(execFile);
+  await mkdir(path.join(root, ".cie"), { recursive: true });
   await exec("git", ["init", "-q"], { cwd: root });
   await exec("git", ["add", "-A"], { cwd: root });
   await exec(
@@ -82,7 +111,7 @@ async function runOnce(run: number): Promise<RunResult> {
   const analysis = await postJson(`${API}/api/analyze`, { path: root });
   if (!analysis?.id) throw new Error("analyze returned no project id");
   const base = {
-    instruction: GOAL,
+    instruction: CONFIG.goal,
     workspaceMode: "build",
     language: "tr",
     maxTasks: 3,
@@ -98,12 +127,12 @@ async function runOnce(run: number): Promise<RunResult> {
     const options = Array.isArray(clarify.request?.options) ? clarify.request.options : [];
     const chosen =
       options.find((option: { instructionSuffix?: string }) =>
-        /row.*col|\[row, col\]/i.test(option.instructionSuffix ?? ""),
+        /row.*col|grid|fen|array|matris/i.test(option.instructionSuffix ?? ""),
       ) ?? options[0];
     const suffix = typeof chosen?.instructionSuffix === "string" ? ` ${chosen.instructionSuffix}` : "";
     text = await postStream(`${API}/api/projects/${analysis.id}/ai/loop/stream`, {
       ...base,
-      instruction: `${GOAL}${suffix}`,
+      instruction: `${CONFIG.goal}${suffix}`,
       clarified: true,
     });
     events = parseEvents(text);
@@ -128,10 +157,10 @@ async function runOnce(run: number): Promise<RunResult> {
     queue = undefined;
   }
   const task = queue?.tasks?.[0];
-  const app = await readFile(path.join(root, "app.js"), "utf8").catch(() => "");
+  const hookFile = await readFile(path.join(root, CONFIG.hookFile), "utf8").catch(() => "");
   const status = task?.status ?? (done ? "unknown" : "error");
   const finished = done?.stoppedReason === "finished" && status === "done";
-  const hook = /__cieProbe/.test(app);
+  const hook = /__cieProbe/.test(hookFile);
   const verified =
     task?.verification?.command === "verify_spec" ||
     done?.specCoverage?.complete === true ||
@@ -187,8 +216,9 @@ async function main(): Promise<void> {
   console.log(
     JSON.stringify(
       {
+        game: GAME,
         runs: RUNS,
-        goal: GOAL,
+        goal: CONFIG.goal,
         base: BASE,
         results,
         totals: {
