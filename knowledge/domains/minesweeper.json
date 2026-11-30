@@ -1,0 +1,18 @@
+{
+  "id": "minesweeper",
+  "name": "Minesweeper",
+  "aliases": ["mayın tarlası", "mayin tarlasi", "minesweeper", "mayin", "mayın"],
+  "signals": ["minesweeper", "mayın", "mayin", "mine", "flag", "bayrak", "cell", "hücre", "minefield"],
+  "summary": "Grid game where opening every safe cell wins and opening a mine loses.",
+  "entities": ["grid cells", "mines", "opened cells", "flags", "timer", "mine counter"],
+  "mechanics": [
+    "The first opened cell must never be a mine.",
+    "Opening a mine loses immediately; opening every safe cell wins.",
+    "Flags mark suspected mines but do not open cells."
+  ],
+  "ux": ["Click to open, long-press or right-click to flag, reset button."],
+  "pitfalls": ["Opening a mine on the first click.", "Counting flags as opened cells."],
+  "defaults": ["9x9 board with 10 mines."],
+  "questions": [],
+  "verification": ["Opening a cell never opens a mine."]
+}

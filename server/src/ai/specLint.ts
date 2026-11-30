@@ -67,7 +67,11 @@ export function lintSpec(spec: Spec, options: SpecLintOptions = {}): string[] {
         errors.push(`${behavior.id}: no checklist item is covered`);
       } else {
         for (const item of behavior.covers) {
-          if (covered.has(item)) errors.push(`checklist item covered twice: ${item}`);
+          // An oracle may re-cover an item already covered by a static
+          // behavior: both must pass, so this is stronger, not duplicate noise.
+          if (covered.has(item) && !hasOracle) {
+            errors.push(`checklist item covered twice: ${item}`);
+          }
           covered.add(item);
         }
       }

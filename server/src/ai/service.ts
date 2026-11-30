@@ -5275,6 +5275,7 @@ export async function runAgentTask(
   let realCheckAssertions = 0;
   const browserCoveredItems = new Set<string>();
   let coverageItemNudges = 0;
+  let oracleFailureNudges = 0;
   let verificationPassed = false;
   let verifyNudges = 0;
   let claimNudges = 0;
@@ -6717,6 +6718,36 @@ export async function runAgentTask(
           transcript.push({ role: "user", content: `Observation (step ${index}) [checklist-files]: ${observation}` });
           continue;
         }
+      }
+
+      if (
+        !readOnlyMode &&
+        specCoverage?.oracleFailed &&
+        oracleFailureNudges < 2
+      ) {
+        oracleFailureNudges += 1;
+        const details = specCoverage.items
+          .filter((item) => item.status === "fail")
+          .map(
+            (item) =>
+              `${item.id}: ${item.status}${item.blame ? ` (${item.blame})` : ""}${
+                item.reason ? ` — ${item.reason.slice(0, 300)}` : ""
+              }`,
+          )
+          .join("; ");
+        const observation = `Oracle verification failed: ${details || "see spec evidence"}. Fix the probe shape or the game state. A browser_check cannot override an oracle failure.`;
+        log("warn", "Finish rejected: oracle failure", details.slice(0, 240));
+        recordStep({
+          index,
+          action: "invalid",
+          args: {},
+          observation,
+          ok: false,
+          durationMs: Date.now() - started,
+          tokenUsage: stepUsage,
+        });
+        transcript.push({ role: "user", content: `Observation (step ${index}) [oracle]: ${observation}` });
+        continue;
       }
 
       if (

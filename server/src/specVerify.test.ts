@@ -690,3 +690,37 @@ test("an unknown oracle is blamed on the oracle, not the app", async () => {
   assert.equal(verdict.blame, "oracle");
   assert.match(verdict.evidence.join("\n"), /unknown oracle/);
 });
+
+test("verifySpecAll marks an oracle failure so browser checks cannot override it", async () => {
+  const broken = ORACLE_PAGE.replace("[5,3,4,6,7,8,9,1,2]", "[5,5,4,6,7,8,9,1,2]");
+  const result = await withPage(broken, (url) =>
+    verifySpecAll({
+      spec: spec({
+        behaviors: [
+          {
+            id: "b1",
+            text: "Board satisfies Sudoku rules",
+            tier: "core",
+            kind: "target",
+            covers: ["item-1"],
+            given: [],
+            when: [],
+            then: [],
+            to: [],
+            oracle: { name: "sudoku.conflicts" },
+            provenance: "user",
+          },
+        ],
+      }),
+      binding: oracleBinding(),
+      checklistIds: ["item-1"],
+      projectId: "spec-verify-test",
+      rootPath: process.cwd(),
+      url,
+    }),
+  );
+  assert.equal(result.summary.complete, false);
+  assert.equal(result.summary.oracleFailed, true);
+  assert.equal(result.summary.items[0]?.status, "fail");
+  assert.match(result.summary.items[0]?.reason ?? "", /Oracle sudoku\.conflicts/);
+});

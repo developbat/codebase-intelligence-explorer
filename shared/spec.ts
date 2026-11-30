@@ -145,6 +145,8 @@ export interface SpecCoverageSummary {
   missing: string[];
   failed: string[];
   observed: string[];
+  /** A Node-side oracle failed; a browser check must not override it. */
+  oracleFailed?: boolean;
 }
 
 export interface SpecVerdict {

@@ -2,6 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import chess from "../../../knowledge/domains/chess.json";
 import puzzle from "../../../knowledge/domains/puzzle.json";
+import sudoku from "../../../knowledge/domains/sudoku.json";
+import minesweeper from "../../../knowledge/domains/minesweeper.json";
 import platformer from "../../../knowledge/domains/platformer.json";
 import todoDashboard from "../../../knowledge/domains/todo-dashboard.json";
 import booking from "../../../knowledge/domains/booking.json";
@@ -50,6 +52,8 @@ export interface DomainMatch {
 
 export const DOMAIN_CARDS: DomainCard[] = [
   chess,
+  sudoku,
+  minesweeper,
   puzzle,
   platformer,
   todoDashboard,

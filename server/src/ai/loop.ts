@@ -1090,6 +1090,7 @@ export async function planProjectTasks(
     }).catch(() => null);
     if (specResult?.spec) {
       plannedSpec = specResult.spec;
+      if (specResult.binding) plannedSpecBinding = specResult.binding;
       if (specResult.tokenUsage) {
         tokenUsage = addUsage(tokenUsage ?? emptyUsage(), specResult.tokenUsage);
       }
@@ -3760,7 +3761,10 @@ export async function runProjectLoop(
               acceptance,
             })),
           }).catch(() => null);
-          if (specResult?.spec) queue.spec = specResult.spec;
+          if (specResult?.spec) {
+            queue.spec = specResult.spec;
+            if (specResult.binding) queue.specBinding = specResult.binding;
+          }
         }
       }
       await appendTaskContext(
@@ -3984,6 +3988,7 @@ ${collapsed.tasks[0].checklist
         })),
       );
       let spec = queue.spec;
+      let refreshedBinding: SpecBinding | undefined;
       let tokenUsage: AiTokenUsage | undefined;
       if (skeleton.spec.behaviors.length === missing.length) {
         spec = mergeSpecSkeletons(queue.spec, skeleton.spec, checklistIds);
@@ -3999,6 +4004,7 @@ ${collapsed.tasks[0].checklist
         }).catch(() => null);
         if (refreshed?.spec) {
           spec = refreshed.spec;
+          refreshedBinding = refreshed.binding;
           tokenUsage = refreshed.tokenUsage;
         }
       }
@@ -4012,7 +4018,7 @@ ${collapsed.tasks[0].checklist
       queue = {
         ...queue,
         spec,
-        specBinding: undefined,
+        specBinding: refreshedBinding,
         stageUsage: tokenUsage
           ? {
               ...(queue.stageUsage ?? {}),

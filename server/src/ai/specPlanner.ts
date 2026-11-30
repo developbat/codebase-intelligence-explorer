@@ -19,6 +19,7 @@ import type { SpecBinding } from "../../../shared/spec";
 import { chat, type NativeToolDefinition } from "./providers";
 import { resolveAgentRole } from "./settings";
 import { buildSpecSkeleton, mergeSpecSkeletons } from "./specSkeleton";
+import { attachGameOracle } from "./specOraclePlanner";
 import { recordUsage } from "./usage";
 
 export const SPEC_PLANNER_RULES = `IMPORTANT: when spec verification is enabled, the top-level JSON object must contain a "spec" field in addition to "tasks". A reply without "spec" is invalid.
@@ -409,7 +410,7 @@ export async function planVerificationSpec(
     signal?: AbortSignal;
     checklist?: Array<{ id: string; title: string; acceptance?: string }>;
   } = {},
-): Promise<{ spec: Spec; tokenUsage?: AiTokenUsage } | null> {
+): Promise<{ spec: Spec; binding?: SpecBinding; tokenUsage?: AiTokenUsage } | null> {
   const checklist = options.checklist ?? [];
   const skeleton =
     checklist.length > 0
@@ -421,8 +422,25 @@ export async function planVerificationSpec(
           })),
         )
       : null;
+  const attach = (spec: Spec) => {
+    const attached = attachGameOracle(spec, goal, checklist);
+    return {
+      spec: attached.spec,
+      ...(attached.binding ? { binding: attached.binding } : {}),
+    };
+  };
+  const emptySpec: Spec = {
+    id: "goal-skeleton",
+    rev: 1,
+    behaviors: [],
+    preserve: [],
+    oracles: [],
+  };
+  const skeletonBase =
+    skeleton && skeleton.spec.behaviors.length > 0 ? skeleton.spec : emptySpec;
+  const attachedSkeleton = attach(skeletonBase);
   const skeletonResult =
-    skeleton && skeleton.spec.behaviors.length > 0 ? { spec: skeleton.spec } : null;
+    attachedSkeleton.spec.behaviors.length > 0 ? attachedSkeleton : null;
   const config = await resolveAgentRole("main").catch(() => null);
   if (!config) return skeletonResult;
   const intentFacts = intent
@@ -563,7 +581,7 @@ Fix only these issues and call emit_spec again. Set covers to the checklist item
       totalTokens: tokenUsage.totalTokens,
     }).catch(() => undefined);
   }
-  return { spec: usable, tokenUsage };
+  return { ...attach(usable), tokenUsage };
 }
 
 

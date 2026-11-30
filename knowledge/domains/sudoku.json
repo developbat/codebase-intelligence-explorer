@@ -1,0 +1,18 @@
+{
+  "id": "sudoku",
+  "name": "Sudoku",
+  "aliases": ["sudoku"],
+  "signals": ["sudoku", "9x9", "8x8", "grid", "izgara", "row", "column", "box", "satır", "sütun", "kutu"],
+  "summary": "Number-placement puzzle where each row, column and box contains every allowed digit exactly once.",
+  "entities": ["grid cells", "given clues", "user entries", "conflict state"],
+  "mechanics": [
+    "Each row, column and box must contain every digit exactly once.",
+    "Givens cannot be edited; user entries can be changed.",
+    "Conflicting entries must be visible and block completion."
+  ],
+  "ux": ["Select a cell, enter a digit, highlight conflicts."],
+  "pitfalls": ["Using 3x3 boxes on an 8x8 variant.", "Allowing duplicate digits in a row, column or box."],
+  "defaults": ["9x9 grid with 3x3 boxes; 8x8 variants use 2x4 boxes."],
+  "questions": [],
+  "verification": ["The visible grid has no row, column or box conflicts."]
+}

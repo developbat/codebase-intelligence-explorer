@@ -765,15 +765,23 @@ export async function verifySpecAll(
   const missing = items.filter((item) => item.status === "missing").map((item) => item.id);
   const failed = items.filter((item) => item.status === "fail").map((item) => item.id);
   const observed = items.filter((item) => item.status === "observed").map((item) => item.id);
+  const oracleIds = new Set(
+    behaviors.filter((behavior) => behavior.oracle).map((behavior) => behavior.id),
+  );
+  const oracleFailed = verdicts.some(
+    (verdict) => oracleIds.has(verdict.scenario.behaviorId) && verdict.status === "fail",
+  );
   return {
     summary: {
       complete:
         options.checklistIds.length > 0 &&
-        items.every((item) => item.status === "pass"),
+        items.every((item) => item.status === "pass") &&
+        !oracleFailed,
       items,
       missing,
       failed,
       observed,
+      oracleFailed,
     },
     verdicts,
   };

@@ -8,43 +8,7 @@ const STAMP = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
 const BASE = path.join(os.homedir(), "Desktop", "BAD", `game-hook-mine-${STAMP}`);
 const SOURCE = path.join(os.homedir(), "Desktop", "BAD", "test-mine-field-eval-20261129-2");
 const GOAL =
-  "app.js içine gizli window.__cieProbe test hook'unu ekle; hook width, height ve mineCells ile openedCells alanlarını [row, col] çiftleri olarak döndüren kodu ekle.";
-
-const SPEC = {
-  spec: {
-    id: "mine-hook",
-    rev: 1,
-    behaviors: [
-      {
-        id: "b1",
-        text: "Opening a cell does not open a mine, verified through the hidden probe",
-        tier: "core",
-        kind: "interaction",
-        covers: [
-          "task-1",
-          "task-2",
-          "task-1-a1",
-          "task-1-a2",
-          "task-2-a1",
-          "task-2-a2",
-          "task-1-g1",
-          "task-1-g2",
-        ],
-        given: [],
-        when: [{ do: "click", ref: "Cell" }],
-        then: [],
-        oracle: { name: "minesweeper.hasOpenedMine" },
-        provenance: "derived",
-      },
-    ],
-    preserve: [],
-    oracles: [{ id: "b1", name: "minesweeper.hasOpenedMine" }],
-  },
-  binding: {
-    specRev: 1,
-    refs: { Cell: { locator: ".cell", cardinality: 81 } },
-  },
-};
+  "Minesweeper oyununda app.js içine gizli window.__cieProbe test hook'unu ekle; hook width, height ve mineCells ile openedCells alanlarını [row, col] çiftleri olarak döndüren kodu ekle.";
 
 interface RunResult {
   run: number;
@@ -105,11 +69,6 @@ async function runOnce(run: number): Promise<RunResult> {
     recursive: true,
     filter: (source) => !/[\\/](?:\.git|\.cie|\.venv)(?:[\\/]|$)/.test(source),
   });
-  await mkdir(path.join(root, ".cie", "agent"), { recursive: true });
-  await (await import("node:fs/promises")).writeFile(
-    path.join(root, ".cie", "agent", "spec.json"),
-    JSON.stringify(SPEC, null, 2),
-  );
   const { execFile } = await import("node:child_process");
   const { promisify } = await import("node:util");
   const exec = promisify(execFile);
