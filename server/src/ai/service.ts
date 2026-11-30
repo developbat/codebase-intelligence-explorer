@@ -5276,6 +5276,7 @@ export async function runAgentTask(
   const browserCoveredItems = new Set<string>();
   let coverageItemNudges = 0;
   let oracleFailureNudges = 0;
+  let failedVerificationCommands = 0;
   let verificationPassed = false;
   let verifyNudges = 0;
   let claimNudges = 0;
@@ -8627,6 +8628,14 @@ export async function runAgentTask(
         }
         ok = result.exitCode === 0;
         if (
+          !ok &&
+          /\b(?:test|tests|pytest|unittest|build|typecheck|lint|verify|doğrula|derle)\b/i.test(
+            command,
+          )
+        ) {
+          failedVerificationCommands += 1;
+        }
+        if (
           ok &&
           (command === verificationCommand ||
             /\b(?:test|tests|pytest|build|typecheck|lint|verify|doğrula|derle)\b/i.test(command))
@@ -9281,6 +9290,21 @@ export async function runAgentTask(
       )} Fix the failing call or provide a different instruction, then continue.`;
       errorMessage = summary;
       log("error", "Stopping a loop without progress", `${unproductiveTurns} unproductive turns`);
+      break;
+    }
+
+    if (browserFailureRepeat >= 3) {
+      stoppedReason = "budget";
+      summary = `Stopped after the same browser check failed ${browserFailureRepeat} times. Preserve the files already written; the server will run deterministic spec coverage once to decide whether this stage is complete.`;
+      errorMessage = summary;
+      log("warn", "Stopping repeated browser failures", `${browserFailureRepeat} identical failures`);
+      break;
+    }
+    if (failedVerificationCommands >= 2) {
+      stoppedReason = "budget";
+      summary = `Stopped after ${failedVerificationCommands} failed verification commands. Preserve the files already written; the server will run deterministic spec coverage once to decide whether this stage is complete.`;
+      errorMessage = summary;
+      log("warn", "Stopping repeated verification failures", `${failedVerificationCommands} failed commands`);
       break;
     }
 
