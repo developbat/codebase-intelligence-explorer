@@ -4264,6 +4264,8 @@ export async function runAgentTask(
     costBudgetUsd?: number;
     budgetMode?: "off" | "warn" | "stop";
     maxOutputTokens?: number;
+    /** Absolute wall-clock cap for one agent run (build stages). */
+    maxDurationMs?: number;
     startingUsage?: AiTokenUsage;
     intent?: IntentAnalysis;
     /** Show the local browser window while browser checks run. */
@@ -4329,6 +4331,7 @@ export async function runAgentTask(
   const changedFiles: string[] = [];
   const ranCommands: string[] = [];
   const commandLimit = options.buildSession === true ? 12 : AGENT_MAX_COMMANDS;
+  const runWallStarted = Date.now();
   const failedCommands = new Map<string, number>();
   const logs: AiAgentLogEntry[] = [];
   let logCounter = 0;
@@ -5426,6 +5429,15 @@ export async function runAgentTask(
     if (queuedActions.length === 0) {
       if (modelTurns >= maxSteps) break;
       modelTurns += 1;
+    }
+    if (
+      options.maxDurationMs !== undefined &&
+      Date.now() - runWallStarted >= options.maxDurationMs
+    ) {
+      stoppedReason = "budget";
+      summary = `Stopped after ${Math.round((Date.now() - runWallStarted) / 1000)}s: stage wall-clock limit reached. Preserve the files already written; deterministic spec coverage will decide whether the stage is complete.`;
+      log("warn", "Stage wall-clock limit", summary.slice(0, 180));
+      break;
     }
     const started = Date.now();
     currentStepIndex = index;

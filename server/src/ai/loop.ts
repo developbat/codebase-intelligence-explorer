@@ -4550,7 +4550,10 @@ ${collapsed.tasks[0].checklist
             )
           : softTaskTokenBudget(budgetEffort),
         costBudgetUsd,
-        budgetMode: settings?.taskBudgetMode ?? "off",
+        budgetMode: current.buildSession
+          ? "stop"
+          : settings?.taskBudgetMode ?? "off",
+        maxDurationMs: current.buildSession ? 6 * 60_000 : undefined,
         maxOutputTokens: settings?.agentMaxOutputTokens ?? 16_000,
         startingUsage: current.tokenUsage,
         intent: options.intent,

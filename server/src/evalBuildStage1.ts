@@ -37,38 +37,20 @@ const GOAL = STAGE === "2a"
     ].join("\n");
 
 const COVERS = [
-  "task-1",
-  "task-2",
-  "task-1-a1",
-  "task-1-a2",
-  "task-2-a1",
-  "task-2-a2",
-  "task-1-g1",
-  "task-1-g2",
-  "task-1-g3",
-  "task-2-g1",
-  "task-2-g2",
-  "task-2-g3",
-  "task-2-g4",
-  "task-3",
-  "task-3-g1",
-  "task-4",
-  "task-4-g1",
-  "task-4-g2",
-  "task-5",
-  "task-5-g1",
-  "task-5-g2",
-  "task-6",
-  "task-cov-1",
-  "task-cov-2",
-  "task-cov-3",
-  "task-cov-4",
-  "task-cov-5",
-  "task-cov-6",
-  "task-cov-7",
-  "task-cov-8",
-  "task-cov-8-g1",
-  "task-cov-8-g2",
+  ...Array.from({ length: 6 }, (_, index) => `task-${index + 1}`),
+  ...Array.from({ length: 6 }, (_, index) =>
+    [1, 2, 3].flatMap((atom) => [
+      `task-${index + 1}-a${atom}`,
+      `task-${index + 1}-g${atom}`,
+    ]),
+  ).flat(),
+  ...Array.from({ length: 8 }, (_, index) => `task-cov-${index + 1}`),
+  ...Array.from({ length: 8 }, (_, index) =>
+    [1, 2, 3].flatMap((atom) => [
+      `task-cov-${index + 1}-a${atom}`,
+      `task-cov-${index + 1}-g${atom}`,
+    ]),
+  ).flat(),
 ];
 const SPEC = {
   spec: {
