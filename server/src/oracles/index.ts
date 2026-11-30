@@ -46,7 +46,84 @@ export const ORACLES: OracleDefinition[] = [
     version: 1,
     description: "Validate 10 mines, an opened cell and no opened mine after the first click.",
   },
+  {
+    name: "minesweeper.floodFill",
+    version: 1,
+    description: "Validate neighbor numbers and flood-fill closure in opened cells.",
+  },
 ];
+
+function floodFillCheck(input: Record<string, unknown>): {
+  ok: boolean;
+  result: Record<string, unknown>;
+} {
+  const width = Number(input.width);
+  const height = Number(input.height);
+  const valid = (cell: unknown): cell is [number, number] =>
+    Array.isArray(cell) && cell.length === 2 &&
+    Number.isInteger(cell[0]) && Number.isInteger(cell[1]);
+  const mineCells = Array.isArray(input.mineCells) ? input.mineCells.filter(valid) : [];
+  const openedCells = Array.isArray(input.openedCells) ? input.openedCells.filter(valid) : [];
+  const adjacent = Array.isArray(input.adjacent) ? input.adjacent : [];
+  const mines = new Set(mineCells.map((cell) => cell[0] * width + cell[1]));
+  const opened = new Set(openedCells.map((cell) => cell[0] * width + cell[1]));
+  const openedMine = [...opened].some((cell) => mines.has(cell));
+  const countNeighbors = (row: number, col: number): number => {
+    let count = 0;
+    for (let dr = -1; dr <= 1; dr += 1) {
+      for (let dc = -1; dc <= 1; dc += 1) {
+        if (dr === 0 && dc === 0) continue;
+        const r = row + dr;
+        const c = col + dc;
+        if (r < 0 || c < 0 || r >= height || c >= width) continue;
+        if (mines.has(r * width + c)) count += 1;
+      }
+    }
+    return count;
+  };
+  let numbersOk = true;
+  let zeroOpened = 0;
+  let closureOk = true;
+  for (const [row, col] of openedCells) {
+    if (mines.has(row * width + col)) continue;
+    const expected = countNeighbors(row, col);
+    const actual = Number(adjacent?.[row]?.[col]);
+    if (actual !== expected) numbersOk = false;
+    if (expected === 0) {
+      zeroOpened += 1;
+      for (let dr = -1; dr <= 1; dr += 1) {
+        for (let dc = -1; dc <= 1; dc += 1) {
+          if (dr === 0 && dc === 0) continue;
+          const r = row + dr;
+          const c = col + dc;
+          if (r < 0 || c < 0 || r >= height || c >= width) continue;
+          if (!opened.has(r * width + c)) closureOk = false;
+        }
+      }
+    }
+  }
+  return {
+    ok:
+      width === 9 &&
+      height === 9 &&
+      mineCells.length === 10 &&
+      openedCells.length > 1 &&
+      !openedMine &&
+      numbersOk &&
+      closureOk &&
+      zeroOpened > 0,
+    result: {
+      width,
+      height,
+      mines: mineCells.length,
+      opened: openedCells.length,
+      openedMine,
+      numbersOk,
+      closureOk,
+      zeroOpened,
+    },
+  };
+}
 
 export interface OracleRun {
   name: string;
@@ -85,6 +162,10 @@ export function runOracle(name: string, input: unknown): OracleRun {
       ok: record.width === 9 && record.height === 9 && result.totalSafe >= 0,
       result: { width: record.width, height: record.height, ...result },
     };
+  }
+  if (name === "minesweeper.floodFill") {
+    const result = floodFillCheck(record);
+    return { name, version: definition.version, ok: result.ok, result: result.result };
   }
   if (name === "minesweeper.safeFirstClick") {
     const result = minesweeperIsWon(record as unknown as Parameters<typeof minesweeperIsWon>[0]);
