@@ -45,7 +45,7 @@ test("Minesweeper gets a click + oracle behavior and a Cell binding", () => {
   assert.deepEqual(oracle.when, [{ do: "click", ref: "Cell" }]);
   assert.deepEqual(oracle.covers, ["task-1"]);
   assert.deepEqual(attached.binding?.refs.Cell, { locator: ".cell", cardinality: 81 });
-  assert.equal(attached.binding?.probe, "() => window.__cieProbe()");
+  assert.match(attached.binding?.probe ?? "", /window\.__cieProbe/);
   assert.deepEqual(lintSpec(attached.spec, { requireCovers: true }), []);
 });
 

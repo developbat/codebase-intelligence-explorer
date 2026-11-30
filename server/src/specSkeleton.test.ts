@@ -194,3 +194,15 @@ test("file extensions are not semantic class targets", () => {
   assert.deepEqual(skeleton.unresolved, ["task-1", "task-2"]);
   assert.equal(skeleton.spec.behaviors.length, 0);
 });
+
+test("a hidden window.__cieProbe hook is not a visibility target", () => {
+  const skeleton = buildSpecSkeleton([
+    {
+      id: "task-1",
+      title: "index.html içine gizli window.__cieProbe hook'u ekle; görünür tahtayı grid olarak döndür",
+      acceptance: "",
+    },
+  ]);
+  assert.equal(skeleton.spec.behaviors.length, 0);
+  assert.deepEqual(skeleton.unresolved, ["task-1"]);
+});

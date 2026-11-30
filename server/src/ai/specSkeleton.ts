@@ -80,6 +80,7 @@ function targetFor(value: string, colorContext: boolean): SkeletonTarget | null 
   const klass = value.match(/\.([A-Za-z_][\w-]*)/);
   if (
     klass?.[1] &&
+    !/^__/.test(klass[1]) &&
     !/^(?:py|js|mjs|cjs|ts|tsx|jsx|html?|css|scss|json|md|txt|ya?ml|toml|lock)$/i.test(klass[1])
   ) {
     return { ref: klass[1] };

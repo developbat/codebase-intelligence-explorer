@@ -27,7 +27,7 @@ const GAMES: Record<string, GameConfig> = {
   sudoku: {
     source: path.join(os.homedir(), "Desktop", "BAD", "test-sudoku-eval-20261129-2"),
     goal:
-      "Sudoku oyununda index.html içine gizli window.__cieProbe test hook'unu ekle; hook görünür tahtayı grid, size, boxRows ve boxCols alanlarıyla döndüren kodu ekle.",
+      "Sudoku oyununda index.html içine gizli window.__cieProbe test hook'unu ekle; hook görünür tahtayı grid, size, boxRows ve boxCols alanlarıyla döndüren kodu ekle. Oyunun mevcut gerçek boyutlarını koru; 9x9 varsayma.",
     hookFile: "index.html",
   },
   chess: {

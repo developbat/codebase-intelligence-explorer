@@ -37,7 +37,8 @@ test("the probe instruction is restated even when the binding is auto-bound", ()
   });
   assert.match(instruction, /window\.__cieProbe/);
   assert.match(instruction, /MUST be arrays, never counts/);
-  assert.equal(oracleProbeExpression(spec()), "() => window.__cieProbe()");
+  assert.match(oracleProbeExpression(spec()) ?? "", /window\.__cieProbe/);
+  assert.match(oracleProbeExpression(spec()) ?? "", /typeof probe === "function"/);
 });
 
 test("the probe shape validator names the wrong field", () => {

@@ -13,30 +13,30 @@ const PROBE_FUNCTION = "window.__cieProbe = () => (...)";
 
 const CONTRACTS: Record<string, OracleProbeContract> = {
   "sudoku.conflicts": {
-    expression: "() => window.__cieProbe()",
+    expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,
     shape:
       "{ grid: number[][], size?: number, boxRows?: number, boxCols?: number }",
     instruction: `Add a hidden read-only global probe: ${PROBE_FUNCTION} returning ${"{ grid: number[][], size?: number, boxRows?: number, boxCols?: number }"}. Read the visible board; do not change the UI.`,
   },
   "minesweeper.isWon": {
-    expression: "() => window.__cieProbe()",
+    expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,
     shape:
       "{ width: number, height: number, mineCells: number[], openedCells: number[] }",
     instruction: `Add a hidden read-only global probe: ${PROBE_FUNCTION} returning { width, height, mineCells, openedCells }. mineCells and openedCells MUST be arrays, never counts: numeric indices (row * width + col) or [row, col] pairs are both accepted. Do not change the visible UI.`,
   },
   "minesweeper.hasOpenedMine": {
-    expression: "() => window.__cieProbe()",
+    expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,
     shape:
       "{ width: number, height: number, mineCells: number[], openedCells: number[] }",
     instruction: `Add a hidden read-only global probe: ${PROBE_FUNCTION} returning { width, height, mineCells, openedCells }. mineCells and openedCells MUST be arrays, never counts: numeric indices (row * width + col) or [row, col] pairs are both accepted. Do not change the visible UI.`,
   },
   "chess.legalMoves": {
-    expression: "() => window.__cieProbe()",
+    expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,
     shape: "{ fen: string, square: string, move?: string }",
     instruction: `Add a hidden read-only global probe: ${PROBE_FUNCTION} returning { fen: string, square: string, move?: string }. Serialize the current position as FEN; do not change the visible UI.`,
   },
   "chess.hasLegalMove": {
-    expression: "() => window.__cieProbe()",
+    expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,
     shape: "{ fen: string, square: string, move: string }",
     instruction: `Add a hidden read-only global probe: ${PROBE_FUNCTION} returning { fen: string, square: string, move: string }. Serialize the current position as FEN; do not change the visible UI.`,
   },
@@ -59,7 +59,7 @@ export function specOracle(spec: Spec | undefined): { name: string; id: string }
 export function oracleProbeExpression(spec: Spec | undefined): string | null {
   const oracle = specOracle(spec);
   if (!oracle) return null;
-  return oracleProbeContract(oracle.name)?.expression ?? "() => window.__cieProbe()";
+  return oracleProbeContract(oracle.name)?.expression ?? `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`;
 }
 
 /**
