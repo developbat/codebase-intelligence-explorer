@@ -11,15 +11,23 @@ const exec = promisify(execFile);
 const API = process.env.CIE_API ?? "http://127.0.0.1:4317";
 const RUNS = Number(process.env.SHADOW_RUNS ?? 10);
 const STAGE = process.env.SHADOW_STAGE ?? "1";
+const HAS_MINES = STAGE === "2" || STAGE === "2a";
 const STAMP = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
 const BASE = path.join(os.homedir(), "Desktop", "BAD", `build-stage${STAGE}-${STAMP}`);
 const TEMPLATE = path.join(os.homedir(), "Desktop", "BAD", "blank-build-template");
-const GOAL = STAGE === "2"
+const GOAL = STAGE === "2a"
+  ? [
+      "Minesweeper Aşama 2a: mevcut 9x9 iskelete yalnızca mayın ve güvenli ilk tıklama ekle.",
+      "İlk tıklamadan sonra 10 mayın yerleştir; tıklanan ilk hücre asla mayın olmasın.",
+      "İlk tıklanan hücre açılsın; flood fill, bayrak, süre ve komşu sayıları bu aşamada yok.",
+      "81 .cell ve gizli window.__cieProbe korunsun; probe width=9, height=9, 10 mineCells ve tam 1 openedCells değerini [row, col] çiftleri olarak döndürsün.",
+    ].join("\n")
+  : STAGE === "2"
   ? [
       "Minesweeper Aşama 2: mevcut 9x9 iskelete mayın ve açma ekle.",
       "10 mayın yerleştir; ilk tıklama her zaman güvenli olsun.",
       "Bir hücreye tıklayınca hücre açılsın; komşu mayın yoksa flood fill çalışsın.",
-      "81 .cell ve gizli window.__cieProbe korunsun; probe gerçek mineCells ve openedCells alanlarını [row, col] çiftleri olarak döndürsün.",
+      "81 .cell ve gizli window.__cieProbe korunsun; probe width=9, height=9, gerçek mineCells ve openedCells alanlarını [row, col] çiftleri olarak döndürsün.",
     ].join("\n")
   : [
       "Minesweeper Aşama 1: boş projede yalnızca iskeleti kur.",
@@ -77,17 +85,17 @@ const SPEC = {
       },
       {
         id: "b2",
-        text: STAGE === "2"
+        text: HAS_MINES
           ? "The first click is safe and opens a cell"
           : "The hidden probe returns a 9x9 empty state",
         tier: "core",
-        kind: STAGE === "2" ? "interaction" : "target",
+        kind: HAS_MINES ? "interaction" : "target",
         covers: COVERS,
         given: [],
-        when: STAGE === "2" ? [{ do: "click", ref: "Cell" }] : [],
+        when: HAS_MINES ? [{ do: "click", ref: "Cell" }] : [],
         then: [],
         to: [],
-        oracle: { name: STAGE === "2" ? "minesweeper.safeFirstClick" : "minesweeper.probeShape" },
+        oracle: { name: HAS_MINES ? "minesweeper.safeFirstClick" : "minesweeper.probeShape" },
         provenance: "derived",
       },
     ],
@@ -198,13 +206,13 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
             "(() => { const raw = window.__cieProbe; const p = typeof raw === 'function' ? raw() : raw; const ok = p && p.width === 9 && p.height === 9 && Array.isArray(p.mineCells) && p.mineCells.length === 0 && Array.isArray(p.openedCells) && p.openedCells.length === 0; return ok ? 'probe=ok' : 'probe=bad'; })()",
           expectText: "probe=ok",
         },
-        ...(STAGE === "2"
+        ...(HAS_MINES
           ? [
               { action: "click" as const, selector: ".cell" },
               {
                 action: "eval" as const,
                 value:
-                  "(() => { const raw = window.__cieProbe; const p = typeof raw === 'function' ? raw() : raw; const key = (c) => c[0] + ',' + c[1]; const mines = new Set((p.mineCells || []).map(key)); const safe = p && p.mineCells.length === 10 && p.openedCells.length > 0 && !p.openedCells.some((c) => mines.has(key(c))); return safe ? 'stage2=ok' : 'stage2=bad'; })()",
+                  `(() => { const raw = window.__cieProbe; const p = typeof raw === 'function' ? raw() : raw; const key = (c) => c[0] + ',' + c[1]; const mines = new Set((p.mineCells || []).map(key)); const opened = Array.isArray(p.openedCells) ? p.openedCells.length : 0; const openedOk = ${STAGE === "2a" ? "opened === 1" : "opened >= 1"}; const safe = p && p.mineCells.length === 10 && openedOk && !p.openedCells.some((c) => mines.has(key(c))); return safe ? 'stage2=ok' : 'stage2:bad'; })()`.replace("stage2:bad", "stage2=bad"),
                 expectText: "stage2=ok",
               },
             ]
