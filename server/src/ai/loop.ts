@@ -37,6 +37,7 @@ import { loadSpecFile, planVerificationSpec, SPEC_PLANNER_RULES, usablePlannerSp
 import { bindSpecFromProject } from "./specBinder";
 import { checklistForGoal, checklistItemsMissingFiles, extractGoalAtoms } from "./goalAtoms";
 import { buildSpecSkeleton, mergeSpecSkeletons } from "./specSkeleton";
+import { verifySpecAll } from "./specVerify";
 import { oracleProbeExpression } from "../oracles/probes";
 import type { Spec, SpecBinding } from "../../../shared/spec";
 import { ensureDevServerForRequest } from "../processes";
@@ -4787,6 +4788,61 @@ ${collapsed.tasks[0].checklist
             const refreshed = queue.tasks.find((item) => item.id === scenarioTaskId);
             if (refreshed) nextTask = refreshed;
             emit({ type: "task", queue, task: nextTask });
+          }
+        }
+
+        if (
+          nextTask.preserveStage === true &&
+          queue.spec &&
+          queue.specBinding &&
+          nextTask.checklist?.length
+        ) {
+          const coverage = await verifySpecAll({
+            spec: queue.spec,
+            binding: queue.specBinding,
+            checklistIds: nextTask.checklist.map((item) => item.id),
+            projectId,
+            rootPath: analysis.rootPath,
+            path: "index.html",
+          }).catch(() => null);
+          if (coverage) {
+            const passed = coverage.summary.complete;
+            queue = markTask(queue, nextTask.id, {
+              status: passed ? "done" : "blocked",
+              completedAt: nowIso(),
+              resultSummary: passed
+                ? "Preserve stage passed deterministic spec coverage; no model call was needed."
+                : `Preserve stage failed deterministic coverage: ${coverage.summary.failed.join(", ") || "see evidence"}.`,
+              notes: passed
+                ? "Deterministic preserve gate; no model, no file change."
+                : "Preserve gate blocked: existing behavior regressed.",
+              changedFiles: [],
+              commands: [],
+              verification: {
+                command: "verify_spec",
+                ok: passed,
+                output: passed
+                  ? "Every existing checklist item still has a passing core spec behavior."
+                  : "Existing checklist coverage is incomplete.",
+              },
+            });
+            queue = await saveQueue(analysis.rootPath, queue);
+            emit({
+              type: "task",
+              queue,
+              task: queue.tasks.find((item) => item.id === nextTask.id),
+            });
+            emit({
+              type: "log",
+              entry: {
+                id: `log-${Date.now()}-preserve-gate`,
+                at: nowIso(),
+                level: passed ? "success" : "warn",
+                label: passed ? "Preserve gate passed" : "Preserve gate failed",
+                detail: `${nextTask.id} · ${passed ? "no regression" : "regression detected"}`,
+              },
+            });
+            continue;
           }
         }
 

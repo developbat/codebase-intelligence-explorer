@@ -6497,6 +6497,7 @@ export async function runAgentTask(
         plan.needsWrite &&
         acceptanceText &&
         noChangeClaim &&
+        !specCoverage?.complete &&
         acceptanceAudits < (acceptanceAuditFailed ? 2 : 1) &&
         modelTurns < maxSteps
       ) {
