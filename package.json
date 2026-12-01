@@ -46,6 +46,7 @@
     "eval:game-oracle": "tsx server/src/evalGameOracle.ts",
     "eval:game-hook": "tsx server/src/evalGameHookShadow.ts",
     "eval:build": "tsx server/src/evalBuildShadow.ts",
+    "eval:scope-shadow": "tsx server/src/evalScopeShadow.ts",
     "eval:flask-shadow": "tsx server/src/evalFlaskShadow.ts"
   },
   "dependencies": {
