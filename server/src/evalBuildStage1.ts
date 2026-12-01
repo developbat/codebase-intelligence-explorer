@@ -13,7 +13,7 @@ const API = process.env.CIE_API ?? "http://127.0.0.1:4317";
 const RUNS = Number(process.env.SHADOW_RUNS ?? 10);
 const STAGE = process.env.SHADOW_STAGE ?? "1";
 const HAS_MINES =
-  STAGE === "2" || STAGE === "2a" || STAGE === "2b" || STAGE === "2c" || STAGE === "3a" || STAGE === "3b";
+  STAGE === "2" || STAGE === "2a" || STAGE === "2b" || STAGE === "2c" || STAGE === "3a" || STAGE === "3b" || STAGE === "3c" || STAGE === "3c";
 const STAMP = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
 const BASE = path.join(os.homedir(), "Desktop", "BAD", `build-stage${STAGE}-${STAMP}`);
 const TEMPLATE = path.join(
@@ -22,11 +22,19 @@ const TEMPLATE = path.join(
   "BAD",
   STAGE === "2b"
     ? "stage2a-base-template"
-    : STAGE === "2c" || STAGE === "3a" || STAGE === "3b"
+    : STAGE === "2c" || STAGE === "3a" || STAGE === "3b" || STAGE === "3c"
       ? "stage2b-base-template"
       : "blank-build-template",
 );
-const GOAL = STAGE === "3b"
+const GOAL = STAGE === "3c"
+  ? [
+      "Minesweeper Aşama 3c: kazanma, kaybetme ve reset ekle.",
+      "Mayına basınca status lost olsun; tüm güvenli hücreler açılınca status won olsun.",
+      "#reset oyunu sıfırlasın: status playing, openedCells boş, flaggedCells boş, timer 0.",
+      "Gizli window.__cieProbe width=9, height=9, status, mineCells, openedCells, flaggedCells, elapsedSeconds döndürsün.",
+      "81 hücre, mayın, güvenli ilk tıklama, flood fill, sayılar, bayrak ve timer korunsun.",
+    ].join("\n")
+  : STAGE === "3b"
   ? [
       "Minesweeper Aşama 3b: mevcut oyuna timer ekle.",
       "Timer ilk tıklamada başlasın; #timer tam saniye tamsayısı göstersin (mm:ss değil), başlangıçta 0 yazsın.",
@@ -127,7 +135,7 @@ const SPEC = {
         when: HAS_MINES ? [{ do: "click", ref: "Cell" }] : [],
         then: [],
         to: [],
-        oracle: { name: STAGE === "2b" || STAGE === "2c" || STAGE === "3a" || STAGE === "3b" ? "minesweeper.floodFill" : HAS_MINES ? "minesweeper.safeFirstClick" : "minesweeper.probeShape" },
+        oracle: { name: STAGE === "2b" || STAGE === "2c" || STAGE === "3a" || STAGE === "3b" || STAGE === "3c" ? "minesweeper.floodFill" : HAS_MINES ? "minesweeper.safeFirstClick" : "minesweeper.probeShape" },
         provenance: "derived",
       },
       ...(STAGE === "3b"
@@ -190,6 +198,65 @@ const SPEC = {
             },
           ]
         : []),
+      ...(STAGE === "3c"
+        ? [
+            {
+              id: "b7",
+              text: "Opening a mine loses the game",
+              tier: "core" as const,
+              kind: "interaction" as const,
+              covers: COVERS,
+              given: [],
+              when: [
+                { do: "click" as const, ref: "Cell" },
+                { do: "loseGame" as const, ref: "Cell" },
+              ],
+              then: [],
+              to: [],
+              oracle: { name: "minesweeper.outcome" },
+              provenance: "derived" as const,
+            },
+            {
+              id: "b8",
+              text: "Opening every safe cell wins the game",
+              tier: "core" as const,
+              kind: "interaction" as const,
+              covers: COVERS,
+              given: [],
+              when: [
+                { do: "click" as const, ref: "Cell" },
+                { do: "winGame" as const, ref: "Cell" },
+              ],
+              then: [],
+              to: [],
+              oracle: { name: "minesweeper.outcome" },
+              provenance: "derived" as const,
+            },
+            {
+              id: "b9",
+              text: "Reset restores a playing board",
+              tier: "core" as const,
+              kind: "interaction" as const,
+              covers: COVERS,
+              given: [],
+              when: [
+                { do: "click" as const, ref: "Cell" },
+                { do: "loseGame" as const, ref: "Cell" },
+                { do: "click" as const, ref: "Reset" },
+              ],
+              then: [
+                {
+                  op: "eq" as const,
+                  left: { read: "text" as const, ref: "Timer" },
+                  right: { literal: "0", source: "user" as const },
+                },
+              ],
+              to: [],
+              oracle: { name: "minesweeper.outcome" },
+              provenance: "derived" as const,
+            },
+          ]
+        : []),
       ...(STAGE === "3a"
         ? [
             {
@@ -227,6 +294,7 @@ const SPEC = {
       FlagCell: { locator: '.cell[data-row="8"][data-col="8"]', cardinality: 1 },
       MineCount: { locator: "#mine-count", cardinality: 1 },
       Timer: { locator: "#timer", cardinality: 1 },
+      Reset: { locator: "#reset", cardinality: 1 },
     },
   },
 };
@@ -319,6 +387,59 @@ async function serve(root: string): Promise<{ url: string; close: () => Promise<
 async function verifyStage1(root: string): Promise<{ ok: boolean; summary: string }> {
   const server = await serve(root);
   try {
+    if (STAGE === "3c") {
+      const probeJson =
+        "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
+      const loseGame =
+        "(() => { const p = window.__cieProbe(); const mine = p.mineCells[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.click(); return 'lose'; })()";
+      const winGame =
+        "(() => { const p = window.__cieProbe(); const mines = new Set((p.mineCells || []).map((c) => c[0] + ',' + c[1])); for (const cell of document.querySelectorAll('.cell')) { if (!mines.has(cell.dataset.row + ',' + cell.dataset.col)) cell.click(); } return 'win'; })()";
+      const result = await runBrowserCheck("build-stage3c", root, {
+        url: server.url,
+        steps: [
+          { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },
+          { action: "eval", value: "(() => { document.querySelector('.cell').click(); return 'click'; })()", expectText: "click" },
+          { action: "eval", value: loseGame, expectText: "lose" },
+          { action: "eval", value: probeJson },
+          { action: "eval", value: "(() => { document.querySelector('#reset').click(); return 'reset'; })()", expectText: "reset" },
+          { action: "eval", value: probeJson },
+          { action: "eval", value: "(() => { document.querySelector('.cell').click(); return 'click'; })()", expectText: "click" },
+          { action: "eval", value: probeJson },
+          { action: "eval", value: winGame, expectText: "win" },
+          { action: "eval", value: probeJson },
+          {
+            action: "eval",
+            value: "document.body.innerText.includes('__cieProbe') ? 'visible=true' : 'visible=false'",
+            expectText: "visible=false",
+          },
+        ],
+      });
+      const parse = (index: number) => {
+        const data = result.steps[index]?.data;
+        return typeof data === "string" ? JSON.parse(data) : data;
+      };
+      const lostProbe = parse(3);
+      const resetProbe = parse(5);
+      const wonProbe = parse(9);
+      const lostOracle = runOracle("minesweeper.outcome", lostProbe);
+      const wonOracle = runOracle("minesweeper.outcome", wonProbe);
+      const resetOk =
+        resetProbe?.status === "playing" &&
+        Array.isArray(resetProbe?.openedCells) &&
+        resetProbe.openedCells.length === 0 &&
+        Array.isArray(resetProbe?.flaggedCells) &&
+        resetProbe.flaggedCells.length === 0 &&
+        Number(resetProbe?.elapsedSeconds) === 0;
+      return {
+        ok:
+          result.ok &&
+          result.consoleErrors.length === 0 &&
+          lostOracle.ok &&
+          wonOracle.ok &&
+          resetOk,
+        summary: `${result.summary}\nLost: ${JSON.stringify(lostOracle.result)}\nReset: ${JSON.stringify(resetProbe)}\nWon: ${JSON.stringify(wonOracle.result)}`,
+      };
+    }
     if (STAGE === "3b") {
       const clickFirst =
         "(() => { const cell = document.querySelector('.cell'); cell.click(); return 'click'; })()";
@@ -474,7 +595,7 @@ async function runOnce(run: number): Promise<RunResult> {
   );
   const analysis = await postJson(`${API}/api/analyze`, { path: root });
   if (!analysis?.id) throw new Error("analyze returned no project id");
-  if (STAGE === "2c" || STAGE === "3a" || STAGE === "3b") {
+  if (STAGE === "2c" || STAGE === "3a" || STAGE === "3b" || STAGE === "3c") {
     const at = new Date().toISOString();
     const queue = {
       version: 1,
@@ -497,19 +618,25 @@ async function runOnce(run: number): Promise<RunResult> {
               ? "Add flags and the mine counter"
               : STAGE === "3b"
                 ? "Add the Minesweeper timer"
-                : "Preserve Minesweeper stage 1 + 2a + 2b",
+                : STAGE === "3c"
+                  ? "Add win/loss and reset"
+                  : "Preserve Minesweeper stage 1 + 2a + 2b",
           detail:
             STAGE === "3a"
               ? "Add right-click flag toggling, keep flags off opened cells, and update #mine-count to 10 minus flags. Preserve 81 cells, mines, safe first click, flood fill and neighbor numbers. Probe must expose flaggedCells and remainingMines."
               : STAGE === "3b"
                 ? "Start a timer on the first click, show seconds in #timer and expose started/elapsedSeconds in the probe. Preserve board, mines, safe first click, flood fill, numbers and flags."
-                : "This is a preserve/regression stage. Do not add features. Run the existing deterministic verification and finish. Acceptance is fixed: all existing spec behaviors pass and the visible game is unchanged.",
+                : STAGE === "3c"
+                  ? "Set status lost when a mine is opened, won when every safe cell is opened, and make #reset restore playing with empty opened/flagged cells and timer 0. Preserve board, mines, safe first click, flood fill, numbers, flags and timer."
+                  : "This is a preserve/regression stage. Do not add features. Run the existing deterministic verification and finish. Acceptance is fixed: all existing spec behaviors pass and the visible game is unchanged.",
           acceptance:
             STAGE === "3a"
               ? "Right-click toggles a flag; #mine-count shows 10 - flags; flags never overlap opened cells; stage 2b behavior is unchanged; spec coverage passes."
               : STAGE === "3b"
                 ? "The timer starts on the first click, #timer advances, the probe exposes started/elapsedSeconds, and stage 3a behavior is unchanged."
-                : "All existing spec behaviors pass. 81 cells, 10 mines, safe first click, flood fill and neighbor numbers are unchanged. No new feature is required.",
+                : STAGE === "3c"
+                  ? "Mine click gives lost, all-safe-cell clear gives won, reset restores playing with empty opened/flags and timer 0, and stage 3b behavior is unchanged."
+                  : "All existing spec behaviors pass. 81 cells, 10 mines, safe first click, flood fill and neighbor numbers are unchanged. No new feature is required.",
           status: "pending",
           effort: "standard",
           role: "main",
@@ -528,13 +655,17 @@ async function runOnce(run: number): Promise<RunResult> {
                   ? "Flags and mine counter"
                   : STAGE === "3b"
                     ? "Timer"
-                    : "Preserve stage 1 + 2a + 2b",
+                    : STAGE === "3c"
+                      ? "Win/loss and reset"
+                      : "Preserve stage 1 + 2a + 2b",
               acceptance:
                 STAGE === "3a"
                   ? "Right-click flags toggle, the counter shows 10 - flags, and stage 2b behavior is preserved."
                   : STAGE === "3b"
                     ? "The timer starts on the first click and #timer advances while stage 3a behavior is preserved."
-                    : "All existing spec behaviors pass and no visible behavior changes.",
+                    : STAGE === "3c"
+                      ? "Mine click gives lost, all safe cells gives won, reset restores playing with empty state, and stage 3b behavior is preserved."
+                      : "All existing spec behaviors pass and no visible behavior changes.",
             },
           ],
           stepBudget: 24,
