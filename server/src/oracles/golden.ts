@@ -101,6 +101,25 @@ export const ORACLE_GOLDEN: OracleGoldenCase[] = [
     expected: { won: false, lost: true, openedMine: true, remainingSafe: 3, totalSafe: 3 },
   },
   {
+    name: "minesweeper.flags",
+    input: {
+      width: 9,
+      height: 9,
+      mineCells: [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7], [0, 8], [1, 0]],
+      openedCells: [],
+      flaggedCells: [[5, 5]],
+      remainingMines: 9,
+    },
+    expected: {
+      width: 9,
+      height: 9,
+      mines: 10,
+      flags: 1,
+      remaining: 9,
+      overlap: false,
+    },
+  },
+  {
     name: "minesweeper.floodFill",
     input: {
       width: 3,

@@ -51,6 +51,11 @@ export const ORACLES: OracleDefinition[] = [
     version: 1,
     description: "Validate neighbor numbers and flood-fill closure in opened cells.",
   },
+  {
+    name: "minesweeper.flags",
+    version: 1,
+    description: "Validate flag/opened disjointness and the remaining-mine counter.",
+  },
 ];
 
 function floodFillCheck(input: Record<string, unknown>): {
@@ -161,6 +166,46 @@ export function runOracle(name: string, input: unknown): OracleRun {
       version: definition.version,
       ok: record.width === 9 && record.height === 9 && result.totalSafe >= 0,
       result: { width: record.width, height: record.height, ...result },
+    };
+  }
+  if (name === "minesweeper.flags") {
+    const width = Number(record.width);
+    const height = Number(record.height);
+    const valid = (cell: unknown): cell is [number, number] =>
+      Array.isArray(cell) &&
+      cell.length === 2 &&
+      Number.isInteger(cell[0]) &&
+      Number.isInteger(cell[1]) &&
+      cell[0] >= 0 &&
+      cell[1] >= 0 &&
+      cell[0] < height &&
+      cell[1] < width;
+    const mineCells = Array.isArray(record.mineCells) ? record.mineCells.filter(valid) : [];
+    const openedCells = Array.isArray(record.openedCells) ? record.openedCells.filter(valid) : [];
+    const flaggedCells = Array.isArray(record.flaggedCells) ? record.flaggedCells.filter(valid) : [];
+    const flagKeys = new Set(flaggedCells.map((cell) => cell[0] * width + cell[1]));
+    const openKeys = new Set(openedCells.map((cell) => cell[0] * width + cell[1]));
+    const overlap = [...flagKeys].some((cell) => openKeys.has(cell));
+    const remaining = Number(record.remainingMines);
+    const ok =
+      width === 9 &&
+      height === 9 &&
+      mineCells.length === 10 &&
+      flaggedCells.length <= 10 &&
+      !overlap &&
+      remaining === 10 - flaggedCells.length;
+    return {
+      name,
+      version: definition.version,
+      ok,
+      result: {
+        width,
+        height,
+        mines: mineCells.length,
+        flags: flaggedCells.length,
+        remaining,
+        overlap,
+      },
     };
   }
   if (name === "minesweeper.floodFill") {
