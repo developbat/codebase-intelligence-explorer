@@ -2164,13 +2164,18 @@ export function softTaskTokenBudget(effort: ProjectTaskEffort): number {
 /** A checklist build is done only when every item has a passing spec behavior. */
 export function specCoverageCompletesTask(
   task: ProjectTask,
-  result: Pick<AiAgentResult, "specCoverage" | "changedFiles" | "stoppedReason">,
+  result: Pick<
+    AiAgentResult,
+    "specCoverage" | "changedFiles" | "stoppedReason" | "verifiedPartial"
+  >,
 ): boolean {
   return (
     task.buildSession === true &&
     result.specCoverage?.complete === true &&
-    result.stoppedReason === "finished" &&
-    (result.changedFiles.length > 0 || task.preserveStage === true)
+    (result.stoppedReason === "finished" || result.verifiedPartial === true) &&
+    (result.changedFiles.length > 0 ||
+      task.preserveStage === true ||
+      result.verifiedPartial === true)
   );
 }
 
