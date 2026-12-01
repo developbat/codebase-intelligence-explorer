@@ -50,7 +50,7 @@ const OPS = new Set<SpecRelation["op"]>([
   "changed",
   "unchanged",
 ]);
-const ACTIONS = new Set<SpecAction["do"]>(["click", "rclick", "fill", "press", "flagMine", "wait"]);
+const ACTIONS = new Set<SpecAction["do"]>(["click", "rclick", "fill", "press", "flagMine", "wait", "loseGame", "winGame"]);
 const TIERS = new Set<SpecTier>(["core", "extended"]);
 
 function text(value: unknown, limit: number): string | undefined {
