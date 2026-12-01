@@ -9,6 +9,7 @@ import type { ProjectTask, ProjectTaskQueue } from "../../shared/tasks";
 import type { Spec, SpecBinding } from "../../shared/spec";
 import { runBrowserCheck } from "./browserCheck";
 import { runOracle } from "./oracles";
+import { PROBE_ADAPTER_EXPRESSION } from "./oracles/probes";
 
 const exec = promisify(execFile);
 const API = process.env.CIE_API ?? "http://127.0.0.1:4317";
@@ -24,8 +25,7 @@ const TEMPLATE = process.env.SHADOW_TEMPLATE_DIR
   ? path.resolve(process.env.SHADOW_TEMPLATE_DIR)
   : path.join(os.homedir(), "Desktop", "BAD", "canonical-stage3b");
 
-const PROBE =
-  '() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }';
+const PROBE = PROBE_ADAPTER_EXPRESSION;
 const BINDING: SpecBinding = {
   specRev: 1,
   refs: {
@@ -137,7 +137,7 @@ const STAGES: Record<string, StageConfig> = {
           },
           {
             action: "eval",
-            value: "(() => { const p=window.__cieProbe; return JSON.stringify(typeof p==='function'?p():p); })()",
+            value: `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())`,
           },
         ],
       });
@@ -191,7 +191,7 @@ const STAGES: Record<string, StageConfig> = {
           { action: "eval", value: "(() => { document.querySelector('#reset').click(); return 'reset'; })()", expectText: "reset" },
           {
             action: "eval",
-            value: "(() => { const p=window.__cieProbe; return JSON.stringify(typeof p==='function'?p():p); })()",
+            value: `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())`,
           },
         ],
       });
@@ -250,7 +250,7 @@ const STAGES: Record<string, StageConfig> = {
           },
           {
             action: "eval",
-            value: "(() => { const p=window.__cieProbe; return JSON.stringify(typeof p==='function'?p():p); })()",
+            value: `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())`,
           },
         ],
       });

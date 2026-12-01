@@ -7,11 +7,13 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { runBrowserCheck } from "./browserCheck";
 import { runOracle } from "./oracles";
+import { PROBE_ADAPTER_EXPRESSION } from "./oracles/probes";
 
 const exec = promisify(execFile);
 const API = process.env.CIE_API ?? "http://127.0.0.1:4317";
 const RUNS = Number(process.env.SHADOW_RUNS ?? 10);
 const STAGE = process.env.SHADOW_STAGE ?? "1";
+const EFFORT = process.env.SHADOW_EFFORT === "hard" ? "hard" : "standard";
 const HAS_MINES =
   STAGE === "2" ||
   STAGE === "2a" ||
@@ -438,8 +440,7 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
     if (STAGE === "3c1") {
       const loseGame =
         "(() => { const p = window.__cieProbe(); const pair = (c) => Array.isArray(c) ? c : typeof c === 'string' ? c.split(/[,;:]/).map(Number) : c && typeof c === 'object' ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null; const mine = (p.mineCells || []).map(pair).filter(Boolean)[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.click(); return 'lose'; })()";
-      const probeJson =
-        "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
+      const probeJson = `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())`;
       const result = await runBrowserCheck("build-stage3c1", root, {
         url: server.url,
         steps: [
@@ -719,7 +720,7 @@ async function runOnce(run: number): Promise<RunResult> {
                     ? "Mine click gives status lost, exactly 10 mines remain, mine cells are visible, and stage 3b behavior is unchanged. Do not reduce MINE_COUNT."
                     : "All existing spec behaviors pass. 81 cells, 10 mines, safe first click, flood fill and neighbor numbers are unchanged. No new feature is required.",
           status: "pending",
-          effort: "standard",
+          effort: EFFORT,
           role: "main",
           action: "update",
           surface: "ui",

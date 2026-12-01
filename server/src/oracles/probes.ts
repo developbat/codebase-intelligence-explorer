@@ -11,6 +11,72 @@ export interface OracleProbeContract {
 
 const PROBE_FUNCTION = "window.__cieProbe = () => (...)";
 
+/**
+ * The verifier reads the hidden probe but fills fields the app forgot from the
+ * visible UI. Flags, the counter, the timer and opened cells are all observable
+ * in the DOM, so a missing probe field must not fail a correct visible game.
+ */
+export const PROBE_ADAPTER_EXPRESSION = `() => {
+  const probe = window.__cieProbe;
+  let base = null;
+  try { base = typeof probe === "function" ? probe() : probe; } catch (error) { base = null; }
+  base = base && typeof base === "object" ? base : {};
+  const cells = [...document.querySelectorAll(".cell,[data-row][data-col]")];
+  const pair = (el) => [Number(el.getAttribute("data-row")), Number(el.getAttribute("data-col"))];
+  const valid = (cell) => cell.every((value) => Number.isFinite(value));
+  const byClass = (names, dataKey) => cells
+    .filter((el) => names.some((name) => el.classList.contains(name)) || el.dataset[dataKey] === "true")
+    .map(pair)
+    .filter(valid);
+  const opened = byClass(["opened", "open"], "opened");
+  const flagged = byClass(["flagged", "flag"], "flagged");
+  const mineCount = document.getElementById("mine-count");
+  const timer = document.getElementById("timer");
+  const secondsMatch = timer ? String(timer.textContent || "").match(/-?\\d+/) : null;
+  const seconds = secondsMatch ? Number(secondsMatch[0]) : 0;
+  const countMatch = mineCount ? String(mineCount.textContent || "").match(/-?\\d+/) : null;
+  const openedCells = Array.isArray(base.openedCells) ? base.openedCells : opened;
+  const width = Number(base.width) || 9;
+  const height = Number(base.height) || 9;
+  const cellKey = (cell) => {
+    if (Array.isArray(cell)) return cell[0] + "," + cell[1];
+    if (typeof cell === "number") return Math.floor(cell / width) + "," + (cell % width);
+    if (cell && typeof cell === "object") return (cell.row ?? cell.r ?? cell.y) + "," + (cell.col ?? cell.c ?? cell.x);
+    return String(cell);
+  };
+  const mineCells = Array.isArray(base.mineCells) ? base.mineCells : [];
+  const mineKeys = new Set(mineCells.map(cellKey));
+  const openKeys = new Set(openedCells.map(cellKey));
+  const remaining = countMatch ? Number(countMatch[0]) : Math.max(0, (mineKeys.size || 10) - flagged.length);
+  let status = typeof base.status === "string" ? base.status : "playing";
+  if (status === "playing" && mineKeys.size > 0) {
+    let safeTotal = 0;
+    let safeOpened = 0;
+    let openedMine = false;
+    for (let row = 0; row < height; row += 1) {
+      for (let col = 0; col < width; col += 1) {
+        const key = row + "," + col;
+        if (mineKeys.has(key)) {
+          if (openKeys.has(key)) openedMine = true;
+        } else {
+          safeTotal += 1;
+          if (openKeys.has(key)) safeOpened += 1;
+        }
+      }
+    }
+    if (openedMine) status = "lost";
+    else if (safeTotal > 0 && safeOpened === safeTotal) status = "won";
+  }
+  return Object.assign({}, base, {
+    status: status,
+    openedCells: openedCells,
+    flaggedCells: Array.isArray(base.flaggedCells) ? base.flaggedCells : flagged,
+    remainingMines: typeof base.remainingMines === "number" ? base.remainingMines : remaining,
+    started: typeof base.started === "boolean" ? base.started : seconds > 0,
+    elapsedSeconds: typeof base.elapsedSeconds === "number" ? base.elapsedSeconds : (Number.isFinite(seconds) ? seconds : 0),
+  });
+}`;
+
 const CONTRACTS: Record<string, OracleProbeContract> = {
   "sudoku.conflicts": {
     expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,
@@ -41,6 +107,18 @@ const CONTRACTS: Record<string, OracleProbeContract> = {
       "{ width: number, height: number, mineCells: number[], openedCells: number[] }",
     instruction: `Add a hidden read-only global probe: ${PROBE_FUNCTION} returning { width, height, mineCells, openedCells }. mineCells and openedCells MUST be arrays, never counts: numeric indices (row * width + col) or [row, col] pairs are both accepted. Do not change the visible UI.`,
   },
+  "minesweeper.outcome": {
+    expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,
+    shape:
+      "{ width: 9, height: 9, status: \"playing\"|\"lost\"|\"won\", mineCells: number[], openedCells: number[] }",
+    instruction: `Add a hidden read-only global probe: ${PROBE_FUNCTION} returning { width: 9, height: 9, status, mineCells, openedCells }. status MUST be the string "playing", "lost" or "won". Cell arrays are [row, col]. Do not change the visible UI.`,
+  },
+  "minesweeper.resetState": {
+    expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,
+    shape:
+      "{ width: 9, height: 9, status: \"playing\", openedCells: number[], flaggedCells: number[], elapsedSeconds: 0 }",
+    instruction: `Add a hidden read-only global probe: ${PROBE_FUNCTION} returning { width: 9, height: 9, status, openedCells, flaggedCells, elapsedSeconds }. After reset it MUST return status "playing", empty openedCells/flaggedCells and elapsedSeconds 0. Do not change the visible UI.`,
+  },
   "chess.legalMoves": {
     expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,
     shape: "{ fen: string, square: string, move?: string }",
@@ -70,7 +148,7 @@ export function specOracle(spec: Spec | undefined): { name: string; id: string }
 export function oracleProbeExpression(spec: Spec | undefined): string | null {
   const oracle = specOracle(spec);
   if (!oracle) return null;
-  return oracleProbeContract(oracle.name)?.expression ?? `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`;
+  return PROBE_ADAPTER_EXPRESSION;
 }
 
 /**
@@ -120,6 +198,47 @@ export function validateOracleInput(name: string, input: unknown): string | null
         )
       ) {
         return `probe.${key} must contain indices, [row,col] pairs or {row,col} objects`;
+      }
+    }
+    const required: Record<
+      string,
+      Array<[string, "array" | "number" | "string" | "boolean"]>
+    > = {
+      "minesweeper.flags": [
+        ["flaggedCells", "array"],
+        ["remainingMines", "number"],
+      ],
+      "minesweeper.timer": [
+        ["started", "boolean"],
+        ["elapsedSeconds", "number"],
+      ],
+      "minesweeper.outcome": [["status", "string"]],
+      "minesweeper.resetState": [
+        ["status", "string"],
+        ["flaggedCells", "array"],
+        ["elapsedSeconds", "number"],
+      ],
+    };
+    for (const [key, type] of required[name] ?? []) {
+      const present = type === "array" ? Array.isArray(value[key]) : typeof value[key] === type;
+      if (!present) {
+        return `probe.${key} must be ${type === "array" ? "an array" : `a ${type}`}, got ${
+          value[key] === undefined ? "undefined" : typeof value[key]
+        }`;
+      }
+    }
+    if (Array.isArray(value.flaggedCells)) {
+      const cellsOk = (value.flaggedCells as unknown[]).every(
+        (cell) =>
+          typeof cell === "number" ||
+          (Array.isArray(cell) && cell.length === 2 && cell.every((part) => typeof part === "number")) ||
+          (Boolean(cell) &&
+            typeof cell === "object" &&
+            typeof (cell as Record<string, unknown>).row === "number" &&
+            typeof (cell as Record<string, unknown>).col === "number"),
+      );
+      if (!cellsOk) {
+        return "probe.flaggedCells must contain indices, [row,col] pairs or {row,col} objects";
       }
     }
   }

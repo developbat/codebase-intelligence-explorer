@@ -14,7 +14,7 @@ import { behaviorActions, behaviorRelations } from "../../../shared/spec";
 import { runBrowserCheck } from "../browserCheck";
 import { dataRefName } from "./specBinder";
 import { runOracle } from "../oracles";
-import { validateOracleInput } from "../oracles/probes";
+import { PROBE_ADAPTER_EXPRESSION, validateOracleInput } from "../oracles/probes";
 
 const SCHEMA_VERSION = 1;
 
@@ -317,7 +317,7 @@ function actionSteps(binding: SpecBinding, behavior: SpecBehavior): BrowserCheck
     const selector = binding.refs[action.ref]?.locator;
     if (!selector) throw new Error(`Spec action ref is not bound: ${action.ref}`);
     if (action.do === "loseGame" || action.do === "winGame") {
-      const probe = binding.probe ?? "() => window.__cieProbe()";
+      const probe = binding.probe ?? PROBE_ADAPTER_EXPRESSION;
       const body =
         action.do === "loseGame"
           ? `const mine = state.mineCells[0]; const cell = document.querySelector('.cell[data-row="' + mine[0] + '"][data-col="' + mine[1] + '"]'); if (cell) cell.click();`
@@ -347,7 +347,7 @@ function actionSteps(binding: SpecBinding, behavior: SpecBehavior): BrowserCheck
       continue;
     }
     if (action.do === "flagMine") {
-      const probe = binding.probe ?? "() => window.__cieProbe()";
+      const probe = binding.probe ?? PROBE_ADAPTER_EXPRESSION;
       steps.push({
         action: "eval",
         value: `(() => {

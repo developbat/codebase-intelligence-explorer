@@ -4804,29 +4804,39 @@ ${collapsed.tasks[0].checklist
           queue.specBinding &&
           nextTask.checklist?.length
         ) {
+          const checklistIds = nextTask.checklist.map((item) => item.id);
+          const stageSpec = queue.spec;
+          const stageBinding = queue.specBinding;
+          const runCoverage = () =>
+            verifySpecAll({
+              spec: stageSpec,
+              binding: stageBinding,
+              checklistIds,
+              projectId,
+              rootPath: analysis.rootPath,
+              path: "index.html",
+            }).catch(() => null);
+          // Apply the deterministic patch when its markers exist. Cumulative
+          // model output may already implement the behavior with different
+          // code, so a failed marker is not fatal: verify the current state.
           const patch = await applyStagePatch(
             analysis.rootPath,
             nextTask.stagePatch as StagePatchName,
           );
-          const coverage = patch.ok
-            ? await verifySpecAll({
-                spec: queue.spec,
-                binding: queue.specBinding,
-                checklistIds: nextTask.checklist.map((item) => item.id),
-                projectId,
-                rootPath: analysis.rootPath,
-                path: "index.html",
-              }).catch(() => null)
-            : null;
-          const passed = Boolean(patch.ok && coverage?.summary.complete);
+          const coverage = await runCoverage();
+          const passed = Boolean(coverage?.summary.complete);
           queue = markTask(queue, nextTask.id, {
             status: passed ? "done" : "blocked",
             completedAt: nowIso(),
             resultSummary: passed
-              ? `Deterministic stage patch passed spec coverage. ${patch.notes}`
+              ? patch.ok
+                ? `Deterministic stage patch passed spec coverage. ${patch.notes}`
+                : `Stage coverage already passed without a patch. ${patch.notes}`
               : `Deterministic stage patch failed: ${patch.notes}${coverage ? ` · coverage incomplete` : ""}`,
             notes: passed
-              ? "Deterministic stage patch; no model call."
+              ? patch.ok && patch.changedFiles.length > 0
+                ? "Deterministic stage patch; no model call."
+                : "Behavior already present; verified without a model call."
               : "Stage patch blocked; inspect the marker or coverage.",
             changedFiles: patch.changedFiles,
             commands: [],

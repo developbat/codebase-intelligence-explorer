@@ -61,3 +61,52 @@ test("the probe shape validator names the wrong field", () => {
     null,
   );
 });
+
+test("the flags oracle requires flaggedCells and remainingMines", () => {
+  assert.match(
+    validateOracleInput("minesweeper.flags", {
+      width: 9,
+      height: 9,
+      mineCells: [[0, 0]],
+      openedCells: [],
+    }) ?? "",
+    /probe\.flaggedCells must be an array/,
+  );
+  assert.match(
+    validateOracleInput("minesweeper.flags", {
+      width: 9,
+      height: 9,
+      mineCells: [[0, 0]],
+      openedCells: [],
+      flaggedCells: [[1, 1]],
+    }) ?? "",
+    /probe\.remainingMines must be a number/,
+  );
+  assert.equal(
+    validateOracleInput("minesweeper.flags", {
+      width: 9,
+      height: 9,
+      mineCells: [[0, 0]],
+      openedCells: [],
+      flaggedCells: [[1, 1]],
+      remainingMines: 9,
+    }),
+    null,
+  );
+});
+
+test("the timer, outcome and resetState oracles name their probe fields", () => {
+  const base = { width: 9, height: 9, mineCells: [], openedCells: [] };
+  assert.match(
+    validateOracleInput("minesweeper.timer", base) ?? "",
+    /probe\.started must be a boolean/,
+  );
+  assert.match(
+    validateOracleInput("minesweeper.outcome", base) ?? "",
+    /probe\.status must be a string/,
+  );
+  assert.match(
+    validateOracleInput("minesweeper.resetState", base) ?? "",
+    /probe\.status must be a string/,
+  );
+});
