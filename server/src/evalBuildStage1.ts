@@ -257,6 +257,26 @@ const SPEC = {
             },
           ]
         : []),
+      ...(STAGE === "3c1"
+        ? [
+            {
+              id: "b7",
+              text: "Opening a mine loses the game",
+              tier: "core" as const,
+              kind: "interaction" as const,
+              covers: COVERS,
+              given: [],
+              when: [
+                { do: "click" as const, ref: "Cell" },
+                { do: "loseGame" as const, ref: "Cell" },
+              ],
+              then: [],
+              to: [],
+              oracle: { name: "minesweeper.outcome" },
+              provenance: "derived" as const,
+            },
+          ]
+        : []),
       ...(STAGE === "3a"
         ? [
             {
@@ -387,6 +407,33 @@ async function serve(root: string): Promise<{ url: string; close: () => Promise<
 async function verifyStage1(root: string): Promise<{ ok: boolean; summary: string }> {
   const server = await serve(root);
   try {
+    if (STAGE === "3c1") {
+      const loseGame =
+        "(() => { const p = window.__cieProbe(); const mine = p.mineCells[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.click(); return 'lose'; })()";
+      const probeJson =
+        "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
+      const result = await runBrowserCheck("build-stage3c1", root, {
+        url: server.url,
+        steps: [
+          { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },
+          { action: "eval", value: "(() => { document.querySelector('.cell').click(); return 'click'; })()", expectText: "click" },
+          { action: "eval", value: loseGame, expectText: "lose" },
+          { action: "eval", value: probeJson },
+          {
+            action: "eval",
+            value: "document.body.innerText.includes('__cieProbe') ? 'visible=true' : 'visible=false'",
+            expectText: "visible=false",
+          },
+        ],
+      });
+      const data = result.steps[3]?.data;
+      const probe = typeof data === "string" ? JSON.parse(data) : data;
+      const oracle = runOracle("minesweeper.outcome", probe);
+      return {
+        ok: result.ok && result.consoleErrors.length === 0 && oracle.ok && probe?.status === "lost",
+        summary: `${result.summary}\nOutcome oracle: ${JSON.stringify(oracle.result)}`,
+      };
+    }
     if (STAGE === "3c") {
       const probeJson =
         "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
@@ -595,7 +642,7 @@ async function runOnce(run: number): Promise<RunResult> {
   );
   const analysis = await postJson(`${API}/api/analyze`, { path: root });
   if (!analysis?.id) throw new Error("analyze returned no project id");
-  if (STAGE === "2c" || STAGE === "3a" || STAGE === "3b" || STAGE === "3c") {
+  if (STAGE === "2c" || STAGE === "3a" || STAGE === "3b" || STAGE === "3c" || STAGE === "3c1") {
     const at = new Date().toISOString();
     const queue = {
       version: 1,
@@ -620,7 +667,9 @@ async function runOnce(run: number): Promise<RunResult> {
                 ? "Add the Minesweeper timer"
                 : STAGE === "3c"
                   ? "Add win/loss and reset"
-                  : "Preserve Minesweeper stage 1 + 2a + 2b",
+                  : STAGE === "3c1"
+                    ? "Add the loss state"
+                    : "Preserve Minesweeper stage 1 + 2a + 2b",
           detail:
             STAGE === "3a"
               ? "Add right-click flag toggling, keep flags off opened cells, and update #mine-count to 10 minus flags. Preserve 81 cells, mines, safe first click, flood fill and neighbor numbers. Probe must expose flaggedCells and remainingMines."
@@ -628,7 +677,9 @@ async function runOnce(run: number): Promise<RunResult> {
                 ? "Start a timer on the first click, show seconds in #timer and expose started/elapsedSeconds in the probe. Preserve board, mines, safe first click, flood fill, numbers and flags."
                 : STAGE === "3c"
                   ? "Set status lost when a mine is opened, won when every safe cell is opened, and make #reset restore playing with empty opened/flagged cells and timer 0. Preserve board, mines, safe first click, flood fill, numbers, flags and timer."
-                  : "This is a preserve/regression stage. Do not add features. Run the existing deterministic verification and finish. Acceptance is fixed: all existing spec behaviors pass and the visible game is unchanged.",
+                  : STAGE === "3c1"
+                    ? "Set status lost when a mine is opened and expose status in the probe. Preserve the stage 3b board and timer."
+                    : "This is a preserve/regression stage. Do not add features. Run the existing deterministic verification and finish. Acceptance is fixed: all existing spec behaviors pass and the visible game is unchanged.",
           acceptance:
             STAGE === "3a"
               ? "Right-click toggles a flag; #mine-count shows 10 - flags; flags never overlap opened cells; stage 2b behavior is unchanged; spec coverage passes."
@@ -636,7 +687,9 @@ async function runOnce(run: number): Promise<RunResult> {
                 ? "The timer starts on the first click, #timer advances, the probe exposes started/elapsedSeconds, and stage 3a behavior is unchanged."
                 : STAGE === "3c"
                   ? "Mine click gives lost, all-safe-cell clear gives won, reset restores playing with empty opened/flags and timer 0, and stage 3b behavior is unchanged."
-                  : "All existing spec behaviors pass. 81 cells, 10 mines, safe first click, flood fill and neighbor numbers are unchanged. No new feature is required.",
+                  : STAGE === "3c1"
+                    ? "Mine click gives status lost, mine cells are visible, and stage 3b behavior is unchanged."
+                    : "All existing spec behaviors pass. 81 cells, 10 mines, safe first click, flood fill and neighbor numbers are unchanged. No new feature is required.",
           status: "pending",
           effort: "standard",
           role: "main",
