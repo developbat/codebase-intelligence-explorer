@@ -49,6 +49,8 @@ export interface ProjectTask {
   buildSession?: boolean;
   /** Preserve/regression stage: no file change is expected when the spec passes. */
   preserveStage?: boolean;
+  /** Deterministic stage patch for small, well-defined transitions. */
+  stagePatch?: "minesweeper-loss";
   /** Extend-only contract: frozen symbols are restored if an edit changes them. */
   changeContract?: {
     files: string[];

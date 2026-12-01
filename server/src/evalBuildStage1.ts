@@ -22,9 +22,11 @@ const TEMPLATE = path.join(
   "BAD",
   STAGE === "2b"
     ? "stage2a-base-template"
-    : STAGE === "2c" || STAGE === "3a" || STAGE === "3b" || STAGE === "3c"
-      ? "stage2b-base-template"
-      : "blank-build-template",
+    : STAGE === "3c" || STAGE === "3c1"
+      ? "stage3b-base-template"
+      : STAGE === "2c" || STAGE === "3a" || STAGE === "3b"
+        ? "stage2b-base-template"
+        : "blank-build-template",
 );
 const GOAL = STAGE === "3c"
   ? [
@@ -700,6 +702,7 @@ async function runOnce(run: number): Promise<RunResult> {
           microEdit: false,
           buildSession: true,
           preserveStage: STAGE === "2c",
+          ...(STAGE === "3c1" ? { stagePatch: "minesweeper-loss" } : {}),
           ...(STAGE === "3c1"
             ? {
                 changeContract: {

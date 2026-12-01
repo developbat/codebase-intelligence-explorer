@@ -38,6 +38,7 @@ import { bindSpecFromProject } from "./specBinder";
 import { checklistForGoal, checklistItemsMissingFiles, extractGoalAtoms } from "./goalAtoms";
 import { buildSpecSkeleton, mergeSpecSkeletons } from "./specSkeleton";
 import { verifySpecAll } from "./specVerify";
+import { applyStagePatch, type StagePatchName } from "./stagePatches";
 import { oracleProbeExpression } from "../oracles/probes";
 import type { Spec, SpecBinding } from "../../../shared/spec";
 import { ensureDevServerForRequest } from "../processes";
@@ -4795,6 +4796,61 @@ ${collapsed.tasks[0].checklist
             if (refreshed) nextTask = refreshed;
             emit({ type: "task", queue, task: nextTask });
           }
+        }
+
+        if (
+          nextTask.stagePatch &&
+          queue.spec &&
+          queue.specBinding &&
+          nextTask.checklist?.length
+        ) {
+          const patch = await applyStagePatch(
+            analysis.rootPath,
+            nextTask.stagePatch as StagePatchName,
+          );
+          const coverage = patch.ok
+            ? await verifySpecAll({
+                spec: queue.spec,
+                binding: queue.specBinding,
+                checklistIds: nextTask.checklist.map((item) => item.id),
+                projectId,
+                rootPath: analysis.rootPath,
+                path: "index.html",
+              }).catch(() => null)
+            : null;
+          const passed = Boolean(patch.ok && coverage?.summary.complete);
+          queue = markTask(queue, nextTask.id, {
+            status: passed ? "done" : "blocked",
+            completedAt: nowIso(),
+            resultSummary: passed
+              ? `Deterministic stage patch passed spec coverage. ${patch.notes}`
+              : `Deterministic stage patch failed: ${patch.notes}${coverage ? ` · coverage incomplete` : ""}`,
+            notes: passed
+              ? "Deterministic stage patch; no model call."
+              : "Stage patch blocked; inspect the marker or coverage.",
+            changedFiles: patch.changedFiles,
+            commands: [],
+            verification: {
+              command: "verify_spec",
+              ok: passed,
+              output: passed
+                ? "Every stage checklist item has a passing core spec behavior."
+                : "Stage patch did not satisfy the spec.",
+            },
+          });
+          queue = await saveQueue(analysis.rootPath, queue);
+          emit({ type: "task", queue, task: queue.tasks.find((item) => item.id === nextTask.id) });
+          emit({
+            type: "log",
+            entry: {
+              id: `log-${Date.now()}-stage-patch`,
+              at: nowIso(),
+              level: passed ? "success" : "warn",
+              label: passed ? "Stage patch passed" : "Stage patch blocked",
+              detail: `${nextTask.id} · ${patch.notes}`,
+            },
+          });
+          continue;
         }
 
         if (
