@@ -31,6 +31,7 @@ const BINDING: SpecBinding = {
   refs: {
     Cell: { locator: ".cell", cardinality: 81 },
     Reset: { locator: "#reset", cardinality: 1 },
+    Timer: { locator: "#timer", cardinality: 1 },
   },
   probe: PROBE,
 };
@@ -38,7 +39,7 @@ const BINDING: SpecBinding = {
 interface StageConfig {
   name: string;
   label: string;
-  patch: "minesweeper-loss" | "minesweeper-reset" | "minesweeper-win";
+  patch: NonNullable<ProjectTask["stagePatch"]>;
   goal: string;
   acceptance: string;
   spec: Spec;
@@ -92,6 +93,57 @@ const FLOOD_BEHAVIOR: Spec["behaviors"][number] = {
 };
 
 const STAGES: Record<string, StageConfig> = {
+  timer: {
+    name: "timer",
+    label: "3b timer",
+    patch: "minesweeper-timer",
+    goal:
+      "Minesweeper 3b: add only the timer. The timer starts on the first cell click, #timer shows whole seconds and the probe exposes started/elapsedSeconds. Keep all existing behavior.",
+    acceptance:
+      "Timer ilk tıklamada başlar, #timer saniye gösterir, probe started/elapsedSeconds döndürür ve mevcut board/mine/flags değişmez.",
+    spec: baseSpec(
+      [
+        COUNT_BEHAVIOR,
+        FLOOD_BEHAVIOR,
+        {
+          id: "timer",
+          text: "The timer starts on the first click and advances",
+          tier: "core",
+          kind: "interaction",
+          covers: ["task-1"],
+          given: [],
+          when: [
+            { do: "click", ref: "Cell" },
+            { do: "wait", ref: "Cell", value: "1200" },
+          ],
+          then: [],
+          to: [],
+          oracle: { name: "minesweeper.timer" },
+          provenance: "derived",
+        },
+      ],
+      "timer",
+    ),
+    checker: async (root, url) => {
+      const result = await runBrowserCheck("stage-timer", root, {
+        url,
+        steps: [
+          { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },
+          { action: "eval", value: "(() => { document.querySelector('.cell').click(); return 'click'; })()", expectText: "click" },
+          { action: "eval", value: "new Promise((resolve) => setTimeout(() => resolve('waited'), 1200))", expectText: "waited" },
+          { action: "eval", value: `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())` },
+        ],
+      });
+      const data = result.steps[3]?.data;
+      const probe = typeof data === "string" ? JSON.parse(data) : data;
+      const oracle = runOracle("minesweeper.timer", probe);
+      return {
+        ok: result.ok && result.consoleErrors.length === 0 && oracle.ok,
+        summary: `${result.summary}\n${JSON.stringify(oracle.result)}`,
+        tokens: 0,
+      };
+    },
+  },
   loss: {
     name: "loss",
     label: "3c1 loss",

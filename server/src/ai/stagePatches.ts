@@ -1,7 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-export type StagePatchName = "minesweeper-loss" | "minesweeper-reset" | "minesweeper-win";
+export type StagePatchName =
+  | "minesweeper-timer"
+  | "minesweeper-loss"
+  | "minesweeper-reset"
+  | "minesweeper-win";
 
 export interface StagePatchResult {
   ok: boolean;
@@ -18,6 +22,9 @@ export async function applyStagePatch(
   rootPath: string,
   name: StagePatchName,
 ): Promise<StagePatchResult> {
+  if (name === "minesweeper-timer") {
+    return applyTimerPatch(rootPath);
+  }
   if (name === "minesweeper-reset") {
     return applyResetPatch(rootPath);
   }
@@ -149,4 +156,87 @@ async function applyWinPatch(rootPath: string): Promise<StagePatchResult> {
   if (next === app) return { ok: false, changedFiles: [], notes: "win call insert failed" };
   await fs.writeFile(appPath, next, "utf8");
   return { ok: true, changedFiles: ["app.js"], notes: "applied deterministic win patch" };
+}
+
+const TIMER_SCRIPT = `(function () {
+  "use strict";
+  function init() {
+    var timerEl = document.getElementById("timer");
+    if (!timerEl) {
+      timerEl = document.createElement("span");
+      timerEl.id = "timer";
+      timerEl.textContent = "0";
+      var hud = document.getElementById("hud") || document.body;
+      hud.appendChild(timerEl);
+    } else if (!timerEl.textContent || !/[0-9]/.test(timerEl.textContent)) {
+      timerEl.textContent = "0";
+    }
+    var started = false;
+    var startTime = 0;
+    var interval = null;
+    function tick() {
+      var seconds = started ? Math.floor((Date.now() - startTime) / 1000) : 0;
+      timerEl.textContent = String(seconds);
+    }
+    function start() {
+      if (started) return;
+      started = true;
+      startTime = Date.now();
+      if (interval === null) interval = window.setInterval(tick, 250);
+      tick();
+    }
+    function stop() {
+      started = false;
+      startTime = 0;
+      if (interval !== null) {
+        window.clearInterval(interval);
+        interval = null;
+      }
+      timerEl.textContent = "0";
+    }
+    document.addEventListener("click", function (event) {
+      var target = event.target;
+      if (!target || !target.closest) return;
+      if (target.closest("#reset")) {
+        stop();
+        return;
+      }
+      if (target.closest(".cell")) start();
+    }, false);
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+`;
+
+async function applyTimerPatch(rootPath: string): Promise<StagePatchResult> {
+  const htmlPath = path.join(rootPath, "index.html");
+  const html = await fs.readFile(htmlPath, "utf8").catch(() => "");
+  if (!html) return { ok: false, changedFiles: [], notes: "index.html not found" };
+  const scriptFiles = ["app.js", "game.js", "probe.js"];
+  const sources = await Promise.all(
+    scriptFiles.map((file) => fs.readFile(path.join(rootPath, file), "utf8").catch(() => "")),
+  );
+  const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map((match) => match[1] ?? "")
+    .join("\n");
+  const combined = [...sources, inline].join("\n");
+  const hasTimer =
+    /(?:setInterval|requestAnimationFrame)\s*\(/i.test(combined) &&
+    /(?:\btimer\b|elapsed|startTime|#timer)/i.test(combined);
+  if (hasTimer) {
+    return { ok: true, changedFiles: [], notes: "timer behavior already present" };
+  }
+  await fs.writeFile(path.join(rootPath, "stage-timer.js"), TIMER_SCRIPT, "utf8");
+  const nextHtml = html.includes("stage-timer.js")
+    ? html
+    : html.replace(/<\/body>/i, '  <script defer src="stage-timer.js"></script>\n</body>');
+  if (nextHtml === html && !html.includes("stage-timer.js")) {
+    return { ok: false, changedFiles: [], notes: "could not inject the timer script" };
+  }
+  await fs.writeFile(htmlPath, nextHtml, "utf8");
+  return { ok: true, changedFiles: ["index.html", "stage-timer.js"], notes: "applied deterministic timer overlay" };
 }
