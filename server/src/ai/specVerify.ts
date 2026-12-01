@@ -327,7 +327,9 @@ function actionSteps(binding: SpecBinding, behavior: SpecBehavior): BrowserCheck
         value: `(() => {
           const fn = (${probe});
           const state = typeof fn === "function" ? fn() : fn;
+          const pair = (c) => Array.isArray(c) ? c : typeof c === "string" ? c.split(/[,;:]/).map(Number) : c && typeof c === "object" ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null;
           if (!state || !Array.isArray(state.mineCells)) return "FAIL:binding:no mineCells";
+          state.mineCells = state.mineCells.map(pair).filter((c) => c && c.length === 2);
           ${body}
           return "OK";
         })()`,
@@ -351,7 +353,8 @@ function actionSteps(binding: SpecBinding, behavior: SpecBehavior): BrowserCheck
         value: `(() => {
           const fn = (${probe});
           const state = typeof fn === "function" ? fn() : fn;
-          const mine = state && Array.isArray(state.mineCells) ? state.mineCells[0] : null;
+          const pair = (c) => Array.isArray(c) ? c : typeof c === "string" ? c.split(/[,;:]/).map(Number) : c && typeof c === "object" ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null;
+          const mine = ((state && state.mineCells) || []).map(pair).filter((c) => c && c.length === 2)[0];
           if (!mine) return "FAIL:binding:no mineCells for flagMine";
           const cell = document.querySelector('.cell[data-row="' + mine[0] + '"][data-col="' + mine[1] + '"]');
           if (!cell) return "FAIL:binding:mine cell not found";

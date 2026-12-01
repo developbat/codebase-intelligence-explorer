@@ -1,6 +1,7 @@
 import { chessLegalMoves } from "./chess";
 import { minesweeperIsWon } from "./minesweeper";
 import { sudokuConflicts } from "./sudoku";
+import { cellPair } from "./cells";
 
 export const ORACLE_SDK_VERSION = 1;
 
@@ -74,11 +75,13 @@ function floodFillCheck(input: Record<string, unknown>): {
 } {
   const width = Number(input.width);
   const height = Number(input.height);
-  const valid = (cell: unknown): cell is [number, number] =>
-    Array.isArray(cell) && cell.length === 2 &&
-    Number.isInteger(cell[0]) && Number.isInteger(cell[1]);
-  const mineCells = Array.isArray(input.mineCells) ? input.mineCells.filter(valid) : [];
-  const openedCells = Array.isArray(input.openedCells) ? input.openedCells.filter(valid) : [];
+  const pair = (cell: unknown) => cellPair(cell);
+  const mineCells = (Array.isArray(input.mineCells) ? input.mineCells : [])
+    .map(pair)
+    .filter((cell): cell is [number, number] => cell !== null);
+  const openedCells = (Array.isArray(input.openedCells) ? input.openedCells : [])
+    .map(pair)
+    .filter((cell): cell is [number, number] => cell !== null);
   const adjacent = Array.isArray(input.adjacent) ? input.adjacent : [];
   const mines = new Set(mineCells.map((cell) => cell[0] * width + cell[1]));
   const opened = new Set(openedCells.map((cell) => cell[0] * width + cell[1]));
@@ -182,10 +185,13 @@ export function runOracle(name: string, input: unknown): OracleRun {
     const width = Number(record.width);
     const height = Number(record.height);
     const status = String(record.status ?? "");
-    const valid = (cell: unknown): cell is [number, number] =>
-      Array.isArray(cell) && cell.length === 2 && Number.isInteger(cell[0]) && Number.isInteger(cell[1]);
-    const mineCells = Array.isArray(record.mineCells) ? record.mineCells.filter(valid) : [];
-    const openedCells = Array.isArray(record.openedCells) ? record.openedCells.filter(valid) : [];
+    const valid = (cell: unknown): cell is [number, number] => cellPair(cell) !== null;
+    const mineCells = (Array.isArray(record.mineCells) ? record.mineCells : [])
+      .map(cellPair)
+      .filter(valid);
+    const openedCells = (Array.isArray(record.openedCells) ? record.openedCells : [])
+      .map(cellPair)
+      .filter(valid);
     const mines = new Set(mineCells.map((cell) => cell[0] * width + cell[1]));
     const opened = new Set(openedCells.map((cell) => cell[0] * width + cell[1]));
     const openedMine = [...opened].some((cell) => mines.has(cell));
@@ -231,18 +237,25 @@ export function runOracle(name: string, input: unknown): OracleRun {
   if (name === "minesweeper.flags") {
     const width = Number(record.width);
     const height = Number(record.height);
-    const valid = (cell: unknown): cell is [number, number] =>
-      Array.isArray(cell) &&
-      cell.length === 2 &&
-      Number.isInteger(cell[0]) &&
-      Number.isInteger(cell[1]) &&
-      cell[0] >= 0 &&
-      cell[1] >= 0 &&
-      cell[0] < height &&
-      cell[1] < width;
-    const mineCells = Array.isArray(record.mineCells) ? record.mineCells.filter(valid) : [];
-    const openedCells = Array.isArray(record.openedCells) ? record.openedCells.filter(valid) : [];
-    const flaggedCells = Array.isArray(record.flaggedCells) ? record.flaggedCells.filter(valid) : [];
+    const valid = (cell: unknown): cell is [number, number] => {
+      const pair = cellPair(cell);
+      return Boolean(
+        pair &&
+          pair[0] >= 0 &&
+          pair[1] >= 0 &&
+          pair[0] < height &&
+          pair[1] < width,
+      );
+    };
+    const mineCells = (Array.isArray(record.mineCells) ? record.mineCells : [])
+      .map(cellPair)
+      .filter(valid);
+    const openedCells = (Array.isArray(record.openedCells) ? record.openedCells : [])
+      .map(cellPair)
+      .filter(valid);
+    const flaggedCells = (Array.isArray(record.flaggedCells) ? record.flaggedCells : [])
+      .map(cellPair)
+      .filter(valid);
     const flagKeys = new Set(flaggedCells.map((cell) => cell[0] * width + cell[1]));
     const openKeys = new Set(openedCells.map((cell) => cell[0] * width + cell[1]));
     const overlap = [...flagKeys].some((cell) => openKeys.has(cell));

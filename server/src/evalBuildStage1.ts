@@ -409,7 +409,7 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
   try {
     if (STAGE === "3c1") {
       const loseGame =
-        "(() => { const p = window.__cieProbe(); const mine = p.mineCells[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.click(); return 'lose'; })()";
+        "(() => { const p = window.__cieProbe(); const pair = (c) => Array.isArray(c) ? c : typeof c === 'string' ? c.split(/[,;:]/).map(Number) : c && typeof c === 'object' ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null; const mine = (p.mineCells || []).map(pair).filter(Boolean)[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.click(); return 'lose'; })()";
       const probeJson =
         "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
       const result = await runBrowserCheck("build-stage3c1", root, {
@@ -438,9 +438,9 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
       const probeJson =
         "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
       const loseGame =
-        "(() => { const p = window.__cieProbe(); const mine = p.mineCells[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.click(); return 'lose'; })()";
+        "(() => { const p = window.__cieProbe(); const pair = (c) => Array.isArray(c) ? c : typeof c === 'string' ? c.split(/[,;:]/).map(Number) : c && typeof c === 'object' ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null; const mine = (p.mineCells || []).map(pair).filter(Boolean)[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.click(); return 'lose'; })()";
       const winGame =
-        "(() => { const p = window.__cieProbe(); const mines = new Set((p.mineCells || []).map((c) => c[0] + ',' + c[1])); for (const cell of document.querySelectorAll('.cell')) { if (!mines.has(cell.dataset.row + ',' + cell.dataset.col)) cell.click(); } return 'win'; })()";
+        "(() => { const p = window.__cieProbe(); const pair = (c) => Array.isArray(c) ? c : typeof c === 'string' ? c.split(/[,;:]/).map(Number) : c && typeof c === 'object' ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null; const mines = new Set((p.mineCells || []).map(pair).filter(Boolean).map((c) => c[0] + ',' + c[1])); for (const cell of document.querySelectorAll('.cell')) { if (!mines.has(cell.dataset.row + ',' + cell.dataset.col)) cell.click(); } return 'win'; })()";
       const result = await runBrowserCheck("build-stage3c", root, {
         url: server.url,
         steps: [
@@ -528,7 +528,7 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
       const clickFirst =
         "(() => { const cell = document.querySelector('.cell'); cell.click(); return 'click'; })()";
       const flagMine =
-        "(() => { const p = window.__cieProbe(); const mine = p.mineCells[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return 'flag'; })()";
+        "(() => { const p = window.__cieProbe(); const pair = (c) => Array.isArray(c) ? c : typeof c === 'string' ? c.split(/[,;:]/).map(Number) : c && typeof c === 'object' ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null; const mine = (p.mineCells || []).map(pair).filter(Boolean)[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return 'flag'; })()";
       const probeJson =
         "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
       const result = await runBrowserCheck("build-stage3a", root, {
