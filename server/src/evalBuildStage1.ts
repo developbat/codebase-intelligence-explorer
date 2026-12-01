@@ -688,7 +688,7 @@ async function runOnce(run: number): Promise<RunResult> {
                 : STAGE === "3c"
                   ? "Mine click gives lost, all-safe-cell clear gives won, reset restores playing with empty opened/flags and timer 0, and stage 3b behavior is unchanged."
                   : STAGE === "3c1"
-                    ? "Mine click gives status lost, mine cells are visible, and stage 3b behavior is unchanged."
+                    ? "Mine click gives status lost, exactly 10 mines remain, mine cells are visible, and stage 3b behavior is unchanged. Do not reduce MINE_COUNT."
                     : "All existing spec behaviors pass. 81 cells, 10 mines, safe first click, flood fill and neighbor numbers are unchanged. No new feature is required.",
           status: "pending",
           effort: "standard",
