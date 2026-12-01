@@ -14,8 +14,15 @@ const exec = promisify(execFile);
 const API = process.env.CIE_API ?? "http://127.0.0.1:4317";
 const RUNS = Number(process.env.SHADOW_RUNS ?? 10);
 const STAMP = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
-const BASE = path.join(os.homedir(), "Desktop", "BAD", `stage-patch-${STAMP}`);
-const TEMPLATE = path.join(os.homedir(), "Desktop", "BAD", "canonical-stage3b");
+const BASE = path.join(
+  os.homedir(),
+  "Desktop",
+  "BAD",
+  `stage-patch-${STAMP}${process.env.SHADOW_BASE_SUFFIX ?? ""}`,
+);
+const TEMPLATE = process.env.SHADOW_TEMPLATE_DIR
+  ? path.resolve(process.env.SHADOW_TEMPLATE_DIR)
+  : path.join(os.homedir(), "Desktop", "BAD", "canonical-stage3b");
 
 const PROBE =
   '() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }';
@@ -423,6 +430,7 @@ async function runStage(stage: StageConfig, run: number): Promise<Record<string,
   return {
     stage: stage.name,
     run,
+    project: root,
     status: taskState?.status ?? (done ? "unknown" : "error"),
     verification: taskState?.verification?.command,
     tokens: done?.tokenUsage?.totalTokens ?? 0,

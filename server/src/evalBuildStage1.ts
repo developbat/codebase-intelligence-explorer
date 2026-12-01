@@ -22,8 +22,15 @@ const HAS_MINES =
   STAGE === "3c" ||
   STAGE === "3c1";
 const STAMP = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
-const BASE = path.join(os.homedir(), "Desktop", "BAD", `build-stage${STAGE}-${STAMP}`);
-const TEMPLATE = path.join(
+const BASE = path.join(
+  os.homedir(),
+  "Desktop",
+  "BAD",
+  `build-stage${STAGE}-${STAMP}${process.env.SHADOW_BASE_SUFFIX ?? ""}`,
+);
+const TEMPLATE = process.env.SHADOW_TEMPLATE_DIR
+  ? path.resolve(process.env.SHADOW_TEMPLATE_DIR)
+  : path.join(
   os.homedir(),
   "Desktop",
   "BAD",
@@ -34,7 +41,7 @@ const TEMPLATE = path.join(
       : STAGE === "2c" || STAGE === "3a" || STAGE === "3b"
         ? "stage2b-base-template"
         : "blank-build-template",
-);
+  );
 const GOAL = STAGE === "3c"
   ? [
       "Minesweeper Aşama 3c: kazanma, kaybetme ve reset ekle.",
