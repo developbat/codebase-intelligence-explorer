@@ -145,7 +145,7 @@ import { verifySpec, verifySpecAll } from "./specVerify";
 import { checklistItemsNeedingLegacyCheck, specCoverage as buildSpecCoverage } from "./specCoverage";
 import { checklistItemsMissingFiles } from "./goalAtoms";
 import { oracleProbeInstruction } from "../oracles/probes";
-import { frozenHashes } from "./scopeShadow";
+import { diffBudget, frozenHashes } from "./scopeShadow";
 import { AGENT_TOOL_GROUPS } from "../../../shared/intent";
 import { pickAlternateAgentModel } from "./agents";
 import { getPrompt, renderPrompt } from "./prompts";
@@ -5048,6 +5048,13 @@ export async function runAgentTask(
     "\n- Preserve the direction of a frequency request: if the user says the layer is too sparse, make it more frequent and report the before → after intervals." +
     "\n- UI quality: for HUD/icon work set SVG width/height and a fill with contrast against the background; keep icon and value on one row (flex, align-items:center); distribute HUD items with justify-content, not an empty flex spacer; take a screenshot and reject invisible icons, left-clustered items, and horizontal overflow." +
     fastSuffix +
+    (options.changeContract
+      ? `\n\nCHANGE CONTRACT (extend-only): write_file on existing contract files is allowed only when the full-file diff stays inside the budget (${options.changeContract.files.join(
+          ", ",
+        )}) and new files are ${options.changeContract.allowNewFiles === true ? "allowed" : "disabled"}. Use replace_in_file with an exact find block from the current file. Frozen symbols: ${options.changeContract.frozenSymbols.join(
+          ", ",
+        )}. Do not rewrite board, state or mine placement; add only the smallest missing behavior. If the needed change cannot be expressed as a patch, report a scope blocker instead of rewriting.`
+      : "") +
     narrowEditSuffix +
     readOnlySuffix +
     (options.microEdit === true
@@ -8369,14 +8376,11 @@ export async function runAgentTask(
         }
         if (isSecretAgentPath(filePath)) throw new Error("Writing environment, key or Git internals files is denied.");
         if (options.changeContract && !filePath.startsWith(".cie/")) {
-          if (options.changeContract.files.includes(filePath)) {
+          if (!options.changeContract.files.includes(filePath) && options.changeContract.allowNewFiles !== true) {
             throw new Error(
-              `Change contract: write_file is disabled for existing contract file ${filePath}. Use replace_in_file with a minimal extend-only patch.`,
-            );
-          }
-          if (options.changeContract.allowNewFiles !== true) {
-            throw new Error(
-              `Change contract: new file ${filePath} is not allowed. Extend the existing files only; open a scope challenge if a new file is truly required.`,
+              `Change contract: new file ${filePath} is not allowed. Extend ${options.changeContract.files.join(
+                ", ",
+              )} with replace_in_file. If a new file is truly required, report a scope blocker instead of creating it.`,
             );
           }
         }
@@ -9171,7 +9175,15 @@ export async function runAgentTask(
       const changed = options.changeContract.frozenSymbols.filter(
         (symbol) => hashes[symbol] !== contractHashes[symbol],
       );
-      if (changed.length > 0) {
+      const budget = diffBudget(Object.fromEntries(contractBaseline), current);
+      const budgetExceeded =
+        (options.changeContract.maxAddedLines !== undefined &&
+          budget.addedLines > options.changeContract.maxAddedLines) ||
+        (options.changeContract.maxDeletedLines !== undefined &&
+          budget.deletedLines > options.changeContract.maxDeletedLines) ||
+        (options.changeContract.maxFiles !== undefined &&
+          budget.filesChanged > options.changeContract.maxFiles);
+      if (changed.length > 0 || budgetExceeded) {
         for (const [file, content] of contractBaseline) {
           await fs.writeFile(`${analysis.rootPath}/${file}`, content, "utf8").catch(() => undefined);
           const index = changedFiles.indexOf(file);
@@ -9179,10 +9191,10 @@ export async function runAgentTask(
         }
         invalidateReadCaches([...contractBaseline.keys()]);
         ok = false;
-        observation = `${observation}\n\nChange contract violation: frozen symbols changed (${changed.join(
-          ", ",
-        )}). The contract file(s) were restored to the baseline. Retry with a minimal extend-only patch; do not rewrite board/mine placement.`;
-        log("warn", "Change contract restored", changed.join(", "));
+        observation = `${observation}\n\nChange contract violation: ${
+          changed.length > 0 ? `frozen symbols changed (${changed.join(", ")})` : "diff budget exceeded"
+        }${budgetExceeded ? ` · +${budget.addedLines}/-${budget.deletedLines} lines, ${budget.filesChanged} files` : ""}. The contract file(s) were restored to the baseline. Retry with a minimal extend-only patch; do not rewrite board/mine placement.`;
+        log("warn", "Change contract restored", changed.join(", ") || "diff budget");
       }
     }
     const observationLimit =
