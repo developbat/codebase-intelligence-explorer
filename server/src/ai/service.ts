@@ -174,7 +174,7 @@ import {
   type ActionPlan,
 } from "./actions";
 import type { ExtractionTable } from "../../../shared/extraction";
-import { findEditMatch, replacementForMatch } from "./editMatch";
+import { findEditMatch, replacementForMatch, suggestEditSnippet } from "./editMatch";
 import {
   applyMappingsToContent,
   extractEntities,
@@ -8422,10 +8422,13 @@ export async function runAgentTask(
         const file = await readSourceFile(analysis.rootPath, filePath);
         const matchResult = findEditMatch(file.content, find);
         if (!matchResult.ok) {
+          const suggestion = suggestEditSnippet(file.content, find);
           throw new Error(
-            matchResult.reason === "ambiguous"
-              ? `The find snippet occurs ${matchResult.count} times; include more surrounding lines to make it unique.`
-              : "The find snippet was not found. Use a short exact snippet from the current code content without line-number prefixes.",
+            `${
+              matchResult.reason === "ambiguous"
+                ? `The find snippet occurs ${matchResult.count} times; include more surrounding lines to make it unique.`
+                : "The find snippet was not found. Use a short exact snippet from the current code content without line-number prefixes."
+            }${suggestion ? `\nClosest current snippet (copy this exact text into find):\n${suggestion}` : ""}`,
           );
         }
         const nextContent =
@@ -8519,10 +8522,13 @@ export async function runAgentTask(
         for (const [index, edit] of edits.entries()) {
           const match = findEditMatch(nextContent, edit.find);
           if (!match.ok) {
+            const suggestion = suggestEditSnippet(nextContent, edit.find);
             throw new Error(
-              match.reason === "ambiguous"
-                ? `Edit ${index + 1}: the find snippet occurs ${match.count} times; include more surrounding lines to make it unique.`
-                : `Edit ${index + 1}: the find snippet was not found. Use a short exact snippet from the current code content without line-number prefixes.`,
+              `${
+                match.reason === "ambiguous"
+                  ? `Edit ${index + 1}: the find snippet occurs ${match.count} times; include more surrounding lines to make it unique.`
+                  : `Edit ${index + 1}: the find snippet was not found. Use a short exact snippet from the current code content without line-number prefixes.`
+              }${suggestion ? `\nClosest current snippet (copy this exact text into find):\n${suggestion}` : ""}`,
             );
           }
           if (match.match.mode === "line-trimmed") normalizedEdits += 1;

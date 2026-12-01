@@ -83,3 +83,29 @@ export function replacementForMatch(match: EditMatch, replace: string): string {
     .map((line) => (line.trim() ? `${base}${line}` : line))
     .join("\n");
 }
+
+/**
+ * Return the closest exact current snippet for a failed find. This is a ticket
+ * for the model: copy the snippet into `find` instead of guessing again.
+ */
+export function suggestEditSnippet(content: string, find: string, maxLines = 24): string | null {
+  const findLines = find.replace(/\r\n/g, "\n").split("\n").filter((line) => line.trim());
+  if (findLines.length === 0) return null;
+  const contentLines = content.replace(/\r\n/g, "\n").split("\n");
+  const tokenize = (value: string) =>
+    new Set(value.toLowerCase().match(/[a-z0-9_$]{2,}/g) ?? []);
+  const findTokens = tokenize(findLines.join(" "));
+  if (findTokens.size === 0) return null;
+  const windowSize = Math.max(3, Math.min(maxLines, findLines.length + 4));
+  let best = { score: 0, start: -1, end: -1 };
+  for (let start = 0; start + windowSize <= contentLines.length; start += 1) {
+    const window = contentLines.slice(start, start + windowSize).join("\n");
+    const windowTokens = tokenize(window);
+    let hits = 0;
+    for (const token of findTokens) if (windowTokens.has(token)) hits += 1;
+    const score = hits / findTokens.size;
+    if (score > best.score) best = { score, start, end: start + windowSize };
+  }
+  if (best.score < 0.25 || best.start < 0) return null;
+  return contentLines.slice(best.start, best.end).join("\n").trimEnd();
+}
