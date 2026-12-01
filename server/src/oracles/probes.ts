@@ -24,6 +24,11 @@ const CONTRACTS: Record<string, OracleProbeContract> = {
       "{ width: number, height: number, mineCells: number[], openedCells: number[] }",
     instruction: `Add a hidden read-only global probe: ${PROBE_FUNCTION} returning { width, height, mineCells, openedCells }. mineCells and openedCells MUST be arrays, never counts: numeric indices (row * width + col) or [row, col] pairs are both accepted. Do not change the visible UI.`,
   },
+  "minesweeper.timer": {
+    expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,
+    shape: "{ width: 9, height: 9, started: boolean, elapsedSeconds: number }",
+    instruction: `Add a hidden read-only global probe: ${PROBE_FUNCTION} returning { width: 9, height: 9, started, elapsedSeconds }. The timer starts on the first click and elapsedSeconds is a whole number of seconds. Do not change the visible UI.`,
+  },
   "minesweeper.flags": {
     expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,
     shape:

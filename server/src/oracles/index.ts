@@ -52,6 +52,11 @@ export const ORACLES: OracleDefinition[] = [
     description: "Validate neighbor numbers and flood-fill closure in opened cells.",
   },
   {
+    name: "minesweeper.timer",
+    version: 1,
+    description: "Validate that the timer started and elapsed at least one second.",
+  },
+  {
     name: "minesweeper.flags",
     version: 1,
     description: "Validate flag/opened disjointness and the remaining-mine counter.",
@@ -166,6 +171,20 @@ export function runOracle(name: string, input: unknown): OracleRun {
       version: definition.version,
       ok: record.width === 9 && record.height === 9 && result.totalSafe >= 0,
       result: { width: record.width, height: record.height, ...result },
+    };
+  }
+  if (name === "minesweeper.timer") {
+    const elapsed = Number(record.elapsedSeconds);
+    return {
+      name,
+      version: definition.version,
+      ok: record.width === 9 && record.height === 9 && record.started === true && elapsed >= 1,
+      result: {
+        width: record.width,
+        height: record.height,
+        started: record.started,
+        elapsedSeconds: elapsed,
+      },
     };
   }
   if (name === "minesweeper.flags") {

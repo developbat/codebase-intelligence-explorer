@@ -316,6 +316,15 @@ function actionSteps(binding: SpecBinding, behavior: SpecBehavior): BrowserCheck
   for (const action of behaviorActions(behavior)) {
     const selector = binding.refs[action.ref]?.locator;
     if (!selector) throw new Error(`Spec action ref is not bound: ${action.ref}`);
+    if (action.do === "wait") {
+      const ms = Math.max(0, Math.min(10_000, Number(action.value) || 1000));
+      steps.push({
+        action: "eval",
+        value: `new Promise((resolve) => setTimeout(() => resolve("WAITED"), ${ms}))`,
+        expectText: "WAITED",
+      });
+      continue;
+    }
     if (action.do === "flagMine") {
       const probe = binding.probe ?? "() => window.__cieProbe()";
       steps.push({
