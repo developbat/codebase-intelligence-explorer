@@ -132,7 +132,10 @@ const SPEC = {
               kind: "interaction" as const,
               covers: COVERS,
               given: [],
-              when: [{ do: "rclick" as const, ref: "Cell" }],
+              when: [
+                { do: "click" as const, ref: "Cell" },
+                { do: "rclick" as const, ref: "FlagCell" },
+              ],
               then: [],
               to: [],
               oracle: { name: "minesweeper.flags" },
@@ -146,7 +149,10 @@ const SPEC = {
   },
   binding: {
     specRev: 1,
-    refs: { Cell: { locator: ".cell", cardinality: 81 } },
+    refs: {
+      Cell: { locator: ".cell", cardinality: 81 },
+      FlagCell: { locator: '.cell[data-row="8"][data-col="8"]', cardinality: 1 },
+    },
   },
 };
 
@@ -239,18 +245,21 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
   const server = await serve(root);
   try {
     if (STAGE === "3a") {
-      const rclickFirst =
-        "(() => { const cell = document.querySelector('.cell'); cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return 'rclick'; })()";
+      const clickFirst =
+        "(() => { const cell = document.querySelector('.cell'); cell.click(); return 'click'; })()";
+      const rclickLast =
+        "(() => { const cells = document.querySelectorAll('.cell'); const cell = cells[cells.length - 1]; cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return 'rclick'; })()";
       const probeJson =
         "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
       const result = await runBrowserCheck("build-stage3a", root, {
         url: server.url,
         steps: [
           { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },
-          { action: "eval", value: rclickFirst, expectText: "rclick" },
+          { action: "eval", value: clickFirst, expectText: "click" },
+          { action: "eval", value: rclickLast, expectText: "rclick" },
           { action: "eval", value: probeJson },
           { action: "eval", value: "document.querySelector('#mine-count').textContent.trim()", expectText: "9" },
-          { action: "eval", value: rclickFirst, expectText: "rclick" },
+          { action: "eval", value: rclickLast, expectText: "rclick" },
           { action: "eval", value: probeJson },
           { action: "eval", value: "document.querySelector('#mine-count').textContent.trim()", expectText: "10" },
           {
@@ -260,8 +269,8 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
           },
         ],
       });
-      const first = result.steps[2]?.data;
-      const second = result.steps[5]?.data;
+      const first = result.steps[3]?.data;
+      const second = result.steps[6]?.data;
       const firstProbe = typeof first === "string" ? JSON.parse(first) : first;
       const secondProbe = typeof second === "string" ? JSON.parse(second) : second;
       const firstOracle = runOracle("minesweeper.flags", firstProbe);
