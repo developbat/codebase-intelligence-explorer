@@ -12,16 +12,27 @@ const exec = promisify(execFile);
 const API = process.env.CIE_API ?? "http://127.0.0.1:4317";
 const RUNS = Number(process.env.SHADOW_RUNS ?? 10);
 const STAGE = process.env.SHADOW_STAGE ?? "1";
-const HAS_MINES = STAGE === "2" || STAGE === "2a" || STAGE === "2b";
+const HAS_MINES = STAGE === "2" || STAGE === "2a" || STAGE === "2b" || STAGE === "2c";
 const STAMP = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
 const BASE = path.join(os.homedir(), "Desktop", "BAD", `build-stage${STAGE}-${STAMP}`);
 const TEMPLATE = path.join(
   os.homedir(),
   "Desktop",
   "BAD",
-  STAGE === "2b" ? "stage2a-base-template" : "blank-build-template",
+  STAGE === "2b"
+    ? "stage2a-base-template"
+    : STAGE === "2c"
+      ? "stage2b-base-template"
+      : "blank-build-template",
 );
-const GOAL = STAGE === "2b"
+const GOAL = STAGE === "2c"
+  ? [
+      "Minesweeper Aşama 2c: yeni özellik ekleme; yalnızca preserve/regresyon doğrula.",
+      "81 hücre, 10 mayın, güvenli ilk tıklama, açma + flood fill ve doğru komşu sayıları korunsun.",
+      "Gizli window.__cieProbe width=9, height=9, mineCells, openedCells ve 9x9 adjacent matrisini döndürmeye devam etsin.",
+      "Mevcut oyun davranışını değiştirme; doğrula ve bitir.",
+    ].join("\n")
+  : STAGE === "2b"
   ? [
       "Minesweeper Aşama 2b: mevcut mayın ve güvenli ilk tıklamaya açma + flood fill ekle.",
       "İlk tıklanan hücrenin komşu mayını olmasın; zero bölge flood fill ile açılsın.",
@@ -100,7 +111,7 @@ const SPEC = {
         when: HAS_MINES ? [{ do: "click", ref: "Cell" }] : [],
         then: [],
         to: [],
-        oracle: { name: STAGE === "2b" ? "minesweeper.floodFill" : HAS_MINES ? "minesweeper.safeFirstClick" : "minesweeper.probeShape" },
+        oracle: { name: STAGE === "2b" || STAGE === "2c" ? "minesweeper.floodFill" : HAS_MINES ? "minesweeper.safeFirstClick" : "minesweeper.probeShape" },
         provenance: "derived",
       },
     ],
@@ -201,7 +212,7 @@ async function serve(root: string): Promise<{ url: string; close: () => Promise<
 async function verifyStage1(root: string): Promise<{ ok: boolean; summary: string }> {
   const server = await serve(root);
   try {
-    if (STAGE === "2b") {
+    if (STAGE === "2b" || STAGE === "2c") {
       const result = await runBrowserCheck("build-stage2b", root, {
         url: server.url,
         steps: [
