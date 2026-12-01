@@ -201,6 +201,7 @@ export function runOracle(name: string, input: unknown): OracleRun {
     const ok =
       width === 9 &&
       height === 9 &&
+      mineCells.length === 10 &&
       ["playing", "won", "lost"].includes(status) &&
       ((status === "lost" && openedMine) ||
         (status === "won" && !openedMine && allSafeOpened) ||
