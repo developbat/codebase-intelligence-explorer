@@ -29,7 +29,7 @@ const TEMPLATE = path.join(
 const GOAL = STAGE === "3b"
   ? [
       "Minesweeper Aşama 3b: mevcut oyuna timer ekle.",
-      "Timer ilk tıklamada başlasın; #timer saniye saysın.",
+      "Timer ilk tıklamada başlasın; #timer tam saniye tamsayısı göstersin (mm:ss değil), başlangıçta 0 yazsın.",
       "Gizli window.__cieProbe width=9, height=9, started ve elapsedSeconds döndürsün.",
       "81 hücre, 10 mayın, güvenli ilk tıklama, flood fill, komşu sayıları ve bayrak/sayaç korunsun.",
     ].join("\n")
@@ -152,6 +152,24 @@ const SPEC = {
         : []),
       ...(STAGE === "3b"
         ? [
+            {
+              id: "b6",
+              text: "The timer starts at zero",
+              tier: "core" as const,
+              kind: "target" as const,
+              covers: COVERS,
+              given: [],
+              when: [],
+              then: [],
+              to: [
+                {
+                  op: "eq" as const,
+                  left: { read: "text" as const, ref: "Timer" },
+                  right: { literal: "0", source: "user" as const },
+                },
+              ],
+              provenance: "user" as const,
+            },
             {
               id: "b5",
               text: "The timer element is visible",
