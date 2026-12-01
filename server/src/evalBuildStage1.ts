@@ -12,7 +12,8 @@ const exec = promisify(execFile);
 const API = process.env.CIE_API ?? "http://127.0.0.1:4317";
 const RUNS = Number(process.env.SHADOW_RUNS ?? 10);
 const STAGE = process.env.SHADOW_STAGE ?? "1";
-const HAS_MINES = STAGE === "2" || STAGE === "2a" || STAGE === "2b" || STAGE === "2c";
+const HAS_MINES =
+  STAGE === "2" || STAGE === "2a" || STAGE === "2b" || STAGE === "2c" || STAGE === "3a";
 const STAMP = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
 const BASE = path.join(os.homedir(), "Desktop", "BAD", `build-stage${STAGE}-${STAMP}`);
 const TEMPLATE = path.join(
@@ -21,11 +22,19 @@ const TEMPLATE = path.join(
   "BAD",
   STAGE === "2b"
     ? "stage2a-base-template"
-    : STAGE === "2c"
+    : STAGE === "2c" || STAGE === "3a"
       ? "stage2b-base-template"
       : "blank-build-template",
 );
-const GOAL = STAGE === "2c"
+const GOAL = STAGE === "3a"
+  ? [
+      "Minesweeper Aşama 3a: mevcut oyuna bayrak ve mayın sayacı ekle.",
+      "Bir hücreye sağ tık (contextmenu) bayrak koyup kaldırsın; bayrak açılan hücreye konmasın.",
+      "Mayın sayacı #mine-count, 10 - bayrak sayısını göstersin.",
+      "81 hücre, 10 mayın, güvenli ilk tıklama, flood fill ve komşu sayıları korunsun.",
+      "Gizli window.__cieProbe width=9, height=9, mineCells, openedCells, flaggedCells ve remainingMines döndürsün.",
+    ].join("\n")
+  : STAGE === "2c"
   ? [
       "Minesweeper Aşama 2c: yeni özellik ekleme; yalnızca preserve/regresyon doğrula.",
       "81 hücre, 10 mayın, güvenli ilk tıklama, açma + flood fill ve doğru komşu sayıları korunsun.",
@@ -111,9 +120,26 @@ const SPEC = {
         when: HAS_MINES ? [{ do: "click", ref: "Cell" }] : [],
         then: [],
         to: [],
-        oracle: { name: STAGE === "2b" || STAGE === "2c" ? "minesweeper.floodFill" : HAS_MINES ? "minesweeper.safeFirstClick" : "minesweeper.probeShape" },
+        oracle: { name: STAGE === "2b" || STAGE === "2c" || STAGE === "3a" ? "minesweeper.floodFill" : HAS_MINES ? "minesweeper.safeFirstClick" : "minesweeper.probeShape" },
         provenance: "derived",
       },
+      ...(STAGE === "3a"
+        ? [
+            {
+              id: "b3",
+              text: "Flags toggle and the mine counter stays correct",
+              tier: "core" as const,
+              kind: "interaction" as const,
+              covers: COVERS,
+              given: [],
+              when: [{ do: "rclick" as const, ref: "Cell" }],
+              then: [],
+              to: [],
+              oracle: { name: "minesweeper.flags" },
+              provenance: "derived" as const,
+            },
+          ]
+        : []),
     ],
     preserve: [],
     oracles: [],
@@ -212,6 +238,45 @@ async function serve(root: string): Promise<{ url: string; close: () => Promise<
 async function verifyStage1(root: string): Promise<{ ok: boolean; summary: string }> {
   const server = await serve(root);
   try {
+    if (STAGE === "3a") {
+      const rclickFirst =
+        "(() => { const cell = document.querySelector('.cell'); cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return 'rclick'; })()";
+      const probeJson =
+        "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
+      const result = await runBrowserCheck("build-stage3a", root, {
+        url: server.url,
+        steps: [
+          { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },
+          { action: "eval", value: rclickFirst, expectText: "rclick" },
+          { action: "eval", value: probeJson },
+          { action: "eval", value: "document.querySelector('#mine-count').textContent.trim()", expectText: "9" },
+          { action: "eval", value: rclickFirst, expectText: "rclick" },
+          { action: "eval", value: probeJson },
+          { action: "eval", value: "document.querySelector('#mine-count').textContent.trim()", expectText: "10" },
+          {
+            action: "eval",
+            value: "document.body.innerText.includes('__cieProbe') ? 'visible=true' : 'visible=false'",
+            expectText: "visible=false",
+          },
+        ],
+      });
+      const first = result.steps[2]?.data;
+      const second = result.steps[5]?.data;
+      const firstProbe = typeof first === "string" ? JSON.parse(first) : first;
+      const secondProbe = typeof second === "string" ? JSON.parse(second) : second;
+      const firstOracle = runOracle("minesweeper.flags", firstProbe);
+      const secondOracle = runOracle("minesweeper.flags", secondProbe);
+      return {
+        ok:
+          result.ok &&
+          result.consoleErrors.length === 0 &&
+          firstOracle.ok &&
+          secondOracle.ok &&
+          firstProbe?.flaggedCells?.length === 1 &&
+          secondProbe?.flaggedCells?.length === 0,
+        summary: `${result.summary}\nFlags oracle: ${JSON.stringify(firstOracle.result)} / ${JSON.stringify(secondOracle.result)}`,
+      };
+    }
     if (STAGE === "2b" || STAGE === "2c") {
       const result = await runBrowserCheck("build-stage2b", root, {
         url: server.url,
@@ -288,7 +353,7 @@ async function runOnce(run: number): Promise<RunResult> {
   );
   const analysis = await postJson(`${API}/api/analyze`, { path: root });
   if (!analysis?.id) throw new Error("analyze returned no project id");
-  if (STAGE === "2c") {
+  if (STAGE === "2c" || STAGE === "3a") {
     const at = new Date().toISOString();
     const queue = {
       version: 1,
@@ -306,11 +371,18 @@ async function runOnce(run: number): Promise<RunResult> {
       tasks: [
         {
           id: "task-1",
-          title: "Preserve Minesweeper stage 1 + 2a + 2b",
+          title:
+            STAGE === "3a"
+              ? "Add flags and the mine counter"
+              : "Preserve Minesweeper stage 1 + 2a + 2b",
           detail:
-            "This is a preserve/regression stage. Do not add features. Run the existing deterministic verification and finish. Acceptance is fixed: all existing spec behaviors pass and the visible game is unchanged.",
+            STAGE === "3a"
+              ? "Add right-click flag toggling, keep flags off opened cells, and update #mine-count to 10 minus flags. Preserve 81 cells, mines, safe first click, flood fill and neighbor numbers. Probe must expose flaggedCells and remainingMines."
+              : "This is a preserve/regression stage. Do not add features. Run the existing deterministic verification and finish. Acceptance is fixed: all existing spec behaviors pass and the visible game is unchanged.",
           acceptance:
-            "All existing spec behaviors pass. 81 cells, 10 mines, safe first click, flood fill and neighbor numbers are unchanged. No new feature is required.",
+            STAGE === "3a"
+              ? "Right-click toggles a flag; #mine-count shows 10 - flags; flags never overlap opened cells; stage 2b behavior is unchanged; spec coverage passes."
+              : "All existing spec behaviors pass. 81 cells, 10 mines, safe first click, flood fill and neighbor numbers are unchanged. No new feature is required.",
           status: "pending",
           effort: "standard",
           role: "main",
@@ -320,13 +392,18 @@ async function runOnce(run: number): Promise<RunResult> {
           verificationOnly: false,
           microEdit: false,
           buildSession: true,
-          preserveStage: true,
+          preserveStage: STAGE === "2c",
           checklist: [
             {
               id: "task-1",
-              title: "Preserve stage 1 + 2a + 2b",
+              title:
+                STAGE === "3a"
+                  ? "Flags and mine counter"
+                  : "Preserve stage 1 + 2a + 2b",
               acceptance:
-                "All existing spec behaviors pass and no visible behavior changes.",
+                STAGE === "3a"
+                  ? "Right-click flags toggle, the counter shows 10 - flags, and stage 2b behavior is preserved."
+                  : "All existing spec behaviors pass and no visible behavior changes.",
             },
           ],
           stepBudget: 24,
