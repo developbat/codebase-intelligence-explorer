@@ -52,6 +52,11 @@ export const ORACLES: OracleDefinition[] = [
     description: "Validate neighbor numbers and flood-fill closure in opened cells.",
   },
   {
+    name: "minesweeper.outcome",
+    version: 1,
+    description: "Validate playing/won/lost state against opened cells.",
+  },
+  {
     name: "minesweeper.timer",
     version: 1,
     description: "Validate that the timer started and elapsed at least one second.",
@@ -171,6 +176,42 @@ export function runOracle(name: string, input: unknown): OracleRun {
       version: definition.version,
       ok: record.width === 9 && record.height === 9 && result.totalSafe >= 0,
       result: { width: record.width, height: record.height, ...result },
+    };
+  }
+  if (name === "minesweeper.outcome") {
+    const width = Number(record.width);
+    const height = Number(record.height);
+    const status = String(record.status ?? "");
+    const valid = (cell: unknown): cell is [number, number] =>
+      Array.isArray(cell) && cell.length === 2 && Number.isInteger(cell[0]) && Number.isInteger(cell[1]);
+    const mineCells = Array.isArray(record.mineCells) ? record.mineCells.filter(valid) : [];
+    const openedCells = Array.isArray(record.openedCells) ? record.openedCells.filter(valid) : [];
+    const mines = new Set(mineCells.map((cell) => cell[0] * width + cell[1]));
+    const opened = new Set(openedCells.map((cell) => cell[0] * width + cell[1]));
+    const openedMine = [...opened].some((cell) => mines.has(cell));
+    const totalSafe = width * height - mines.size;
+    const openedSafe = [...opened].filter((cell) => !mines.has(cell)).length;
+    const allSafeOpened = openedSafe === totalSafe;
+    const ok =
+      width === 9 &&
+      height === 9 &&
+      ["playing", "won", "lost"].includes(status) &&
+      ((status === "lost" && openedMine) ||
+        (status === "won" && !openedMine && allSafeOpened) ||
+        (status === "playing" && !openedMine && !allSafeOpened));
+    return {
+      name,
+      version: definition.version,
+      ok,
+      result: {
+        width,
+        height,
+        status,
+        mines: mineCells.length,
+        opened: openedCells.length,
+        openedMine,
+        allSafeOpened,
+      },
     };
   }
   if (name === "minesweeper.timer") {

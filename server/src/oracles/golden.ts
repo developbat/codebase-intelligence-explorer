@@ -101,6 +101,25 @@ export const ORACLE_GOLDEN: OracleGoldenCase[] = [
     expected: { won: false, lost: true, openedMine: true, remainingSafe: 3, totalSafe: 3 },
   },
   {
+    name: "minesweeper.outcome",
+    input: {
+      width: 9,
+      height: 9,
+      status: "lost",
+      mineCells: [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7], [0, 8], [1, 0]],
+      openedCells: [[0, 0]],
+    },
+    expected: {
+      width: 9,
+      height: 9,
+      status: "lost",
+      mines: 10,
+      opened: 1,
+      openedMine: true,
+      allSafeOpened: false,
+    },
+  },
+  {
     name: "minesweeper.timer",
     input: { width: 9, height: 9, started: true, elapsedSeconds: 3 },
     expected: { width: 9, height: 9, started: true, elapsedSeconds: 3 },
