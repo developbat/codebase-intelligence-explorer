@@ -134,9 +134,15 @@ const SPEC = {
               given: [],
               when: [
                 { do: "click" as const, ref: "Cell" },
-                { do: "rclick" as const, ref: "FlagCell" },
+                { do: "flagMine" as const, ref: "Cell" },
               ],
-              then: [],
+              then: [
+                {
+                  op: "eq" as const,
+                  left: { read: "text" as const, ref: "MineCount" },
+                  right: { literal: "9", source: "user" as const },
+                },
+              ],
               to: [],
               oracle: { name: "minesweeper.flags" },
               provenance: "derived" as const,
@@ -152,6 +158,7 @@ const SPEC = {
     refs: {
       Cell: { locator: ".cell", cardinality: 81 },
       FlagCell: { locator: '.cell[data-row="8"][data-col="8"]', cardinality: 1 },
+      MineCount: { locator: "#mine-count", cardinality: 1 },
     },
   },
 };
@@ -247,8 +254,8 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
     if (STAGE === "3a") {
       const clickFirst =
         "(() => { const cell = document.querySelector('.cell'); cell.click(); return 'click'; })()";
-      const rclickLast =
-        "(() => { const cells = document.querySelectorAll('.cell'); const cell = cells[cells.length - 1]; cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return 'rclick'; })()";
+      const flagMine =
+        "(() => { const p = window.__cieProbe(); const mine = p.mineCells[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return 'flag'; })()";
       const probeJson =
         "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
       const result = await runBrowserCheck("build-stage3a", root, {
@@ -256,10 +263,10 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
         steps: [
           { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },
           { action: "eval", value: clickFirst, expectText: "click" },
-          { action: "eval", value: rclickLast, expectText: "rclick" },
+          { action: "eval", value: flagMine, expectText: "flag" },
           { action: "eval", value: probeJson },
           { action: "eval", value: "document.querySelector('#mine-count').textContent.trim()", expectText: "9" },
-          { action: "eval", value: rclickLast, expectText: "rclick" },
+          { action: "eval", value: flagMine, expectText: "flag" },
           { action: "eval", value: probeJson },
           { action: "eval", value: "document.querySelector('#mine-count').textContent.trim()", expectText: "10" },
           {

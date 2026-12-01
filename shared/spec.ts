@@ -36,7 +36,7 @@ export interface SpecRelation {
   right?: SpecOperand;
 }
 
-export type SpecActionKind = "click" | "rclick" | "fill" | "press";
+export type SpecActionKind = "click" | "rclick" | "fill" | "press" | "flagMine";
 
 export interface SpecAction {
   do: SpecActionKind;

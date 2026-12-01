@@ -316,6 +316,24 @@ function actionSteps(binding: SpecBinding, behavior: SpecBehavior): BrowserCheck
   for (const action of behaviorActions(behavior)) {
     const selector = binding.refs[action.ref]?.locator;
     if (!selector) throw new Error(`Spec action ref is not bound: ${action.ref}`);
+    if (action.do === "flagMine") {
+      const probe = binding.probe ?? "() => window.__cieProbe()";
+      steps.push({
+        action: "eval",
+        value: `(() => {
+          const fn = (${probe});
+          const state = typeof fn === "function" ? fn() : fn;
+          const mine = state && Array.isArray(state.mineCells) ? state.mineCells[0] : null;
+          if (!mine) return "FAIL:binding:no mineCells for flagMine";
+          const cell = document.querySelector('.cell[data-row="' + mine[0] + '"][data-col="' + mine[1] + '"]');
+          if (!cell) return "FAIL:binding:mine cell not found";
+          cell.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+          return "OK";
+        })()`,
+        expectText: "OK",
+      });
+      continue;
+    }
     if (action.do === "click") {
       steps.push({ action: "click", selector });
     } else if (action.do === "fill") {
