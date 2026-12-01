@@ -150,6 +150,28 @@ const SPEC = {
             },
           ]
         : []),
+      ...(STAGE === "3b"
+        ? [
+            {
+              id: "b5",
+              text: "The timer element is visible",
+              tier: "core" as const,
+              kind: "target" as const,
+              covers: COVERS,
+              given: [],
+              when: [],
+              then: [],
+              to: [
+                {
+                  op: "eq" as const,
+                  left: { read: "visible" as const, ref: "Timer" },
+                  right: { literal: true, source: "user" as const },
+                },
+              ],
+              provenance: "user" as const,
+            },
+          ]
+        : []),
       ...(STAGE === "3a"
         ? [
             {
@@ -186,6 +208,7 @@ const SPEC = {
       Cell: { locator: ".cell", cardinality: 81 },
       FlagCell: { locator: '.cell[data-row="8"][data-col="8"]', cardinality: 1 },
       MineCount: { locator: "#mine-count", cardinality: 1 },
+      Timer: { locator: "#timer", cardinality: 1 },
     },
   },
 };
