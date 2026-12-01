@@ -53,6 +53,11 @@ export const ORACLES: OracleDefinition[] = [
     description: "Validate neighbor numbers and flood-fill closure in opened cells.",
   },
   {
+    name: "minesweeper.resetState",
+    version: 1,
+    description: "Validate a fresh playing board after reset.",
+  },
+  {
     name: "minesweeper.outcome",
     version: 1,
     description: "Validate playing/won/lost state against opened cells.",
@@ -179,6 +184,29 @@ export function runOracle(name: string, input: unknown): OracleRun {
       version: definition.version,
       ok: record.width === 9 && record.height === 9 && result.totalSafe >= 0,
       result: { width: record.width, height: record.height, ...result },
+    };
+  }
+  if (name === "minesweeper.resetState") {
+    return {
+      name,
+      version: definition.version,
+      ok:
+        record.width === 9 &&
+        record.height === 9 &&
+        record.status === "playing" &&
+        Array.isArray(record.openedCells) &&
+        record.openedCells.length === 0 &&
+        Array.isArray(record.flaggedCells) &&
+        record.flaggedCells.length === 0 &&
+        Number(record.elapsedSeconds) === 0,
+      result: {
+        width: record.width,
+        height: record.height,
+        status: record.status,
+        opened: Array.isArray(record.openedCells) ? record.openedCells.length : -1,
+        flags: Array.isArray(record.flaggedCells) ? record.flaggedCells.length : -1,
+        elapsedSeconds: Number(record.elapsedSeconds),
+      },
     };
   }
   if (name === "minesweeper.outcome") {

@@ -12,6 +12,7 @@ test("oracle SDK advertises a versioned registry", () => {
       "chess.legalMoves",
       "minesweeper.flags",
       "minesweeper.outcome",
+      "minesweeper.resetState",
       "minesweeper.timer",
       "minesweeper.floodFill",
       "minesweeper.hasOpenedMine",

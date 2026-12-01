@@ -13,7 +13,14 @@ const API = process.env.CIE_API ?? "http://127.0.0.1:4317";
 const RUNS = Number(process.env.SHADOW_RUNS ?? 10);
 const STAGE = process.env.SHADOW_STAGE ?? "1";
 const HAS_MINES =
-  STAGE === "2" || STAGE === "2a" || STAGE === "2b" || STAGE === "2c" || STAGE === "3a" || STAGE === "3b" || STAGE === "3c" || STAGE === "3c";
+  STAGE === "2" ||
+  STAGE === "2a" ||
+  STAGE === "2b" ||
+  STAGE === "2c" ||
+  STAGE === "3a" ||
+  STAGE === "3b" ||
+  STAGE === "3c" ||
+  STAGE === "3c1";
 const STAMP = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
 const BASE = path.join(os.homedir(), "Desktop", "BAD", `build-stage${STAGE}-${STAMP}`);
 const TEMPLATE = path.join(
@@ -137,7 +144,19 @@ const SPEC = {
         when: HAS_MINES ? [{ do: "click", ref: "Cell" }] : [],
         then: [],
         to: [],
-        oracle: { name: STAGE === "2b" || STAGE === "2c" || STAGE === "3a" || STAGE === "3b" || STAGE === "3c" ? "minesweeper.floodFill" : HAS_MINES ? "minesweeper.safeFirstClick" : "minesweeper.probeShape" },
+        oracle: {
+          name:
+            STAGE === "2b" ||
+            STAGE === "2c" ||
+            STAGE === "3a" ||
+            STAGE === "3b" ||
+            STAGE === "3c" ||
+            STAGE === "3c1"
+              ? "minesweeper.floodFill"
+              : HAS_MINES
+                ? "minesweeper.safeFirstClick"
+                : "minesweeper.probeShape",
+        },
         provenance: "derived",
       },
       ...(STAGE === "3b"
