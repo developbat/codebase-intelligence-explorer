@@ -12,7 +12,7 @@ const exec = promisify(execFile);
 const API = process.env.CIE_API ?? "http://127.0.0.1:4317";
 const RUNS = Number(process.env.SHADOW_RUNS ?? 10);
 const STAGE = process.env.SHADOW_STAGE ?? "1";
-const HAS_MINES = STAGE === "2" || STAGE === "2a";
+const HAS_MINES = STAGE === "2" || STAGE === "2a" || STAGE === "2b";
 const STAMP = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
 const BASE = path.join(os.homedir(), "Desktop", "BAD", `build-stage${STAGE}-${STAMP}`);
 const TEMPLATE = path.join(
@@ -50,15 +50,15 @@ const GOAL = STAGE === "2b"
     ].join("\n");
 
 const COVERS = [
-  ...Array.from({ length: 6 }, (_, index) => `task-${index + 1}`),
-  ...Array.from({ length: 6 }, (_, index) =>
+  ...Array.from({ length: 12 }, (_, index) => `task-${index + 1}`),
+  ...Array.from({ length: 12 }, (_, index) =>
     [1, 2, 3].flatMap((atom) => [
       `task-${index + 1}-a${atom}`,
       `task-${index + 1}-g${atom}`,
     ]),
   ).flat(),
-  ...Array.from({ length: 8 }, (_, index) => `task-cov-${index + 1}`),
-  ...Array.from({ length: 8 }, (_, index) =>
+  ...Array.from({ length: 12 }, (_, index) => `task-cov-${index + 1}`),
+  ...Array.from({ length: 12 }, (_, index) =>
     [1, 2, 3].flatMap((atom) => [
       `task-cov-${index + 1}-a${atom}`,
       `task-cov-${index + 1}-g${atom}`,

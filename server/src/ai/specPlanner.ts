@@ -131,7 +131,7 @@ function behavior(value: unknown, index: number): SpecBehavior | undefined {
             .map((item) => item.trim().slice(0, 80))
             .filter(Boolean),
         ),
-      ].slice(0, 80)
+      ].slice(0, 500)
     : undefined;
   const relationList = (value: unknown): SpecRelation[] =>
     Array.isArray(value)
