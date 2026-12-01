@@ -2169,7 +2169,7 @@ export function specCoverageCompletesTask(
     task.buildSession === true &&
     result.specCoverage?.complete === true &&
     result.stoppedReason === "finished" &&
-    result.changedFiles.length > 0
+    (result.changedFiles.length > 0 || task.preserveStage === true)
   );
 }
 

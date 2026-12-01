@@ -47,6 +47,8 @@ export interface ProjectTask {
   stepBudget?: number;
   /** One agent session covers all checklist items instead of one task per item. */
   buildSession?: boolean;
+  /** Preserve/regression stage: no file change is expected when the spec passes. */
+  preserveStage?: boolean;
   /** Small existing-project change: one patch session, no planner/review. */
   patch?: boolean;
   /** Compact failure evidence carried into a retry. */

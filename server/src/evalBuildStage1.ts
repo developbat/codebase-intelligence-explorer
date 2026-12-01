@@ -288,6 +288,61 @@ async function runOnce(run: number): Promise<RunResult> {
   );
   const analysis = await postJson(`${API}/api/analyze`, { path: root });
   if (!analysis?.id) throw new Error("analyze returned no project id");
+  if (STAGE === "2c") {
+    const at = new Date().toISOString();
+    const queue = {
+      version: 1,
+      projectId: analysis.id,
+      goal: GOAL,
+      status: "idle",
+      createdAt: at,
+      updatedAt: at,
+      notesPath: ".cie/agent/context.md",
+      planPath: ".cie/agent/TASKS.md",
+      contextPath: ".cie/agent/context.md",
+      digestPath: ".cie/agent/context-digest.md",
+      spec: SPEC.spec,
+      specBinding: SPEC.binding,
+      tasks: [
+        {
+          id: "task-1",
+          title: "Preserve Minesweeper stage 1 + 2a + 2b",
+          detail:
+            "This is a preserve/regression stage. Do not add features. Run the existing deterministic verification and finish. Acceptance is fixed: all existing spec behaviors pass and the visible game is unchanged.",
+          acceptance:
+            "All existing spec behaviors pass. 81 cells, 10 mines, safe first click, flood fill and neighbor numbers are unchanged. No new feature is required.",
+          status: "pending",
+          effort: "standard",
+          role: "main",
+          action: "update",
+          surface: "ui",
+          readOnly: false,
+          verificationOnly: false,
+          microEdit: false,
+          buildSession: true,
+          preserveStage: true,
+          checklist: [
+            {
+              id: "task-1",
+              title: "Preserve stage 1 + 2a + 2b",
+              acceptance:
+                "All existing spec behaviors pass and no visible behavior changes.",
+            },
+          ],
+          stepBudget: 24,
+          dependsOn: [],
+          attempts: 0,
+          changedFiles: [],
+          commands: [],
+          tokenBudget: 160000,
+          costBudgetUsd: 0.12,
+          createdAt: at,
+          updatedAt: at,
+        },
+      ],
+    };
+    await writeFile(path.join(root, ".cie", "agent", "tasks.json"), JSON.stringify(queue, null, 2));
+  }
   const base = {
     instruction: GOAL,
     workspaceMode: "build",
