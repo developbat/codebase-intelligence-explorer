@@ -709,6 +709,7 @@ async function runOnce(run: number): Promise<RunResult> {
                   maxDeletedLines: 10,
                   maxFiles: 2,
                   allowNewFiles: false,
+                  allowedTouchPoints: ["openCell", "render", "buildBoard", "__cieProbe"],
                 },
               }
             : {}),

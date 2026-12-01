@@ -57,6 +57,7 @@ export interface ProjectTask {
     maxDeletedLines?: number;
     maxFiles?: number;
     allowNewFiles?: boolean;
+    allowedTouchPoints?: string[];
   };
   /** Small existing-project change: one patch session, no planner/review. */
   patch?: boolean;

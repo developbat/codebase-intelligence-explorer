@@ -4275,6 +4275,7 @@ export async function runAgentTask(
       maxDeletedLines?: number;
       maxFiles?: number;
       allowNewFiles?: boolean;
+      allowedTouchPoints?: string[];
     };
     startingUsage?: AiTokenUsage;
     intent?: IntentAnalysis;
@@ -5053,7 +5054,9 @@ export async function runAgentTask(
           ", ",
         )}) and new files are ${options.changeContract.allowNewFiles === true ? "allowed" : "disabled"}. Use replace_in_file with an exact find block from the current file. Frozen symbols: ${options.changeContract.frozenSymbols.join(
           ", ",
-        )}. Do not rewrite board, state or mine placement; add only the smallest missing behavior. If the needed change cannot be expressed as a patch, report a scope blocker instead of rewriting.`
+        )}. Allowed touch points: ${(options.changeContract.allowedTouchPoints ?? []).join(
+          ", ",
+        ) || "the smallest existing handler"}. Do not rewrite board, state or mine placement; add only the smallest missing behavior. If the needed change cannot be expressed as a patch, report a scope blocker instead of rewriting.`
       : "") +
     narrowEditSuffix +
     readOnlySuffix +
@@ -8380,7 +8383,9 @@ export async function runAgentTask(
             throw new Error(
               `Change contract: new file ${filePath} is not allowed. Extend ${options.changeContract.files.join(
                 ", ",
-              )} with replace_in_file. If a new file is truly required, report a scope blocker instead of creating it.`,
+              )} with replace_in_file. Allowed touch points: ${(options.changeContract.allowedTouchPoints ?? []).join(
+                ", ",
+              ) || "the smallest existing handler"}. If a new file is truly required, report a scope blocker instead of creating it.`,
             );
           }
         }
