@@ -700,6 +700,18 @@ async function runOnce(run: number): Promise<RunResult> {
           microEdit: false,
           buildSession: true,
           preserveStage: STAGE === "2c",
+          ...(STAGE === "3c1"
+            ? {
+                changeContract: {
+                  files: ["index.html", "app.js"],
+                  frozenSymbols: ["placeMines", "MINE_COUNT"],
+                  maxAddedLines: 60,
+                  maxDeletedLines: 10,
+                  maxFiles: 2,
+                  allowNewFiles: false,
+                },
+              }
+            : {}),
           checklist: [
             {
               id: "task-1",

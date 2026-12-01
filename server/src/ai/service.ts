@@ -145,6 +145,7 @@ import { verifySpec, verifySpecAll } from "./specVerify";
 import { checklistItemsNeedingLegacyCheck, specCoverage as buildSpecCoverage } from "./specCoverage";
 import { checklistItemsMissingFiles } from "./goalAtoms";
 import { oracleProbeInstruction } from "../oracles/probes";
+import { frozenHashes } from "./scopeShadow";
 import { AGENT_TOOL_GROUPS } from "../../../shared/intent";
 import { pickAlternateAgentModel } from "./agents";
 import { getPrompt, renderPrompt } from "./prompts";
@@ -4266,6 +4267,15 @@ export async function runAgentTask(
     maxOutputTokens?: number;
     /** Absolute wall-clock cap for one agent run (build stages). */
     maxDurationMs?: number;
+    /** Extend-only contract for staged games. */
+    changeContract?: {
+      files: string[];
+      frozenSymbols: string[];
+      maxAddedLines?: number;
+      maxDeletedLines?: number;
+      maxFiles?: number;
+      allowNewFiles?: boolean;
+    };
     startingUsage?: AiTokenUsage;
     intent?: IntentAnalysis;
     /** Show the local browser window while browser checks run. */
@@ -4332,6 +4342,17 @@ export async function runAgentTask(
   const ranCommands: string[] = [];
   const commandLimit = options.buildSession === true ? 12 : AGENT_MAX_COMMANDS;
   const runWallStarted = Date.now();
+  const contractBaseline = new Map<string, string>();
+  if (options.changeContract) {
+    for (const file of options.changeContract.files) {
+      const content = await fs.readFile(`${analysis.rootPath}/${file}`, "utf8").catch(() => "");
+      if (content) contractBaseline.set(file, content);
+    }
+  }
+  const contractHashes = frozenHashes(
+    Object.fromEntries(contractBaseline),
+    options.changeContract?.frozenSymbols ?? [],
+  );
   const failedCommands = new Map<string, number>();
   const logs: AiAgentLogEntry[] = [];
   let logCounter = 0;
@@ -8347,6 +8368,18 @@ export async function runAgentTask(
           );
         }
         if (isSecretAgentPath(filePath)) throw new Error("Writing environment, key or Git internals files is denied.");
+        if (options.changeContract && !filePath.startsWith(".cie/")) {
+          if (options.changeContract.files.includes(filePath)) {
+            throw new Error(
+              `Change contract: write_file is disabled for existing contract file ${filePath}. Use replace_in_file with a minimal extend-only patch.`,
+            );
+          }
+          if (options.changeContract.allowNewFiles !== true) {
+            throw new Error(
+              `Change contract: new file ${filePath} is not allowed. Extend the existing files only; open a scope challenge if a new file is truly required.`,
+            );
+          }
+        }
         const previous = await readSourceFile(analysis.rootPath, filePath).catch(() => null);
         const writeAllowed = await requirePermission(
           "write",
@@ -9115,6 +9148,41 @@ export async function runAgentTask(
           .map((item) => `- ${item.file}: ${item.output.slice(0, 500)}`)
           .join("\n")}`;
         log("warn", "Syntax diagnostics failed", syntaxFailures.map((item) => item.file).join(", "));
+      }
+    }
+    if (
+      ok &&
+      options.changeContract &&
+      contractBaseline.size > 0 &&
+      new Set([
+        "replace_in_file",
+        "replace_many",
+        "append_text",
+        "write_file",
+        "apply_mapped_changes",
+        "delete_file",
+      ]).has(step.action)
+    ) {
+      const current: Record<string, string> = {};
+      for (const file of contractBaseline.keys()) {
+        current[file] = await fs.readFile(`${analysis.rootPath}/${file}`, "utf8").catch(() => "");
+      }
+      const hashes = frozenHashes(current, options.changeContract.frozenSymbols);
+      const changed = options.changeContract.frozenSymbols.filter(
+        (symbol) => hashes[symbol] !== contractHashes[symbol],
+      );
+      if (changed.length > 0) {
+        for (const [file, content] of contractBaseline) {
+          await fs.writeFile(`${analysis.rootPath}/${file}`, content, "utf8").catch(() => undefined);
+          const index = changedFiles.indexOf(file);
+          if (index >= 0) changedFiles.splice(index, 1);
+        }
+        invalidateReadCaches([...contractBaseline.keys()]);
+        ok = false;
+        observation = `${observation}\n\nChange contract violation: frozen symbols changed (${changed.join(
+          ", ",
+        )}). The contract file(s) were restored to the baseline. Retry with a minimal extend-only patch; do not rewrite board/mine placement.`;
+        log("warn", "Change contract restored", changed.join(", "));
       }
     }
     const observationLimit =

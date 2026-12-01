@@ -4560,6 +4560,7 @@ ${collapsed.tasks[0].checklist
           ? "stop"
           : settings?.taskBudgetMode ?? "off",
         maxDurationMs: current.buildSession ? 6 * 60_000 : undefined,
+        changeContract: current.changeContract,
         maxOutputTokens: settings?.agentMaxOutputTokens ?? 16_000,
         startingUsage: current.tokenUsage,
         intent: options.intent,

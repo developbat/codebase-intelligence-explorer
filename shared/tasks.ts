@@ -49,6 +49,15 @@ export interface ProjectTask {
   buildSession?: boolean;
   /** Preserve/regression stage: no file change is expected when the spec passes. */
   preserveStage?: boolean;
+  /** Extend-only contract: frozen symbols are restored if an edit changes them. */
+  changeContract?: {
+    files: string[];
+    frozenSymbols: string[];
+    maxAddedLines?: number;
+    maxDeletedLines?: number;
+    maxFiles?: number;
+    allowNewFiles?: boolean;
+  };
   /** Small existing-project change: one patch session, no planner/review. */
   patch?: boolean;
   /** Compact failure evidence carried into a retry. */
