@@ -24,7 +24,7 @@ const MARKUP_EXTENSIONS = /\.(?:html?|vue|svelte|jsx|tsx|astro)$/i;
 const MAX_FILE_BYTES = 400_000;
 const MAX_FILES = 60;
 
-function specRefs(spec: Spec): string[] {
+export function specRefs(spec: Spec): string[] {
   const refs = new Set<string>();
   for (const behavior of spec.behaviors) {
     for (const relation of [...behavior.given, ...behaviorRelations(behavior)]) {
@@ -48,6 +48,31 @@ function countMatches(source: string, pattern: RegExp): Map<string, number> {
 
 function dataRefLocator(ref: string): string {
   return `[data-ref=${JSON.stringify(ref)}]`;
+}
+
+function refTokens(ref: string): string[] {
+  return ref
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function tokenHit(tokens: string[], names: string[]): boolean {
+  return tokens.some((token) => names.includes(token));
+}
+
+function readRefs(spec: Spec, read: "count" | "text"): Set<string> {
+  const refs = new Set<string>();
+  for (const behavior of spec.behaviors) {
+    for (const relation of behaviorRelations(behavior)) {
+      if (relation.left.read === read) refs.add(relation.left.ref);
+      if (relation.right && "read" in relation.right && relation.right.read === read) {
+        refs.add(relation.right.ref);
+      }
+    }
+  }
+  return refs;
 }
 
 /**
@@ -88,7 +113,28 @@ export async function bindSpecFromProject(
       tagCounts.set(name, (tagCounts.get(name) ?? 0) + 1);
     }
   }
-  const resolved: Record<string, { locator: string; cardinality: number }> = {};
+  let inputCount = 0;
+  let buttonCount = 0;
+  let headingCount = 0;
+  let headingTag: string | null = null;
+  let listItemCount = 0;
+  for (const file of files) {
+    const absolute = path.join(project.rootPath, file);
+    const source = await readFile(absolute, "utf8").catch(() => "");
+    if (!source || Buffer.byteLength(source) > MAX_FILE_BYTES) continue;
+    inputCount += (source.match(/<input\b/gi) ?? []).length;
+    buttonCount += (source.match(/<button\b/gi) ?? []).length;
+    for (const match of source.matchAll(/<(h[1-6])\b/gi)) {
+      headingCount += 1;
+      headingTag = (match[1] ?? "").toLowerCase();
+    }
+    listItemCount +=
+      (source.match(/<li\b/gi) ?? []).length +
+      (source.match(/createElement\(\s*["']li["']/gi) ?? []).length;
+  }
+  const countRefs = readRefs(spec, "count");
+  const textRefs = readRefs(spec, "text");
+  const resolved: Record<string, { locator: string; cardinality?: number }> = {};
   const unresolved: string[] = [];
   for (const ref of refs) {
     const dataRefCount = dataRefCounts.get(ref) ?? 0;
@@ -116,6 +162,39 @@ export async function bindSpecFromProject(
       evidence.push(`${ref} → ${tagName} (unique tag)`);
       continue;
     }
+    const tokens = refTokens(ref);
+    const cardinality = countRefs.has(ref) ? undefined : 1;
+    if (tokenHit(tokens, ["input", "field", "textbox", "textfield"]) && inputCount === 1) {
+      resolved[ref] = { locator: "input", ...(cardinality ? { cardinality } : {}) };
+      evidence.push(`${ref} → input (unique input)`);
+      continue;
+    }
+    if (tokenHit(tokens, ["button", "btn", "submit", "add"]) && buttonCount === 1) {
+      resolved[ref] = { locator: "button", cardinality: 1 };
+      evidence.push(`${ref} → button (unique button)`);
+      continue;
+    }
+    if (
+      tokenHit(tokens, ["heading", "title", "header", "h1", "h2", "h3"]) &&
+      headingCount === 1 &&
+      headingTag
+    ) {
+      resolved[ref] = { locator: headingTag, cardinality: 1 };
+      evidence.push(`${ref} → ${headingTag} (unique heading)`);
+      continue;
+    }
+    if (tokenHit(tokens, ["item", "todo", "entry", "li"]) && listItemCount >= 1) {
+      if (countRefs.has(ref) && !textRefs.has(ref)) {
+        resolved[ref] = { locator: "li" };
+        evidence.push(`${ref} → li (list count)`);
+        continue;
+      }
+      if (listItemCount === 1 || countRefs.has(ref)) {
+        resolved[ref] = { locator: "li", cardinality: 1 };
+        evidence.push(`${ref} → li (list item)`);
+        continue;
+      }
+    }
     unresolved.push(ref);
     evidence.push(
       `${ref} → unresolved (${
@@ -131,9 +210,10 @@ export async function bindSpecFromProject(
       })`,
     );
   }
-  if (unresolved.length > 0) {
-    // A partial binding would silently downgrade the missing refs to legacy
-    // checks, so keep the binding all-or-nothing.
+  // A partial binding still gates the resolved refs. Unresolved refs return a
+  // binding verdict, which the coverage gate treats as a test error and the
+  // legacy browser_check owns.
+  if (Object.keys(resolved).length === 0) {
     return { unresolved, evidence };
   }
   return {

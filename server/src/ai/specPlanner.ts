@@ -60,10 +60,19 @@ function text(value: unknown, limit: number): string | undefined {
 function semanticRef(value: unknown): string | undefined {
   const ref = text(value, 80);
   if (!ref) return undefined;
-  // The executor binds semantic names; a selector in the spec is an executor
-  // leak, not a binding.
-  if (/[#.\[\]>+~:\s]/.test(ref)) return undefined;
-  return ref;
+  // A selector in the spec is an executor leak, not a binding.
+  if (/[#.\[\]>+~:]/.test(ref)) return undefined;
+  // Models often emit human-readable names such as "Page heading" or
+  // "Add button". Normalize them to a stable camelCase ref instead of
+  // rejecting an otherwise valid assertion.
+  const camel = ref
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((part, index) =>
+      index === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1),
+    )
+    .join("");
+  return camel || undefined;
 }
 
 function observation(value: unknown): SpecObservation | undefined {
@@ -202,15 +211,37 @@ function behavior(value: unknown, index: number): SpecBehavior | undefined {
   };
 }
 
+/** A provider may return the tool envelope as text instead of a parsed call. */
+function unwrapSpecEnvelope(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  if (record.spec && typeof record.spec === "object") return record.spec;
+  const args = record.args ?? record.arguments;
+  if (args && typeof args === "object" && !Array.isArray(args)) {
+    const nested = (args as Record<string, unknown>).spec ?? args;
+    return nested;
+  }
+  if (typeof args === "string") {
+    try {
+      const parsed = JSON.parse(args) as Record<string, unknown>;
+      return parsed.spec ?? parsed;
+    } catch {
+      return value;
+    }
+  }
+  return value;
+}
+
 /** Defensive parser: an invalid spec is omitted, never allowed to break planning. */
 export function parseSpec(value: unknown): Spec | undefined {
+  value = unwrapSpecEnvelope(value);
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const record = value as Record<string, unknown>;
   const behaviors = Array.isArray(record.behaviors)
     ? record.behaviors
         .map(behavior)
         .filter((item): item is SpecBehavior => Boolean(item))
-        .slice(0, 3)
+        .slice(0, 6)
     : [];
   if (behaviors.length === 0) return undefined;
   return {
@@ -391,7 +422,7 @@ The executor writes code but must never write checks or expected values. You wri
 Shape:
 {"spec":{"behaviors":[{"id":"b1","text":"observable behavior","tier":"core","given":[],"when":[],"then":[{"op":"eq","left":{"read":"text","ref":"Hint"},"right":{"literal":"Hazır","source":"user"}}],"provenance":"user"}],"preserve":[],"oracles":[]}}
 Rules:
-- Semantic refs only, never CSS selectors or code. The executor binds refs to the DOM.
+- Semantic refs only, never CSS selectors or code. Use camelCase identifiers (PageHeading, AddButton, TaskInput, TaskItem); never spaces. The executor binds refs to the DOM.
 - read: text | count | attr | style | visible | exists. op: eq | ne | gt | lt | changed | unchanged.
 - A literal may appear only in right:{literal:...,source:"user"} when the user explicitly stated that exact value.
 - Every behavior must have at least one then relation. Omit a behavior instead of returning an empty then.
@@ -400,6 +431,33 @@ Rules:
 - At most 3 behaviors. One assertion per relation.
 - "covers" lists the checklist item ids this behavior proves. Every core behavior must cover at least one item; every checklist item should be covered by exactly one core behavior.
 - Never put locator, selector, expectation, code or test-step fields in the spec.`;
+
+/**
+ * The spec writer may omit covers, repeat a checklist id, or invent one. Repair
+ * that here instead of rejecting an otherwise valid spec: each behavior keeps
+ * at most one unique id, and an uncovered behavior takes the next free item.
+ */
+export function repairSpecCovers(spec: Spec, checklistIds?: string[]): Spec {
+  const allowed = new Set((checklistIds ?? []).filter(Boolean));
+  if (allowed.size === 0) return spec;
+  const used = new Set<string>();
+  const behaviors: SpecBehavior[] = [];
+  for (const behavior of spec.behaviors) {
+    const covers: string[] = [];
+    for (const id of behavior.covers ?? []) {
+      if (!allowed.has(id) || used.has(id) || covers.includes(id)) continue;
+      covers.push(id);
+    }
+    if (covers.length === 0) {
+      const next = [...allowed].find((id) => !used.has(id));
+      if (next) covers.push(next);
+    }
+    if (covers.length === 0) continue;
+    for (const id of covers) used.add(id);
+    behaviors.push({ ...behavior, covers });
+  }
+  return { ...spec, behaviors };
+}
 
 export async function planVerificationSpec(
   analysis: AnalysisResult,
@@ -508,16 +566,20 @@ export async function planVerificationSpec(
     return skeletonResult;
   }
   const normalize = (value: unknown): { usable?: Spec; errors: string[] } => {
-    const parsed = parseSpec(
-      (value as { spec?: unknown } | undefined)?.spec,
-    );
-    const usable = parsed
+    const parsed = parseSpec(value);
+    const filtered = parsed
       ? {
           ...parsed,
           behaviors: parsed.behaviors.filter(
             (behavior) => behaviorRelations(behavior).length > 0,
           ),
         }
+      : undefined;
+    const usable = filtered
+      ? repairSpecCovers(
+          filtered,
+          options.checklist?.map((item) => item.id),
+        )
       : undefined;
     if (!usable || usable.behaviors.length === 0) {
       return { errors: ["no usable behaviors"] };

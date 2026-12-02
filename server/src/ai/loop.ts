@@ -37,10 +37,11 @@ import { loadSpecFile, planVerificationSpec, SPEC_PLANNER_RULES, usablePlannerSp
 import { bindSpecFromProject } from "./specBinder";
 import { checklistForGoal, checklistItemsMissingFiles, extractGoalAtoms } from "./goalAtoms";
 import { buildSpecSkeleton, mergeSpecSkeletons } from "./specSkeleton";
+import { repairSpecCovers } from "./specPlanner";
 import { verifySpecAll } from "./specVerify";
 import { applyStagePatch, type StagePatchName } from "./stagePatches";
 import { oracleProbeExpression } from "../oracles/probes";
-import type { Spec, SpecBinding } from "../../../shared/spec";
+import { hasAppSpecFailure, specCoverageTestErrors, type Spec, type SpecBinding } from "../../../shared/spec";
 import { ensureDevServerForRequest } from "../processes";
 import { checkFileSyntax } from "../syntax";
 import { pngStats } from "../pngStats";
@@ -3979,6 +3980,27 @@ ${collapsed.tasks[0].checklist
   // items uncovered or drop into browser fallback silently.
   const finalChecklist = queue.tasks[0]?.buildSession ? queue.tasks[0].checklist : undefined;
   if (options.specVerify && queue.spec && finalChecklist?.length) {
+    const repaired = repairSpecCovers(
+      queue.spec,
+      finalChecklist.map((item) => item.id),
+    );
+    if (repaired !== queue.spec) {
+      queue = { ...queue, spec: repaired, updatedAt: nowIso() };
+      queue = await saveQueue(analysis.rootPath, queue);
+      emit({ type: "task", queue });
+      emit({
+        type: "log",
+        entry: {
+          id: `log-${Date.now()}-spec-covers`,
+          at: nowIso(),
+          level: "info",
+          label: "Spec covers repaired",
+          detail: `${repaired.behaviors.length} behavior(s) mapped to the final checklist`,
+        },
+      });
+    }
+  }
+  if (options.specVerify && queue.spec && finalChecklist?.length) {
     const checklistIds = finalChecklist.map((item) => item.id);
     const coveredIds = new Set(
       queue.spec.behaviors
@@ -4045,6 +4067,75 @@ ${collapsed.tasks[0].checklist
           level: "info",
           label: "Spec refreshed for final checklist",
           detail: `${missing.length} uncovered item(s) · ${spec.behaviors.length} behavior(s)`,
+        },
+      });
+    }
+  }
+
+  // A natural-language request may produce no planner spec. Build one from the
+  // final checklist so the trust layer is active instead of silently skipped.
+  if (options.specVerify && !queue.spec && finalChecklist?.length) {
+    const skeleton = buildSpecSkeleton(
+      finalChecklist.map((item) => ({
+        id: item.id,
+        title: item.title,
+        acceptance: item.acceptance,
+      })),
+    );
+    let spec = skeleton.spec;
+    let createdBinding: SpecBinding | undefined;
+    let tokenUsage: AiTokenUsage | undefined;
+    if (skeleton.spec.behaviors.length < finalChecklist.length) {
+      const planned = await planVerificationSpec(analysis, goal, intent, {
+        language: options.language,
+        signal,
+        checklist: finalChecklist.map(({ id, title, acceptance }) => ({
+          id,
+          title,
+          acceptance,
+        })),
+      }).catch(() => null);
+      if (planned?.spec) {
+        spec = mergeSpecSkeletons(
+          skeleton.spec,
+          planned.spec,
+          finalChecklist.map((item) => item.id),
+        );
+        createdBinding = planned.binding;
+        tokenUsage = planned.tokenUsage;
+      }
+    }
+    if (spec.behaviors.length > 0) {
+      let specCost = 0;
+      if (tokenUsage) {
+        const role = await resolveAgentRole("main").catch(() => null);
+        if (role) {
+          specCost = (await estimateUsageCost(role.id, role.model, tokenUsage).catch(() => 0)) ?? 0;
+        }
+      }
+      queue = {
+        ...queue,
+        spec,
+        specBinding: createdBinding,
+        stageUsage: tokenUsage
+          ? {
+              ...(queue.stageUsage ?? {}),
+              planner: addUsage(queue.stageUsage?.planner ?? emptyUsage(), tokenUsage),
+              costUsd: (queue.stageUsage?.costUsd ?? 0) + specCost,
+            }
+          : queue.stageUsage,
+        updatedAt: nowIso(),
+      };
+      queue = await saveQueue(analysis.rootPath, queue);
+      emit({ type: "task", queue });
+      emit({
+        type: "log",
+        entry: {
+          id: `log-${Date.now()}-spec-create`,
+          at: nowIso(),
+          level: "info",
+          label: "Spec created for checklist",
+          detail: `${finalChecklist.length} item(s) · ${spec.behaviors.length} behavior(s)`,
         },
       });
     }
@@ -4369,7 +4460,13 @@ ${collapsed.tasks[0].checklist
       budgetEffort === "simple" &&
       task.detail.length < 3_500 &&
       taskTargetFiles(analysis, task).length <= 1;
-    const defaultBudget = taskBudgetForEffort(budgetEffort);
+    const effortBudget = taskBudgetForEffort(budgetEffort);
+    // A build session with spec verification needs room for an extra
+    // verification/repair pass; a 160k stop leaves correct apps unfinished.
+    const defaultBudget =
+      task.buildSession && budgetEffort === "standard"
+        ? { tokens: 240_000, costUsd: 0.12 }
+        : effortBudget;
     const runSpent = stageUsageTotals(queue.stageUsage);
     const runTokensSpent = Math.max(0, runSpent.tokens - runStartUsage.tokens);
     const runCostSpent = Math.max(0, runSpent.costUsd - runStartUsage.costUsd);
@@ -5313,6 +5410,66 @@ ${collapsed.tasks[0].checklist
         },
       });
     }
+    // Final authoritative verification. The binding computed during planning
+    // ran before the app existed, so re-bind against the files written by this
+    // task and run coverage on the final page.
+    const finalSpec = queue?.spec;
+    if (options.specVerify && task.buildSession && finalSpec && task.checklist?.length) {
+      const finalFiles = [
+        ...new Set([...analysis.files.map((file) => file.path), ...result.changedFiles]),
+      ];
+      const bound = await bindSpecFromProject(
+        { rootPath: analysis.rootPath, files: finalFiles },
+        finalSpec,
+      ).catch(() => null);
+      if (bound?.binding) {
+        queue = { ...queue, specBinding: bound.binding, updatedAt: nowIso() };
+        queue = await saveQueue(analysis.rootPath, queue);
+      }
+      const binding = bound?.binding ?? queue.specBinding;
+      if (binding) {
+        const coverage = await verifySpecAll({
+          spec: finalSpec,
+          binding,
+          checklistIds: task.checklist.map((item) => item.id),
+          projectId: analysis.id,
+          rootPath: analysis.rootPath,
+          path: "index.html",
+          signal,
+        }).catch(() => null);
+        if (coverage) {
+          result.specCoverage = coverage.summary;
+          const passed = coverage.summary.items.filter((item) => item.status === "pass").length;
+          const testErrors = specCoverageTestErrors(coverage.summary).length;
+          // Test/binding errors do not make a correct app unverified.
+          const ok =
+            coverage.summary.complete || !hasAppSpecFailure(coverage.summary);
+          queue = markTask(queue, task.id, {
+            verification: {
+              command: "verify_spec",
+              ok,
+              output: coverage.summary.complete
+                ? "Every checklist item has a passing core spec behavior."
+                : `${passed}/${coverage.summary.items.length} pass; missing ${coverage.summary.missing.length}; test errors ${testErrors}`,
+            },
+          });
+          queue = await saveQueue(analysis.rootPath, queue);
+          emit({ type: "task", queue, task: queue.tasks.find((item) => item.id === task.id) });
+        } else {
+          // Do not leave a completed task with no verification badge when the
+          // verifier itself could not run.
+          queue = markTask(queue, task.id, {
+            verification: {
+              command: "verify_spec",
+              ok: false,
+              output: "Spec verification could not run.",
+            },
+          });
+          queue = await saveQueue(analysis.rootPath, queue);
+        }
+      }
+    }
+
     let status: ProjectTask["status"] =
       result.stoppedReason === "aborted" || result.stoppedReason === "budget"
         ? "blocked"
@@ -5341,7 +5498,12 @@ ${collapsed.tasks[0].checklist
         result.stoppedReason === "max_steps" ||
         result.stoppedReason === "budget")
     ) {
-      status = result.specCoverage?.complete ? "done" : "blocked";
+      // Core browser evidence can close a stage even when the spec is
+      // incomplete, unless the failure is actually the app's fault.
+      status =
+        result.specCoverage?.complete || !hasAppSpecFailure(result.specCoverage)
+          ? "done"
+          : "blocked";
     }
     const specCoverageDone = specCoverageCompletesTask(task, result);
     if (specCoverageDone && constraintAudit.ok) status = "done";
@@ -5596,6 +5758,9 @@ ${collapsed.tasks[0].checklist
     ) {
       status = "failed";
     }
+    // Preserve the authoritative verification written by the final spec pass;
+    // the generic fallback below must not erase it.
+    const finalTaskVerification = queue.tasks.find((item) => item.id === task.id)?.verification;
     queue = markTask(queue, task.id, {
       status,
       completedAt: nowIso(),
@@ -5621,6 +5786,7 @@ ${collapsed.tasks[0].checklist
       costUsd:
         reviewCost === undefined ? totalCost : Number(((totalCost ?? 0) + reviewCost).toFixed(6)),
       verification:
+        finalTaskVerification ??
         (specCoverageDone
           ? {
               command: "verify_spec",

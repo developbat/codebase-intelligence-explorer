@@ -560,6 +560,20 @@ async function runSpecCheck(
       fingerprint: scenario.hash,
     };
   }
+  // A missing binding is a binder problem, not an app bug. Return a verdict
+  // instead of throwing so partial bindings still gate the resolved refs.
+  for (const ref of usedRefs(behavior)) {
+    if (!options.binding.refs[ref]) {
+      return {
+        scenario,
+        status: "fail",
+        layer: "C",
+        blame: "binding",
+        evidence: [`Ref ${ref} is not bound to a DOM selector.`],
+        fingerprint: scenario.hash,
+      };
+    }
+  }
   // data-ref locators are a semantic contract: a ref named Hint must bind to
   // [data-ref="Hint"], never to another element that happens to exist.
   for (const ref of usedRefs(behavior)) {

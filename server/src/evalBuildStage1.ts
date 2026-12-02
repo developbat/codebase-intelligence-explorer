@@ -842,7 +842,7 @@ async function runOnce(run: number): Promise<RunResult> {
     maxMinutes: 8,
     allowWrite: true,
     allowCommands: true,
-    specVerify: true,
+    ...(process.env.SHADOW_SPEC_DEFAULT === "1" ? {} : { specVerify: true }),
   };
   let text = await postStream(`${API}/api/projects/${analysis.id}/ai/loop/stream`, base);
   let events = parseEvents(text);

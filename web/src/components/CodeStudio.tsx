@@ -3311,6 +3311,7 @@ export function CodeStudio({
             maxMinutes: modeForRun === "build" ? 45 : 15,
             parallelTasks: modeForRun === "build" ? 2 : 1,
             workspaceMode: modeForRun,
+            specVerify: modeForRun === "build" && agentAllowWrite,
             retryFailed: runOptions.retryFailed === true,
             clarified: runOptions.skipClarify === true,
             confirmed: runOptions.confirmed === true,

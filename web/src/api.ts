@@ -1060,6 +1060,7 @@ export const api = {
         confirmed?: boolean;
         intent?: IntentAnalysis;
         workspaceMode?: "ask" | "plan" | "build" | "research";
+        specVerify?: boolean;
         tokenBudget?: number;
         costBudgetUsd?: number;
         history?: { role: "user" | "assistant"; content: string }[];

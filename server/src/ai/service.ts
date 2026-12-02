@@ -139,9 +139,16 @@ import type {
   IntentContext,
   IntentHistory,
 } from "../../../shared/intent";
-import type { Spec, SpecBinding, SpecCoverageSummary } from "../../../shared/spec";
+import {
+  hasAppSpecFailure,
+  specCoverageTestErrors,
+  type Spec,
+  type SpecBinding,
+  type SpecCoverageSummary,
+} from "../../../shared/spec";
 import { compactSpec } from "./specPlanner";
 import { verifySpec, verifySpecAll } from "./specVerify";
+import { bindSpecFromProject, specRefs } from "./specBinder";
 import { checklistItemsNeedingLegacyCheck, specCoverage as buildSpecCoverage } from "./specCoverage";
 import { checklistItemsMissingFiles } from "./goalAtoms";
 import { oracleProbeInstruction } from "../oracles/probes";
@@ -5278,6 +5285,7 @@ export async function runAgentTask(
   let specCoverage: SpecCoverageSummary | undefined;
   let specCoverageVersion = -1;
   let coverageNudges = 0;
+  let specTestErrorLogged = false;
   let writeVersion = 0;
   const browserAssertionFailureCounts = new Map<string, number>();
   const BROWSER_REPAIR_BLOCKED_ACTIONS = new Set([
@@ -6633,22 +6641,42 @@ export async function runAgentTask(
         !readOnlyMode &&
         uiRequested &&
         options.spec &&
-        options.specBinding &&
         options.checklist &&
         options.checklist.length > 0 &&
         (specCoverageVersion !== writeVersion ||
           specHasOracle ||
           specCoverage?.oracleFailed === true)
       ) {
-        const coverage = await verifySpecAll({
-          spec: options.spec,
-          binding: options.specBinding,
-          checklistIds: options.checklist.map((item) => item.id),
-          projectId: analysis.id,
-          rootPath: analysis.rootPath,
-          path: "index.html",
-          signal,
-        }).catch(() => null);
+        // The binding may have been computed before the code existed. Re-bind
+        // against the files written so far so new DOM elements are visible.
+        let coverageBinding = options.specBinding;
+        const unbound = specRefs(options.spec).filter(
+          (ref) => !coverageBinding?.refs?.[ref],
+        );
+        if (unbound.length > 0) {
+          const files = [
+            ...new Set([
+              ...analysis.files.map((file) => file.path),
+              ...changedFiles,
+            ]),
+          ];
+          const bound = await bindSpecFromProject(
+            { rootPath: analysis.rootPath, files },
+            options.spec,
+          ).catch(() => null);
+          if (bound?.binding) coverageBinding = bound.binding;
+        }
+        const coverage = coverageBinding
+          ? await verifySpecAll({
+              spec: options.spec,
+              binding: coverageBinding,
+              checklistIds: options.checklist.map((item) => item.id),
+              projectId: analysis.id,
+              rootPath: analysis.rootPath,
+              path: "index.html",
+              signal,
+            }).catch(() => null)
+          : null;
         if (coverage) {
           specCoverage = coverage.summary;
           specCoverageVersion = writeVersion;
@@ -6659,15 +6687,35 @@ export async function runAgentTask(
           );
         }
       }
+      const specTestErrors = specCoverageTestErrors(specCoverage);
+      if (specTestErrors.length > 0 && !specTestErrorLogged) {
+        specTestErrorLogged = true;
+        log(
+          "warn",
+          "Spec test error",
+          specTestErrors
+            .map(
+              (item) =>
+                `${item.id}: ${item.status} (${item.blame ?? "unknown"})${
+                  item.reason ? ` — ${item.reason.slice(0, 180)}` : ""
+                }`,
+            )
+            .join("; "),
+        );
+      }
       if (
         !readOnlyMode &&
         specCoverage &&
-        (specCoverage.failed.length > 0 || specCoverage.observed.length > 0) &&
+        hasAppSpecFailure(specCoverage) &&
         coverageNudges < 2
       ) {
         coverageNudges += 1;
         const details = specCoverage.items
-          .filter((item) => item.status === "fail" || item.status === "observed")
+          .filter(
+            (item) =>
+              (item.status === "fail" || item.status === "observed") &&
+              (item.blame === "app" || !item.blame),
+          )
           .map(
             (item) =>
               `${item.id}: ${item.status}${item.blame ? ` (${item.blame})` : ""}${

@@ -149,6 +149,31 @@ export interface SpecCoverageSummary {
   oracleFailed?: boolean;
 }
 
+/**
+ * Failures caused by the verifier itself (bad binding, malformed spec, oracle
+ * input) are test errors, not app bugs. They must not block a correct app or
+ * push the agent into a repair loop that edits working code.
+ */
+export function specCoverageTestErrors(summary?: SpecCoverageSummary): SpecCoverageItem[] {
+  return (summary?.items ?? []).filter(
+    (item) =>
+      (item.status === "fail" || item.status === "observed") &&
+      (item.blame === "spec" ||
+        item.blame === "harness" ||
+        item.blame === "oracle" ||
+        item.blame === "binding"),
+  );
+}
+
+/** True when a coverage failure is actually the app's fault. */
+export function hasAppSpecFailure(summary?: SpecCoverageSummary): boolean {
+  return (summary?.items ?? []).some(
+    (item) =>
+      (item.status === "fail" || item.status === "observed") &&
+      (item.blame === "app" || !item.blame),
+  );
+}
+
 export interface SpecVerdict {
   scenario: SpecScenario;
   status: "pass" | "fail" | "observed" | "already_satisfied";

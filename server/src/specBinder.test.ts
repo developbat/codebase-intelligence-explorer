@@ -65,7 +65,7 @@ test("the binder prefers the data-ref contract and unique ids", async () => {
   }
 });
 
-test("the binder stays all-or-nothing when a ref is ambiguous", async () => {
+test("the binder keeps resolved refs when another ref is ambiguous", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "spec-binder-"));
   try {
     await writeFile(
@@ -76,7 +76,9 @@ test("the binder stays all-or-nothing when a ref is ambiguous", async () => {
       { rootPath: root, files: ["index.html"] },
       spec(),
     );
-    assert.equal(result.binding, undefined);
+    // Ambiguous refs stay unresolved, but a unique ref is still gated.
+    assert.deepEqual(result.binding?.refs.Title, { locator: "#Title", cardinality: 1 });
+    assert.equal(result.binding?.refs.Hint, undefined);
     assert.deepEqual(result.unresolved, ["Hint"]);
     assert.match(result.evidence.join("\n"), /duplicate data-ref/);
   } finally {
