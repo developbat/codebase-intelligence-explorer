@@ -134,7 +134,7 @@ export async function bindSpecFromProject(
   }
   const countRefs = readRefs(spec, "count");
   const textRefs = readRefs(spec, "text");
-  const resolved: Record<string, { locator: string; cardinality?: number }> = {};
+  const resolved: Record<string, { locator: string; cardinality?: number; optional?: boolean }> = {};
   const unresolved: string[] = [];
   for (const ref of refs) {
     const dataRefCount = dataRefCounts.get(ref) ?? 0;
@@ -184,14 +184,14 @@ export async function bindSpecFromProject(
       continue;
     }
     if (tokenHit(tokens, ["item", "todo", "entry", "li"]) && listItemCount >= 1) {
-      if (countRefs.has(ref) && !textRefs.has(ref)) {
-        resolved[ref] = { locator: "li" };
-        evidence.push(`${ref} → li (list count)`);
+      if (countRefs.has(ref)) {
+        resolved[ref] = { locator: "li", optional: true };
+        evidence.push(`${ref} → li (dynamic list item)`);
         continue;
       }
-      if (listItemCount === 1 || countRefs.has(ref)) {
+      if (listItemCount === 1 && textRefs.has(ref)) {
         resolved[ref] = { locator: "li", cardinality: 1 };
-        evidence.push(`${ref} → li (list item)`);
+        evidence.push(`${ref} → li (unique item)`);
         continue;
       }
     }

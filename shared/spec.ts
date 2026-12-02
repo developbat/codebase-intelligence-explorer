@@ -105,6 +105,8 @@ export interface SpecBindingRef {
   locator: string;
   /** Expected element count; when omitted the verifier requires > 0. */
   cardinality?: number;
+  /** A dynamic ref (for example a list item) may legitimately be empty. */
+  optional?: boolean;
 }
 
 export interface SpecBinding {

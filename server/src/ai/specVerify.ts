@@ -212,6 +212,7 @@ function l1Script(binding: SpecBinding, refs: string[]): string {
     ref,
     locator: binding.refs[ref]?.locator ?? "",
     cardinality: binding.refs[ref]?.cardinality,
+    optional: binding.refs[ref]?.optional === true,
   }));
   return `(() => {
     const items = ${JSON.stringify(items)};
@@ -219,6 +220,7 @@ function l1Script(binding: SpecBinding, refs: string[]): string {
       if (!item.locator) return "FAIL:binding:" + item.ref + " has no locator";
       const count = document.querySelectorAll(item.locator).length;
       const expected = item.cardinality;
+      if (item.optional && count === 0) continue;
       if (expected === undefined ? count === 0 : count !== expected) {
         return "FAIL:binding:" + item.ref + " expected " + (expected === undefined ? ">0" : expected) + " got " + count;
       }
