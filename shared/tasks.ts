@@ -50,7 +50,7 @@ export interface ProjectTask {
   /** Preserve/regression stage: no file change is expected when the spec passes. */
   preserveStage?: boolean;
   /** Deterministic stage patch for small, well-defined transitions. */
-  stagePatch?: "minesweeper-timer" | "minesweeper-loss" | "minesweeper-reset" | "minesweeper-win";
+  stagePatch?: "minesweeper-flags" | "minesweeper-timer" | "minesweeper-loss" | "minesweeper-reset" | "minesweeper-win";
   /** Extend-only contract: frozen symbols are restored if an edit changes them. */
   changeContract?: {
     files: string[];

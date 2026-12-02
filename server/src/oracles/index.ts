@@ -33,6 +33,11 @@ export const ORACLES: OracleDefinition[] = [
     description: "Fail when any opened cell contains a mine.",
   },
   {
+    name: "minesweeper.secondOpen",
+    version: 1,
+    description: "Fail when a click after the first does not open a safe cell.",
+  },
+  {
     name: "chess.hasLegalMove",
     version: 1,
     description: "Check that one move is legal for a square in a FEN position.",
@@ -176,6 +181,24 @@ export function runOracle(name: string, input: unknown): OracleRun {
   if (name === "minesweeper.hasOpenedMine") {
     const result = minesweeperIsWon(record as unknown as Parameters<typeof minesweeperIsWon>[0]);
     return { name, version: definition.version, ok: !result.openedMine, result };
+  }
+  if (name === "minesweeper.secondOpen") {
+    const last = cellPair(record.lastClick);
+    const opened = (Array.isArray(record.openedCells) ? record.openedCells : [])
+      .map(cellPair)
+      .filter((cell): cell is [number, number] => cell !== null);
+    const mines = (Array.isArray(record.mineCells) ? record.mineCells : [])
+      .map(cellPair)
+      .filter((cell): cell is [number, number] => cell !== null);
+    const mineKeys = new Set(mines.map((cell) => cell[0] + "," + cell[1]));
+    const lastKey = last ? last[0] + "," + last[1] : "";
+    const openedLast = opened.some((cell) => cell[0] + "," + cell[1] === lastKey);
+    return {
+      name,
+      version: definition.version,
+      ok: Boolean(last) && !mineKeys.has(lastKey) && openedLast,
+      result: { last, openedLast, opened: opened.length },
+    };
   }
   if (name === "minesweeper.probeShape") {
     const result = minesweeperIsWon(record as unknown as Parameters<typeof minesweeperIsWon>[0]);

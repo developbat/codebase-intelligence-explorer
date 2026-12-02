@@ -1,6 +1,6 @@
 #!/bin/bash
-# Cumulative Minesweeper chain: blank -> 1 -> 2a -> 2b -> 2c -> 3a -> timer -> loss -> reset -> win.
-# 3a is model-driven (flags/counter); timer/loss/reset/win are deterministic overlays.
+# Cumulative Minesweeper chain: blank -> 1 -> 2a -> 2b -> 2c -> flags -> timer -> loss -> reset -> win.
+# 1/2a/2b are model-driven (core game); flags/timer/loss/reset/win are deterministic overlays.
 # Usage: ./scripts/chain.sh <run-index>
 set -u
 RUN="${1:-1}"
@@ -43,8 +43,8 @@ sleep 1
 run_stage 2c "$P"
 P=$(proj_of "$OUT/2c.json")
 sleep 1
-run_stage 3a "$P"
-P=$(proj_of "$OUT/3a.json")
+run_patch flags "$P"
+P=$(proj_of "$OUT/patch-flags.json")
 sleep 1
 run_patch timer "$P"
 P=$(proj_of "$OUT/patch-timer.json")
@@ -59,7 +59,7 @@ run_patch win "$P"
 
 echo "=== [$RUN] SUMMARY"
 node -e "
-const files=['1','2a','2b','2c','3a','patch-timer','patch-loss','patch-reset','patch-win'];
+const files=['1','2a','2b','2c','patch-flags','patch-timer','patch-loss','patch-reset','patch-win'];
 const rows=files.map((f)=>{
   const r=require('$OUT/'+f+'.json');
   const x=r.results?r.results[0]:r.rows[0];

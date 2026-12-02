@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 export type StagePatchName =
+  | "minesweeper-flags"
   | "minesweeper-timer"
   | "minesweeper-loss"
   | "minesweeper-reset"
@@ -224,6 +225,85 @@ async function applyStageEndOverlay(
   };
 }
 
+const FLAGS_SCRIPT = `(function () {
+  "use strict";
+  var flags = Object.create(null);
+  function cellKey(cell) {
+    return cell.getAttribute("data-row") + "," + cell.getAttribute("data-col");
+  }
+  function cellFrom(target) {
+    return target && target.closest ? target.closest(".cell") : null;
+  }
+  function mineTotal() {
+    try {
+      var probe = window.__cieProbe;
+      var state = typeof probe === "function" ? probe() : probe;
+      return (state && Array.isArray(state.mineCells) ? state.mineCells.length : 0) || 10;
+    } catch (error) {
+      return 10;
+    }
+  }
+  function updateCounter() {
+    var count = Object.keys(flags).length;
+    var el = document.getElementById("mine-count");
+    if (!el) {
+      el = document.createElement("span");
+      el.id = "mine-count";
+      var hud = document.getElementById("hud") || document.body;
+      hud.appendChild(el);
+    }
+    el.textContent = String(Math.max(0, mineTotal() - count));
+  }
+  document.addEventListener("contextmenu", function (event) {
+    var cell = cellFrom(event.target);
+    if (!cell) return;
+    event.preventDefault();
+    if (cell.classList.contains("open") || cell.classList.contains("opened")) return;
+    var key = cellKey(cell);
+    if (flags[key]) {
+      delete flags[key];
+      cell.classList.remove("flag");
+    } else {
+      flags[key] = true;
+      cell.classList.add("flag");
+    }
+    updateCounter();
+  }, true);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", updateCounter);
+  } else {
+    updateCounter();
+  }
+})();
+`;
+
+async function applyFlagsPatch(rootPath: string): Promise<StagePatchResult> {
+  const htmlPath = path.join(rootPath, "index.html");
+  const html = await fs.readFile(htmlPath, "utf8").catch(() => "");
+  if (!html) return { ok: false, changedFiles: [], notes: "index.html not found" };
+  const scriptFiles = ["app.js", "game.js", "probe.js"];
+  const sources = await Promise.all(
+    scriptFiles.map((file) => fs.readFile(path.join(rootPath, file), "utf8").catch(() => "")),
+  );
+  const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map((match) => match[1] ?? "")
+    .join("\n");
+  const combined = [...sources, inline].join("\n");
+  const hasFlags = /contextmenu/i.test(combined) && /flag/i.test(combined);
+  if (hasFlags) {
+    return { ok: true, changedFiles: [], notes: "flag behavior already present" };
+  }
+  await fs.writeFile(path.join(rootPath, "stage-flags.js"), FLAGS_SCRIPT, "utf8");
+  const nextHtml = html.includes("stage-flags.js")
+    ? html
+    : html.replace(/<\/body>/i, '  <script defer src="stage-flags.js"></script>\n</body>');
+  if (nextHtml === html && !html.includes("stage-flags.js")) {
+    return { ok: false, changedFiles: [], notes: "could not inject the flags script" };
+  }
+  await fs.writeFile(htmlPath, nextHtml, "utf8");
+  return { ok: true, changedFiles: ["index.html", "stage-flags.js"], notes: "applied deterministic flags overlay" };
+}
+
 const TIMER_SCRIPT = `(function () {
   "use strict";
   function init() {
@@ -315,6 +395,7 @@ export async function applyStagePatch(
   rootPath: string,
   name: StagePatchName,
 ): Promise<StagePatchResult> {
+  if (name === "minesweeper-flags") return applyFlagsPatch(rootPath);
   if (name === "minesweeper-timer") return applyTimerPatch(rootPath);
   if (name === "minesweeper-loss") {
     return applyStageEndOverlay(rootPath, { loss: true });

@@ -346,6 +346,30 @@ function actionSteps(binding: SpecBinding, behavior: SpecBehavior): BrowserCheck
       });
       continue;
     }
+    if (action.do === "openSafeCell") {
+      const probe = binding.probe ?? PROBE_ADAPTER_EXPRESSION;
+      steps.push({
+        action: "eval",
+        value: `(() => {
+          const fn = (${probe});
+          const state = typeof fn === "function" ? fn() : fn;
+          const pair = (c) => Array.isArray(c) ? c : typeof c === "string" ? c.split(/[,;:]/).map(Number) : c && typeof c === "object" ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null;
+          const mines = new Set(((state && state.mineCells) || []).map(pair).filter(Boolean).map((c) => c[0] + "," + c[1]));
+          const opened = new Set(((state && state.openedCells) || []).map(pair).filter(Boolean).map((c) => c[0] + "," + c[1]));
+          const cells = [...document.querySelectorAll(".cell")];
+          for (const cell of cells) {
+            const key = cell.dataset.row + "," + cell.dataset.col;
+            if (mines.has(key) || opened.has(key)) continue;
+            window.__cieClicked = [Number(cell.dataset.row), Number(cell.dataset.col)];
+            cell.click();
+            return "OK";
+          }
+          return "FAIL:no unopened safe cell";
+        })()`,
+        expectText: "OK",
+      });
+      continue;
+    }
     if (action.do === "flagMine") {
       const probe = binding.probe ?? PROBE_ADAPTER_EXPRESSION;
       steps.push({

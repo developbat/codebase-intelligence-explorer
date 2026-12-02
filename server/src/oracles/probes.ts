@@ -69,6 +69,7 @@ export const PROBE_ADAPTER_EXPRESSION = `() => {
   }
   return Object.assign({}, base, {
     status: status,
+    lastClick: window.__cieClicked ?? null,
     openedCells: openedCells,
     flaggedCells: Array.isArray(base.flaggedCells) ? base.flaggedCells : flagged,
     remainingMines: typeof base.remainingMines === "number" ? base.remainingMines : remaining,
@@ -106,6 +107,12 @@ const CONTRACTS: Record<string, OracleProbeContract> = {
     shape:
       "{ width: number, height: number, mineCells: number[], openedCells: number[] }",
     instruction: `Add a hidden read-only global probe: ${PROBE_FUNCTION} returning { width, height, mineCells, openedCells }. mineCells and openedCells MUST be arrays, never counts: numeric indices (row * width + col) or [row, col] pairs are both accepted. Do not change the visible UI.`,
+  },
+  "minesweeper.secondOpen": {
+    expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,
+    shape:
+      "{ width: 9, height: 9, mineCells: number[], openedCells: number[], lastClick: [row, col] }",
+    instruction: `Add a hidden read-only global probe: ${PROBE_FUNCTION} returning { width, height, mineCells, openedCells }. The verifier clicks one safe cell after the first click and records it as lastClick; openedCells must then contain that cell. Do not change the visible UI.`,
   },
   "minesweeper.outcome": {
     expression: `() => { const probe = window.__cieProbe; return typeof probe === "function" ? probe() : probe; }`,

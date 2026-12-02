@@ -32,6 +32,7 @@ const BINDING: SpecBinding = {
     Cell: { locator: ".cell", cardinality: 81 },
     Reset: { locator: "#reset", cardinality: 1 },
     Timer: { locator: "#timer", cardinality: 1 },
+    MineCount: { locator: "#mine-count", cardinality: 1 },
   },
   probe: PROBE,
 };
@@ -93,6 +94,72 @@ const FLOOD_BEHAVIOR: Spec["behaviors"][number] = {
 };
 
 const STAGES: Record<string, StageConfig> = {
+  flags: {
+    name: "flags",
+    label: "3a flags",
+    patch: "minesweeper-flags",
+    goal:
+      "Minesweeper 3a: add only right-click flags and the mine counter. Right-click toggles a flag, opened cells cannot be flagged, and #mine-count shows 10 minus flags. Keep all existing behavior.",
+    acceptance:
+      "Sağ tık bayrağı açıp kaldırır, açılan hücreye bayrak konmaz, #mine-count 10 - bayrak gösterir ve mevcut board/mine/flood fill değişmez.",
+    spec: baseSpec(
+      [
+        COUNT_BEHAVIOR,
+        FLOOD_BEHAVIOR,
+        {
+          id: "flags",
+          text: "Right-click flags a mine and updates the counter",
+          tier: "core",
+          kind: "interaction",
+          covers: ["task-1"],
+          given: [],
+          when: [
+            { do: "click", ref: "Cell" },
+            { do: "flagMine", ref: "Cell" },
+          ],
+          then: [],
+          to: [
+            {
+              op: "eq",
+              left: { read: "text", ref: "MineCount" },
+              right: { literal: "9", source: "user" },
+            },
+          ],
+          oracle: { name: "minesweeper.flags" },
+          provenance: "derived",
+        },
+      ],
+      "flags",
+    ),
+    checker: async (root, url) => {
+      const flagMine =
+        "(() => { const p = window.__cieProbe(); const pair = (c) => Array.isArray(c) ? c : typeof c === 'string' ? c.split(/[,;:]/).map(Number) : c && typeof c === 'object' ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null; const mine = (p.mineCells || []).map(pair).filter(Boolean)[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return 'flag'; })()";
+      const result = await runBrowserCheck("stage-flags", root, {
+        url,
+        steps: [
+          { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },
+          { action: "eval", value: "(() => { document.querySelector('.cell').click(); return 'click'; })()", expectText: "click" },
+          { action: "eval", value: flagMine, expectText: "flag" },
+          { action: "eval", value: `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())` },
+          { action: "eval", value: "document.querySelector('#mine-count').textContent.trim()", expectText: "9" },
+          { action: "eval", value: flagMine, expectText: "flag" },
+          { action: "eval", value: `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())` },
+          { action: "eval", value: "document.querySelector('#mine-count').textContent.trim()", expectText: "10" },
+        ],
+      });
+      const first = result.steps[3]?.data;
+      const second = result.steps[6]?.data;
+      const firstProbe = typeof first === "string" ? JSON.parse(first) : first;
+      const secondProbe = typeof second === "string" ? JSON.parse(second) : second;
+      const firstOracle = runOracle("minesweeper.flags", firstProbe);
+      const secondOracle = runOracle("minesweeper.flags", secondProbe);
+      return {
+        ok: result.ok && result.consoleErrors.length === 0 && firstOracle.ok && secondOracle.ok,
+        summary: `${result.summary}\n${JSON.stringify(firstOracle.result)} / ${JSON.stringify(secondOracle.result)}`,
+        tokens: 0,
+      };
+    },
+  },
   timer: {
     name: "timer",
     label: "3b timer",

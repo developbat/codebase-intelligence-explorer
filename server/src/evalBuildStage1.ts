@@ -23,6 +23,13 @@ const HAS_MINES =
   STAGE === "3b" ||
   STAGE === "3c" ||
   STAGE === "3c1";
+const HAS_FLOOD =
+  STAGE === "2b" ||
+  STAGE === "2c" ||
+  STAGE === "3a" ||
+  STAGE === "3b" ||
+  STAGE === "3c" ||
+  STAGE === "3c1";
 const STAMP = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
 const BASE = path.join(
   os.homedir(),
@@ -78,6 +85,7 @@ const GOAL = STAGE === "3c"
   ? [
       "Minesweeper Aşama 2b: mevcut mayın ve güvenli ilk tıklamaya açma + flood fill ekle.",
       "İlk tıklanan hücrenin komşu mayını olmasın; zero bölge flood fill ile açılsın.",
+      "İlk tıklamadan sonra da her tıklama yeni bir güvenli hücre açsın; sonraki tıklamalar yok sayılmasın.",
       "Her açılan hücrenin komşu mayın sayısı doğru olsun; stage 2a davranışı korunsun.",
       "81 .cell ve gizli window.__cieProbe korunsun; probe width=9, height=9, mineCells, openedCells ve 9x9 adjacent sayı matrisini döndürsün.",
     ].join("\n")
@@ -168,6 +176,26 @@ const SPEC = {
         },
         provenance: "derived",
       },
+      ...(HAS_FLOOD
+        ? [
+            {
+              id: "b3",
+              text: "A second click opens another safe cell",
+              tier: "core" as const,
+              kind: "interaction" as const,
+              covers: COVERS,
+              given: [],
+              when: [
+                { do: "click" as const, ref: "Cell" },
+                { do: "openSafeCell" as const, ref: "Cell" },
+              ],
+              then: [],
+              to: [],
+              oracle: { name: "minesweeper.secondOpen" },
+              provenance: "derived" as const,
+            },
+          ]
+        : []),
       ...(STAGE === "3b"
         ? [
             {
@@ -587,11 +615,32 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
       };
     }
     if (STAGE === "2b" || STAGE === "2c") {
+      const secondClick = `(() => {
+        const p = (${PROBE_ADAPTER_EXPRESSION})();
+        const pair = (c) => Array.isArray(c) ? c : typeof c === "string" ? c.split(/[,;:]/).map(Number) : c && typeof c === "object" ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null;
+        const mines = new Set(((p && p.mineCells) || []).map(pair).filter(Boolean).map((c) => c[0] + "," + c[1]));
+        const opened = new Set(((p && p.openedCells) || []).map(pair).filter(Boolean).map((c) => c[0] + "," + c[1]));
+        const cells = [...document.querySelectorAll(".cell")];
+        for (const cell of cells) {
+          const key = cell.dataset.row + "," + cell.dataset.col;
+          if (mines.has(key) || opened.has(key)) continue;
+          window.__cieClicked = [Number(cell.dataset.row), Number(cell.dataset.col)];
+          cell.click();
+          return "OK";
+        }
+        return "FAIL";
+      })()`;
       const result = await runBrowserCheck("build-stage2b", root, {
         url: server.url,
         steps: [
           { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },
           { action: "click", selector: ".cell" },
+          {
+            action: "eval",
+            value:
+              `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())`,
+          },
+          { action: "eval", value: secondClick, expectText: "OK" },
           {
             action: "eval",
             value:
@@ -604,13 +653,15 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
           },
         ],
       });
-      const probeStep = result.steps[2];
-      const payload =
-        typeof probeStep?.data === "string" ? JSON.parse(probeStep.data) : probeStep?.data;
-      const oracle = runOracle("minesweeper.floodFill", payload);
+      const first = result.steps[2]?.data;
+      const second = result.steps[4]?.data;
+      const firstProbe = typeof first === "string" ? JSON.parse(first) : first;
+      const secondProbe = typeof second === "string" ? JSON.parse(second) : second;
+      const oracle = runOracle("minesweeper.floodFill", firstProbe);
+      const repeat = runOracle("minesweeper.secondOpen", secondProbe);
       return {
-        ok: result.ok && result.consoleErrors.length === 0 && oracle.ok,
-        summary: `${result.summary}\nOracle: ${JSON.stringify(oracle.result)}`,
+        ok: result.ok && result.consoleErrors.length === 0 && oracle.ok && repeat.ok,
+        summary: `${result.summary}\nOracle: ${JSON.stringify(oracle.result)}\nRepeat: ${JSON.stringify(repeat.result)}`,
       };
     }
     const result = await runBrowserCheck("build-stage1", root, {
@@ -662,7 +713,7 @@ async function runOnce(run: number): Promise<RunResult> {
   );
   const analysis = await postJson(`${API}/api/analyze`, { path: root });
   if (!analysis?.id) throw new Error("analyze returned no project id");
-  if (STAGE === "2c" || STAGE === "3a" || STAGE === "3b" || STAGE === "3c" || STAGE === "3c1") {
+  if (STAGE === "1" || STAGE === "2a" || STAGE === "2b" || STAGE === "2c" || STAGE === "3a" || STAGE === "3b" || STAGE === "3c" || STAGE === "3c1") {
     const at = new Date().toISOString();
     const queue = {
       version: 1,
@@ -681,7 +732,13 @@ async function runOnce(run: number): Promise<RunResult> {
         {
           id: "task-1",
           title:
-            STAGE === "3a"
+            STAGE === "1"
+              ? "Build the board skeleton"
+              : STAGE === "2a"
+                ? "Add mines and a safe first click"
+                : STAGE === "2b"
+                  ? "Add opening and flood fill"
+                  : STAGE === "3a"
               ? "Add flags and the mine counter"
               : STAGE === "3b"
                 ? "Add the Minesweeper timer"
@@ -691,7 +748,9 @@ async function runOnce(run: number): Promise<RunResult> {
                     ? "Add the loss state"
                     : "Preserve Minesweeper stage 1 + 2a + 2b",
           detail:
-            STAGE === "3a"
+            STAGE === "1" || STAGE === "2a" || STAGE === "2b"
+              ? GOAL
+              : STAGE === "3a"
               ? "Add right-click flag toggling, keep flags off opened cells, and update #mine-count to 10 minus flags. Preserve 81 cells, mines, safe first click, flood fill and neighbor numbers. Probe must expose flaggedCells and remainingMines."
               : STAGE === "3b"
                 ? "Start a timer on the first click, show seconds in #timer and expose started/elapsedSeconds in the probe. Preserve board, mines, safe first click, flood fill, numbers and flags."
@@ -701,7 +760,9 @@ async function runOnce(run: number): Promise<RunResult> {
                     ? "Set status lost when a mine is opened and expose status in the probe. Preserve the stage 3b board and timer."
                     : "This is a preserve/regression stage. Do not add features. Run the existing deterministic verification and finish. Acceptance is fixed: all existing spec behaviors pass and the visible game is unchanged.",
           acceptance:
-            STAGE === "3a"
+            STAGE === "1" || STAGE === "2a" || STAGE === "2b"
+              ? GOAL
+              : STAGE === "3a"
               ? "Right-click toggles a flag; #mine-count shows 10 - flags; flags never overlap opened cells; stage 2b behavior is unchanged; spec coverage passes."
               : STAGE === "3b"
                 ? "The timer starts on the first click, #timer advances, the probe exposes started/elapsedSeconds, and stage 3a behavior is unchanged."
@@ -738,7 +799,9 @@ async function runOnce(run: number): Promise<RunResult> {
             {
               id: "task-1",
               title:
-                STAGE === "3a"
+                STAGE === "1" || STAGE === "2a" || STAGE === "2b"
+                  ? GOAL
+                  : STAGE === "3a"
                   ? "Flags and mine counter"
                   : STAGE === "3b"
                     ? "Timer"
@@ -746,7 +809,9 @@ async function runOnce(run: number): Promise<RunResult> {
                       ? "Win/loss and reset"
                       : "Preserve stage 1 + 2a + 2b",
               acceptance:
-                STAGE === "3a"
+                STAGE === "1" || STAGE === "2a" || STAGE === "2b"
+                  ? GOAL
+                  : STAGE === "3a"
                   ? "Right-click flags toggle, the counter shows 10 - flags, and stage 2b behavior is preserved."
                   : STAGE === "3b"
                     ? "The timer starts on the first click and #timer advances while stage 3a behavior is preserved."
