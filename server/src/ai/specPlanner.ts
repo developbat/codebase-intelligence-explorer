@@ -443,13 +443,19 @@ export function repairSpecCovers(spec: Spec, checklistIds?: string[]): Spec {
   const used = new Set<string>();
   const behaviors: SpecBehavior[] = [];
   for (const behavior of spec.behaviors) {
+    const hasOracle = Boolean(behavior.oracle?.name);
     const covers: string[] = [];
     for (const id of behavior.covers ?? []) {
-      if (!allowed.has(id) || used.has(id) || covers.includes(id)) continue;
+      if (!allowed.has(id) || covers.includes(id)) continue;
+      // Oracle behaviors may re-cover an item already covered by a static
+      // behavior: both must pass, so dropping the oracle would weaken the gate.
+      if (used.has(id) && !hasOracle) continue;
       covers.push(id);
     }
     if (covers.length === 0) {
-      const next = [...allowed].find((id) => !used.has(id));
+      const next = hasOracle
+        ? [...allowed][0]
+        : [...allowed].find((id) => !used.has(id));
       if (next) covers.push(next);
     }
     if (covers.length === 0) continue;
