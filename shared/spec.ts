@@ -36,7 +36,7 @@ export interface SpecRelation {
   right?: SpecOperand;
 }
 
-export type SpecActionKind = "click" | "rclick" | "fill" | "press" | "flagMine" | "wait" | "loseGame" | "winGame";
+export type SpecActionKind = "click" | "rclick" | "fill" | "press" | "flagMine" | "wait" | "loseGame" | "winGame" | "reset";
 
 export interface SpecAction {
   do: SpecActionKind;
@@ -51,7 +51,7 @@ export interface SpecOracleRef {
   /** Registered Node-side oracle name, for example sudoku.conflicts. */
   name: string;
   /** Expected oracle outcome; default ok. */
-  expect?: "ok" | "fail";
+  expect?: "ok" | "fail" | "playing" | "lost" | "won";
 }
 
 export interface SpecBehavior {

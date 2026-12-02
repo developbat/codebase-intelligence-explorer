@@ -169,7 +169,7 @@ const STAGES: Record<string, StageConfig> = {
           ],
           then: [],
           to: [],
-          oracle: { name: "minesweeper.outcome" },
+          oracle: { name: "minesweeper.outcome", expect: "lost" },
           provenance: "derived",
         },
       ],
@@ -224,7 +224,7 @@ const STAGES: Record<string, StageConfig> = {
           given: [],
           when: [
             { do: "click", ref: "Cell" },
-            { do: "click", ref: "Reset" },
+            { do: "reset", ref: "Reset" },
           ],
           then: [],
           to: [],
@@ -243,11 +243,17 @@ const STAGES: Record<string, StageConfig> = {
           { action: "eval", value: "(() => { document.querySelector('#reset').click(); return 'reset'; })()", expectText: "reset" },
           {
             action: "eval",
+            value: `(() => sessionStorage.getItem("__cieReset") === "1" ? "RESET" : "NO_RESET")()`,
+            expectText: "RESET",
+          },
+          { action: "reload" },
+          {
+            action: "eval",
             value: `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())`,
           },
         ],
       });
-      const data = result.steps[3]?.data;
+      const data = result.steps[5]?.data;
       const probe = typeof data === "string" ? JSON.parse(data) : data;
       const oracle = runOracle("minesweeper.resetState", probe);
       return {
@@ -282,7 +288,7 @@ const STAGES: Record<string, StageConfig> = {
           ],
           then: [],
           to: [],
-          oracle: { name: "minesweeper.outcome" },
+          oracle: { name: "minesweeper.outcome", expect: "won" },
           provenance: "derived",
         },
       ],

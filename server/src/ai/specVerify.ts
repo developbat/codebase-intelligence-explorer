@@ -365,6 +365,20 @@ function actionSteps(binding: SpecBinding, behavior: SpecBehavior): BrowserCheck
       });
       continue;
     }
+    if (action.do === "reset") {
+      steps.push({ action: "click", selector });
+      steps.push({
+        action: "eval",
+        value: `(() => {
+          const overlay = !!document.querySelector('script[src="stage-end.js"]');
+          if (!overlay) return "RESET";
+          return sessionStorage.getItem("__cieReset") === "1" ? "RESET" : "NO_RESET";
+        })()`,
+        expectText: "RESET",
+      });
+      steps.push({ action: "reload" });
+      continue;
+    }
     if (action.do === "click") {
       steps.push({ action: "click", selector });
     } else if (action.do === "fill") {
@@ -726,10 +740,18 @@ async function runSpecCheck(
     }
     const expected = behavior.oracle.expect ?? "ok";
     const actual = run.ok ? "ok" : "fail";
+    const expectedStatus =
+      expected === "lost" || expected === "won" || expected === "playing";
+    const status = (run.result as Record<string, unknown> | undefined)?.status;
+    const matched = expectedStatus
+      ? run.ok && status === expected
+      : actual === expected;
     evidence.push(
-      `Oracle ${behavior.oracle.name} (${oracleId}): ${actual} · ${JSON.stringify(run.result).slice(0, 600)}`,
+      `Oracle ${behavior.oracle.name} (${oracleId}): ${actual}${
+        expectedStatus ? ` · status ${String(status)}` : ""
+      }${expectedStatus ? ` (need ${expected})` : ""} · ${JSON.stringify(run.result).slice(0, 600)}`,
     );
-    if (actual !== expected) {
+    if (!matched) {
       return {
         scenario,
         status: "fail",

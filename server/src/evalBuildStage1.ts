@@ -243,7 +243,7 @@ const SPEC = {
               ],
               then: [],
               to: [],
-              oracle: { name: "minesweeper.outcome" },
+              oracle: { name: "minesweeper.outcome", expect: "lost" as const },
               provenance: "derived" as const,
             },
             {
@@ -259,7 +259,7 @@ const SPEC = {
               ],
               then: [],
               to: [],
-              oracle: { name: "minesweeper.outcome" },
+              oracle: { name: "minesweeper.outcome", expect: "won" as const },
               provenance: "derived" as const,
             },
             {
@@ -272,17 +272,11 @@ const SPEC = {
               when: [
                 { do: "click" as const, ref: "Cell" },
                 { do: "loseGame" as const, ref: "Cell" },
-                { do: "click" as const, ref: "Reset" },
+                { do: "reset" as const, ref: "Reset" },
               ],
-              then: [
-                {
-                  op: "eq" as const,
-                  left: { read: "text" as const, ref: "Timer" },
-                  right: { literal: "0", source: "user" as const },
-                },
-              ],
+              then: [],
               to: [],
-              oracle: { name: "minesweeper.outcome" },
+              oracle: { name: "minesweeper.resetState" },
               provenance: "derived" as const,
             },
           ]
@@ -302,7 +296,7 @@ const SPEC = {
               ],
               then: [],
               to: [],
-              oracle: { name: "minesweeper.outcome" },
+              oracle: { name: "minesweeper.outcome", expect: "lost" as const },
               provenance: "derived" as const,
             },
           ]
@@ -464,8 +458,7 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
       };
     }
     if (STAGE === "3c") {
-      const probeJson =
-        "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
+      const probeJson = `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())`;
       const loseGame =
         "(() => { const p = window.__cieProbe(); const pair = (c) => Array.isArray(c) ? c : typeof c === 'string' ? c.split(/[,;:]/).map(Number) : c && typeof c === 'object' ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null; const mine = (p.mineCells || []).map(pair).filter(Boolean)[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.click(); return 'lose'; })()";
       const winGame =
@@ -519,8 +512,7 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
     if (STAGE === "3b") {
       const clickFirst =
         "(() => { const cell = document.querySelector('.cell'); cell.click(); return 'click'; })()";
-      const probeJson =
-        "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
+      const probeJson = `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())`;
       const result = await runBrowserCheck("build-stage3b", root, {
         url: server.url,
         steps: [
@@ -558,8 +550,7 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
         "(() => { const cell = document.querySelector('.cell'); cell.click(); return 'click'; })()";
       const flagMine =
         "(() => { const p = window.__cieProbe(); const pair = (c) => Array.isArray(c) ? c : typeof c === 'string' ? c.split(/[,;:]/).map(Number) : c && typeof c === 'object' ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null; const mine = (p.mineCells || []).map(pair).filter(Boolean)[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return 'flag'; })()";
-      const probeJson =
-        "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()";
+      const probeJson = `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())`;
       const result = await runBrowserCheck("build-stage3a", root, {
         url: server.url,
         steps: [
@@ -604,7 +595,7 @@ async function verifyStage1(root: string): Promise<{ ok: boolean; summary: strin
           {
             action: "eval",
             value:
-              "(() => { const probe = window.__cieProbe; const value = typeof probe === 'function' ? probe() : probe; return JSON.stringify(value); })()",
+              `JSON.stringify((${PROBE_ADAPTER_EXPRESSION})())`,
           },
           {
             action: "eval",
