@@ -143,7 +143,7 @@ const STAGES: Record<string, StageConfig> = {
     ),
     checker: async (root, url) => {
       const flagMine =
-        "(() => { const p = window.__cieProbe(); const pair = (c) => Array.isArray(c) ? c : typeof c === 'string' ? c.split(/[,;:]/).map(Number) : c && typeof c === 'object' ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null; const mine = (p.mineCells || []).map(pair).filter(Boolean)[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return 'flag'; })()";
+        `(() => { const p = (${PROBE_ADAPTER_EXPRESSION})(); const pair = (c) => Array.isArray(c) ? c : typeof c === 'string' ? c.split(/[,;:]/).map(Number) : c && typeof c === 'object' ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null; const mine = (p.mineCells || []).map(pair).filter(Boolean)[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return 'flag'; })()`;
       const result = await runCheckWithRetry("stage-flags", root, {
         url,
         steps: [
@@ -261,7 +261,7 @@ const STAGES: Record<string, StageConfig> = {
           {
             action: "eval",
             value:
-              "(() => { const p=window.__cieProbe(); const m=p.mineCells[0]; document.querySelector('.cell[data-row=\\\"'+m[0]+'\\\"][data-col=\\\"'+m[1]+'\\\"]').click(); return 'lose'; })()",
+              `(() => { const p=(${PROBE_ADAPTER_EXPRESSION})(); const m=p.mineCells[0]; document.querySelector('.cell[data-row=\\\"'+m[0]+'\\\"][data-col=\\\"'+m[1]+'\\\"]').click(); return 'lose'; })()`,
             expectText: "lose",
           },
           {
@@ -380,7 +380,7 @@ const STAGES: Record<string, StageConfig> = {
           {
             action: "eval",
             value:
-              "(() => { const p=window.__cieProbe(); const mines=new Set((p.mineCells||[]).map(c=>c[0]+','+c[1])); for (const cell of document.querySelectorAll('.cell')) { if(!mines.has(cell.dataset.row+','+cell.dataset.col)) cell.click(); } return 'win'; })()",
+              `(() => { const p=(${PROBE_ADAPTER_EXPRESSION})(); const mines=new Set((p.mineCells||[]).map(c=>c[0]+','+c[1])); for (const cell of document.querySelectorAll('.cell')) { if(!mines.has(cell.dataset.row+','+cell.dataset.col)) cell.click(); } return 'win'; })()`,
             expectText: "win",
           },
           {
