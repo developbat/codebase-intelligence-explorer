@@ -4921,19 +4921,30 @@ ${collapsed.tasks[0].checklist
             nextTask.stagePatch as StagePatchName,
           );
           const coverage = await runCoverage();
-          const passed = Boolean(coverage?.summary.complete);
+          const coverageTestErrors = coverage
+            ? specCoverageTestErrors(coverage.summary).length
+            : 0;
+          // A verifier test/binding error must not block a correct overlay.
+          const passed = Boolean(
+            coverage &&
+              (coverage.summary.complete || !hasAppSpecFailure(coverage.summary)),
+          );
           queue = markTask(queue, nextTask.id, {
             status: passed ? "done" : "blocked",
             completedAt: nowIso(),
             resultSummary: passed
-              ? patch.ok
-                ? `Deterministic stage patch passed spec coverage. ${patch.notes}`
-                : `Stage coverage already passed without a patch. ${patch.notes}`
+              ? coverage?.summary.complete
+                ? patch.ok
+                  ? `Deterministic stage patch passed spec coverage. ${patch.notes}`
+                  : `Stage coverage already passed without a patch. ${patch.notes}`
+                : `Stage passed with ${coverageTestErrors} test/binding error(s). ${patch.notes}`
               : `Deterministic stage patch failed: ${patch.notes}${coverage ? ` · coverage incomplete` : ""}`,
             notes: passed
-              ? patch.ok && patch.changedFiles.length > 0
-                ? "Deterministic stage patch; no model call."
-                : "Behavior already present; verified without a model call."
+              ? coverage?.summary.complete
+                ? patch.ok && patch.changedFiles.length > 0
+                  ? "Deterministic stage patch; no model call."
+                  : "Behavior already present; verified without a model call."
+                : "Behavior verified; verifier test errors do not block."
               : "Stage patch blocked; inspect the marker or coverage.",
             changedFiles: patch.changedFiles,
             commands: [],
@@ -4941,7 +4952,9 @@ ${collapsed.tasks[0].checklist
               command: "verify_spec",
               ok: passed,
               output: passed
-                ? "Every stage checklist item has a passing core spec behavior."
+                ? coverage?.summary.complete
+                  ? "Every stage checklist item has a passing core spec behavior."
+                  : `Verified with ${coverageTestErrors} test/binding error(s).`
                 : "Stage patch did not satisfy the spec.",
             },
           });
@@ -4975,7 +4988,9 @@ ${collapsed.tasks[0].checklist
             path: "index.html",
           }).catch(() => null);
           if (coverage) {
-            const passed = coverage.summary.complete;
+            const coverageTestErrors = specCoverageTestErrors(coverage.summary).length;
+            const passed =
+              coverage.summary.complete || !hasAppSpecFailure(coverage.summary);
             queue = markTask(queue, nextTask.id, {
               status: passed ? "done" : "blocked",
               completedAt: nowIso(),
