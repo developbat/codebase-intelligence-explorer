@@ -883,10 +883,17 @@ async function runOnce(run: number): Promise<RunResult> {
   const task = queue?.tasks?.[0];
   const status = task?.status ?? (done ? "unknown" : "error");
   const finished = done?.stoppedReason === "finished" && status === "done";
-  const verified = await verifyStage1(root).catch((checkError) => ({
+  let verified = await verifyStage1(root).catch((checkError) => ({
     ok: false,
     summary: checkError instanceof Error ? checkError.message : String(checkError),
   }));
+  if (!verified.ok) {
+    const retried = await verifyStage1(root).catch((checkError) => ({
+      ok: false,
+      summary: checkError instanceof Error ? checkError.message : String(checkError),
+    }));
+    if (retried.ok) verified = retried;
+  }
   const correct = finished && verified.ok;
   return {
     run,

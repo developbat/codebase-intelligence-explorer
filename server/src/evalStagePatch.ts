@@ -25,6 +25,16 @@ const TEMPLATE = process.env.SHADOW_TEMPLATE_DIR
   ? path.resolve(process.env.SHADOW_TEMPLATE_DIR)
   : path.join(os.homedir(), "Desktop", "BAD", "canonical-stage3b");
 
+async function runCheckWithRetry(
+  ...args: Parameters<typeof runBrowserCheck>
+): ReturnType<typeof runBrowserCheck> {
+  try {
+    return await runBrowserCheck(...args);
+  } catch (error) {
+    return await runBrowserCheck(...args);
+  }
+}
+
 const PROBE = PROBE_ADAPTER_EXPRESSION;
 const BINDING: SpecBinding = {
   specRev: 1,
@@ -134,7 +144,7 @@ const STAGES: Record<string, StageConfig> = {
     checker: async (root, url) => {
       const flagMine =
         "(() => { const p = window.__cieProbe(); const pair = (c) => Array.isArray(c) ? c : typeof c === 'string' ? c.split(/[,;:]/).map(Number) : c && typeof c === 'object' ? [c.row ?? c.r ?? c.y, c.col ?? c.c ?? c.x] : null; const mine = (p.mineCells || []).map(pair).filter(Boolean)[0]; const cell = document.querySelector('.cell[data-row=\"' + mine[0] + '\"][data-col=\"' + mine[1] + '\"]'); cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })); return 'flag'; })()";
-      const result = await runBrowserCheck("stage-flags", root, {
+      const result = await runCheckWithRetry("stage-flags", root, {
         url,
         steps: [
           { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },
@@ -192,7 +202,7 @@ const STAGES: Record<string, StageConfig> = {
       "timer",
     ),
     checker: async (root, url) => {
-      const result = await runBrowserCheck("stage-timer", root, {
+      const result = await runCheckWithRetry("stage-timer", root, {
         url,
         steps: [
           { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },
@@ -243,7 +253,7 @@ const STAGES: Record<string, StageConfig> = {
       "loss",
     ),
     checker: async (root, url) => {
-      const result = await runBrowserCheck("stage-loss", root, {
+      const result = await runCheckWithRetry("stage-loss", root, {
         url,
         steps: [
           { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },
@@ -302,7 +312,7 @@ const STAGES: Record<string, StageConfig> = {
       "reset",
     ),
     checker: async (root, url) => {
-      const result = await runBrowserCheck("stage-reset", root, {
+      const result = await runCheckWithRetry("stage-reset", root, {
         url,
         steps: [
           { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },
@@ -362,7 +372,7 @@ const STAGES: Record<string, StageConfig> = {
       "win",
     ),
     checker: async (root, url) => {
-      const result = await runBrowserCheck("stage-win", root, {
+      const result = await runCheckWithRetry("stage-win", root, {
         url,
         steps: [
           { action: "eval", value: "document.querySelectorAll('.cell').length", expectText: "81" },

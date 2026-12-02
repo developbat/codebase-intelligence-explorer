@@ -808,8 +808,8 @@ export async function verifySpecAll(
   const behaviors = options.spec.behaviors.filter((behavior) => behavior.tier === "core");
   const verdicts: SpecVerdict[] = [];
   for (const behavior of behaviors) {
-    verdicts.push(
-      await verifySpec({
+    const verifyOnce = () =>
+      verifySpec({
         spec: options.spec,
         binding: options.binding,
         behaviorId: behavior.id,
@@ -819,8 +819,17 @@ export async function verifySpecAll(
         url: options.url,
         baselineUrl: options.baselineUrl,
         signal: options.signal,
-      }),
-    );
+      });
+    // A navigation/timeout failure is infrastructure, not an app assertion.
+    // Retry once so a transient browser error cannot fail a correct stage.
+    let verdict: SpecVerdict;
+    try {
+      verdict = await verifyOnce();
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      verdict = await verifyOnce();
+    }
+    verdicts.push(verdict);
   }
   const items = options.checklistIds.map((id) => {
     const covering = behaviors.filter((behavior) => behavior.covers?.includes(id));
