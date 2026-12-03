@@ -934,6 +934,7 @@ export function CodeStudio({
   const lastIndexedChatRef = useRef<Record<string, string>>({});
   const chatHydratedRef = useRef(false);
   const skipChatSaveRef = useRef(false);
+  const chatServerSaveRef = useRef<number | null>(null);
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<"files" | "chat">("chat");
   const [leftWidth, setLeftWidth] = useState(() => {
@@ -1043,30 +1044,61 @@ export function CodeStudio({
   );
 
   useEffect(() => {
+    let cancelled = false;
     chatHydratedRef.current = false;
     skipChatSaveRef.current = true;
     const tabsKey = `cie:studio-chat-tabs:${analysis.id}`;
     const activeKey = `cie:studio-active-chat:${analysis.id}`;
     const legacyKey = `cie:studio-chat:${analysis.id}`;
+    const messageKey = (tabId: string) => `cie:studio-chat:${analysis.id}:${tabId}`;
     const readMessages = (tabId: string): StudioChatMessage[] => {
       try {
-        const raw = localStorage.getItem(`cie:studio-chat:${analysis.id}:${tabId}`);
-        const parsed = JSON.parse(raw ?? "[]") as StudioChatMessage[];
+        const parsed = JSON.parse(localStorage.getItem(messageKey(tabId)) ?? "[]") as StudioChatMessage[];
         return Array.isArray(parsed) ? parsed.slice(-40) : [];
       } catch {
         return [];
       }
     };
-    try {
-      const parsedTabs = JSON.parse(localStorage.getItem(tabsKey) ?? "[]") as StudioChatTab[];
-      let tabs = Array.isArray(parsedTabs)
-        ? parsedTabs
-            .filter((tab) => tab && typeof tab.id === "string")
-            .map((tab) => ({
-              ...tab,
-              updatedAt: tab.updatedAt ?? tab.createdAt ?? new Date().toISOString(),
-            }))
-        : [];
+    const writeLocal = (
+      tabs: StudioChatTab[],
+      activeId: string,
+      messages: Record<string, StudioChatMessage[]>,
+    ) => {
+      try {
+        localStorage.setItem(tabsKey, JSON.stringify(tabs));
+        localStorage.setItem(activeKey, activeId);
+        for (const [tabId, list] of Object.entries(messages)) {
+          localStorage.setItem(messageKey(tabId), JSON.stringify(list.slice(-40)));
+        }
+      } catch {
+        // storage may be unavailable
+      }
+    };
+    const applyState = (
+      tabs: StudioChatTab[],
+      activeId: string,
+      messages: Record<string, StudioChatMessage[]>,
+    ) => {
+      setChatTabs(tabs);
+      setActiveChatId(activeId);
+      setChatMessages(messages[activeId] ?? []);
+      setChatSwitchNotice(null);
+    };
+    const readLocal = () => {
+      let tabs: StudioChatTab[] = [];
+      try {
+        const parsedTabs = JSON.parse(localStorage.getItem(tabsKey) ?? "[]") as StudioChatTab[];
+        tabs = Array.isArray(parsedTabs)
+          ? parsedTabs
+              .filter((tab) => tab && typeof tab.id === "string")
+              .map((tab) => ({
+                ...tab,
+                updatedAt: tab.updatedAt ?? tab.createdAt ?? new Date().toISOString(),
+              }))
+          : [];
+      } catch {
+        tabs = [];
+      }
       if (tabs.length === 0) {
         const id = `chat-${Date.now()}`;
         const at = new Date().toISOString();
@@ -1078,26 +1110,63 @@ export function CodeStudio({
         } catch {
           migrated = [];
         }
-        localStorage.setItem(`cie:studio-chat:${analysis.id}:${id}`, JSON.stringify(migrated));
+        localStorage.setItem(messageKey(id), JSON.stringify(migrated));
       }
       const storedActive = localStorage.getItem(activeKey) ?? "";
-      const active = tabs.some((tab) => tab.id === storedActive) ? storedActive : tabs[0].id;
-      setChatTabs(tabs);
-      setActiveChatId(active);
-      setChatMessages(readMessages(active));
-      setChatSwitchNotice(null);
-    } catch {
-      const id = `chat-${Date.now()}`;
-      const at = new Date().toISOString();
-      setChatTabs([{ id, title: t("New chat"), createdAt: at, updatedAt: at }]);
-      setActiveChatId(id);
-      setChatMessages([]);
-    } finally {
-      window.setTimeout(() => {
-        chatHydratedRef.current = true;
-        skipChatSaveRef.current = false;
-      }, 0);
-    }
+      const activeId = tabs.some((tab) => tab.id === storedActive) ? storedActive : tabs[0].id;
+      const messages: Record<string, StudioChatMessage[]> = {};
+      for (const tab of tabs) messages[tab.id] = readMessages(tab.id);
+      return { tabs, activeId, messages };
+    };
+
+    const local = readLocal();
+    writeLocal(local.tabs, local.activeId, local.messages);
+    applyState(local.tabs, local.activeId, local.messages);
+    window.setTimeout(() => {
+      chatHydratedRef.current = true;
+      skipChatSaveRef.current = false;
+    }, 0);
+
+    // Project chats live in .cie/agent/chats.json so they survive app updates
+    // and are shared by the packaged app and the dev UI for the same project.
+    void api.projectChats
+      .load(analysis.id)
+      .then((server) => {
+        if (cancelled) return;
+        const tabs = Array.isArray(server?.tabs) ? (server.tabs as StudioChatTab[]) : [];
+        if (tabs.length === 0) {
+          void api.projectChats
+            .save(analysis.id, {
+              version: 1,
+              tabs: local.tabs,
+              activeId: local.activeId,
+              messages: local.messages,
+            })
+            .catch(() => undefined);
+          return;
+        }
+        const messages: Record<string, StudioChatMessage[]> = {};
+        for (const tab of tabs) {
+          const stored = server.messages?.[tab.id];
+          messages[tab.id] = Array.isArray(stored)
+            ? (stored as StudioChatMessage[]).slice(-40)
+            : readMessages(tab.id);
+        }
+        const activeId = tabs.some((tab) => tab.id === server.activeId)
+          ? server.activeId
+          : tabs[0].id;
+        writeLocal(tabs, activeId, messages);
+        skipChatSaveRef.current = true;
+        applyState(tabs, activeId, messages);
+        window.setTimeout(() => {
+          skipChatSaveRef.current = false;
+        }, 0);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
   }, [analysis.id]);
 
   useEffect(() => {
@@ -1345,11 +1414,13 @@ export function CodeStudio({
   useEffect(() => {
     if (!chatTabs.length) return;
     localStorage.setItem(`cie:studio-chat-tabs:${analysis.id}`, JSON.stringify(chatTabs));
+    scheduleServerChatSave();
   }, [analysis.id, chatTabs]);
 
   useEffect(() => {
     if (!activeChatId) return;
     localStorage.setItem(`cie:studio-active-chat:${analysis.id}`, activeChatId);
+    scheduleServerChatSave();
   }, [analysis.id, activeChatId]);
 
   useEffect(() => {
@@ -1385,6 +1456,7 @@ export function CodeStudio({
       } catch {
         // storage may be unavailable
       }
+      scheduleServerChatSave();
     }, 120);
     return () => window.clearTimeout(timer);
   }, [analysis.id, activeChatId, chatMessages]);
@@ -2943,6 +3015,36 @@ export function CodeStudio({
       }));
   }
 
+  function scheduleServerChatSave() {
+    if (!chatHydratedRef.current) return;
+    if (chatServerSaveRef.current) window.clearTimeout(chatServerSaveRef.current);
+    chatServerSaveRef.current = window.setTimeout(() => {
+      try {
+        const tabs = JSON.parse(
+          localStorage.getItem(`cie:studio-chat-tabs:${analysis.id}`) ?? "[]",
+        ) as StudioChatTab[];
+        if (!Array.isArray(tabs) || tabs.length === 0) return;
+        const activeId =
+          localStorage.getItem(`cie:studio-active-chat:${analysis.id}`) ?? tabs[0].id;
+        const messages: Record<string, unknown[]> = {};
+        for (const tab of tabs) {
+          try {
+            messages[tab.id] = JSON.parse(
+              localStorage.getItem(`cie:studio-chat:${analysis.id}:${tab.id}`) ?? "[]",
+            );
+          } catch {
+            messages[tab.id] = [];
+          }
+        }
+        void api.projectChats
+          .save(analysis.id, { version: 1, tabs, activeId, messages })
+          .catch(() => undefined);
+      } catch {
+        // storage may be unavailable
+      }
+    }, 500);
+  }
+
   function persistChatMessages(tabId: string, messages: StudioChatMessage[]) {
     if (!tabId) return;
     try {
@@ -2953,6 +3055,7 @@ export function CodeStudio({
     } catch {
       // storage may be unavailable
     }
+    scheduleServerChatSave();
   }
 
   function createChatTab() {

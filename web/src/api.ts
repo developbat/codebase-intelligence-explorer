@@ -109,6 +109,13 @@ import type {
   SkillSourcePreview,
 } from "../../shared/skills";
 
+export interface ProjectChatStore {
+  version: 1;
+  tabs: Array<{ id: string; title: string; createdAt: string; updatedAt: string }>;
+  activeId: string;
+  messages: Record<string, unknown[]>;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     headers: { "Content-Type": "application/json" },
@@ -185,6 +192,15 @@ export const api = {
   recent: () => request<{ projects: RecentProject[] }>("/api/recent"),
 
   project: (id: string) => request<AnalysisResult>(`/api/projects/${id}`),
+
+  projectChats: {
+    load: (id: string) => request<ProjectChatStore>(`/api/projects/${id}/chats`),
+    save: (id: string, payload: ProjectChatStore) =>
+      request<{ ok: boolean }>(`/api/projects/${id}/chats`, {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }),
+  },
 
   projectBrain: (id: string) => request<ProjectBrainView>(`/api/projects/${id}/brain`),
 

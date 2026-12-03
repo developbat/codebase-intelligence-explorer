@@ -1,5 +1,6 @@
 const { app, BrowserWindow, dialog, shell, ipcMain } = require("electron");
 const { spawn } = require("node:child_process");
+const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
 
@@ -152,6 +153,58 @@ ipcMain.handle("bad:update:install", () => {
 
 setupUpdater();
 
+function portFile() {
+  return path.join(app.getPath("userData"), "server-port.json");
+}
+
+function readSavedPort() {
+  try {
+    const value = JSON.parse(fs.readFileSync(portFile(), "utf8"));
+    return Number.isInteger(value?.port) && value.port > 0 ? value.port : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePort(port) {
+  try {
+    fs.mkdirSync(path.dirname(portFile()), { recursive: true });
+    fs.writeFileSync(portFile(), JSON.stringify({ port }), "utf8");
+  } catch {
+    // non-fatal
+  }
+}
+
+function isPortFree(port) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.once("error", () => resolve(false));
+    server.listen(port, "127.0.0.1", () => server.close(() => resolve(true)));
+  });
+}
+
+/**
+ * Keep a stable local origin so localStorage (chat history, workspace prefs)
+ * survives app restarts and version updates. A random port changes the origin
+ * every launch and silently drops the user's conversations.
+ */
+async function choosePort() {
+  const envPort = Number(process.env.CIE_PORT);
+  const preferred =
+    readSavedPort() ?? (Number.isInteger(envPort) && envPort > 0 ? envPort : 4318);
+  for (let offset = 0; offset < 12; offset += 1) {
+    const port = preferred + offset;
+    // eslint-disable-next-line no-await-in-loop
+    if (await isPortFree(port)) {
+      savePort(port);
+      return port;
+    }
+  }
+  const fallback = await freePort();
+  savePort(fallback);
+  return fallback;
+}
+
 function freePort() {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
@@ -185,7 +238,7 @@ async function startServer() {
   const serverPath = app.isPackaged
     ? path.join(appRoot, "server", "index.mjs")
     : path.join(appRoot, "dist-server", "index.mjs");
-  const port = await freePort();
+  const port = await choosePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   serverProcess = spawn(process.execPath, [serverPath], {
     cwd: appRoot,

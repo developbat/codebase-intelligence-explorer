@@ -4203,6 +4203,43 @@ app.get("/api/projects/:id/preview/*", async (req, res) => {
   }
 });
 
+app.get("/api/projects/:id/chats", async (req, res) => {
+  try {
+    const analysis = await loadAnalysis(req.params.id);
+    const file = path.join(analysis.rootPath, ".cie", "agent", "chats.json");
+    const raw = await fs.readFile(file, "utf8").catch(() => null);
+    if (!raw) {
+      res.json({ version: 1, tabs: [], activeId: "", messages: {} });
+      return;
+    }
+    res.json(JSON.parse(raw));
+  } catch (error) {
+    handleError(res, error, 400);
+  }
+});
+
+app.put("/api/projects/:id/chats", async (req, res) => {
+  try {
+    const analysis = await loadAnalysis(req.params.id);
+    const body = req.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      res.status(400).json({ error: "A chat payload object is required." });
+      return;
+    }
+    const text = JSON.stringify(body, null, 2);
+    if (Buffer.byteLength(text) > 5_000_000) {
+      res.status(413).json({ error: "Chat history is too large." });
+      return;
+    }
+    const file = path.join(analysis.rootPath, ".cie", "agent", "chats.json");
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, text, { encoding: "utf8", mode: 0o600 });
+    res.json({ ok: true });
+  } catch (error) {
+    handleError(res, error, 400);
+  }
+});
+
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "API endpoint not found." });
 });
