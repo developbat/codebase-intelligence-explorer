@@ -117,8 +117,8 @@ import {
 } from "./service";
 
 const MAX_PLANNED_TASKS = 12;
-const DEFAULT_MAX_TASKS = 12;
-const DEFAULT_MAX_MINUTES = 45;
+const DEFAULT_MAX_TASKS = 60;
+const DEFAULT_MAX_MINUTES = 240;
 
 function parseReviewReply(text: string): { verdict: "ok" | "issues"; summary: string; issues: string[] } {
   const candidate = text.match(/\{[\s\S]*\}/)?.[0];
@@ -4404,7 +4404,7 @@ ${collapsed.tasks[0].checklist
     return tokenReached || costReached ? { tokens, costUsd } : null;
   };
   const startedAt = Date.now();
-  const maxTasks = Math.max(1, Math.min(20, options.maxTasks ?? DEFAULT_MAX_TASKS));
+  const maxTasks = Math.max(1, Math.min(100, options.maxTasks ?? DEFAULT_MAX_TASKS));
   const maxMs = Math.max(1, options.maxMinutes ?? DEFAULT_MAX_MINUTES) * 60_000;
   const executed: AiAgentResult[] = [];
   const seenTasks = new Set<string>();

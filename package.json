@@ -1,7 +1,7 @@
 {
   "name": "codebase-intelligence-explorer",
   "private": true,
-  "version": "0.3.0-rc.6",
+  "version": "0.3.0-rc.7",
   "type": "module",
   "description": "Read-only code intelligence explorer: static analysis, knowledge graph, Git change impact, and optional multi-provider AI analysis.",
   "scripts": {
@@ -47,7 +47,8 @@
     "eval:game-hook": "tsx server/src/evalGameHookShadow.ts",
     "eval:build": "tsx server/src/evalBuildShadow.ts",
     "eval:scope-shadow": "tsx server/src/evalScopeShadow.ts",
-    "eval:flask-shadow": "tsx server/src/evalFlaskShadow.ts"
+    "eval:flask-shadow": "tsx server/src/evalFlaskShadow.ts",
+    "new": "tsx server/src/newProject.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
