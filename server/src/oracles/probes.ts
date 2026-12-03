@@ -34,8 +34,14 @@ export const PROBE_ADAPTER_EXPRESSION = `() => {
   const timer = document.getElementById("timer");
   const secondsMatch = timer ? String(timer.textContent || "").match(/-?\\d+/) : null;
   const seconds = secondsMatch ? Number(secondsMatch[0]) : 0;
+  const timerState = window.__cieTimer && typeof window.__cieTimer === "object" ? window.__cieTimer : null;
+  const sideStarted =
+    Boolean(timerState) && typeof timerState.startedAt === "number" && timerState.startedAt > 0;
+  const sideElapsed = sideStarted ? Math.floor((Date.now() - timerState.startedAt) / 1000) : 0;
   const countMatch = mineCount ? String(mineCount.textContent || "").match(/-?\\d+/) : null;
-  const openedCells = Array.isArray(base.openedCells) ? base.openedCells : opened;
+  const stageState =
+    window.__cieStage && typeof window.__cieStage === "object" ? window.__cieStage : null;
+  const openedCells = Array.isArray(base.openedCells) ? base.openedCells.slice() : opened.slice();
   const width = Number(base.width) || 9;
   const height = Number(base.height) || 9;
   const cellKey = (cell) => {
@@ -46,9 +52,19 @@ export const PROBE_ADAPTER_EXPRESSION = `() => {
   };
   const mineCells = Array.isArray(base.mineCells) ? base.mineCells : [];
   const mineKeys = new Set(mineCells.map(cellKey));
+  if (stageState && Array.isArray(stageState.lostMine) && stageState.lostMine.length === 2) {
+    const lostKey = cellKey(stageState.lostMine);
+    if (!openedCells.some((cell) => cellKey(cell) === lostKey)) openedCells.push(stageState.lostMine);
+  }
   const openKeys = new Set(openedCells.map(cellKey));
   const remaining = countMatch ? Number(countMatch[0]) : Math.max(0, (mineKeys.size || 10) - flagged.length);
   let status = typeof base.status === "string" ? base.status : "playing";
+  if (stageState && typeof stageState.status === "string" && stageState.status !== "playing") {
+    status = stageState.status;
+  }
+  if (stageState && Array.isArray(stageState.lostMine) && stageState.lostMine.length === 2) {
+    status = "lost";
+  }
   if (status === "playing" && mineKeys.size > 0) {
     let safeTotal = 0;
     let safeOpened = 0;
@@ -73,8 +89,13 @@ export const PROBE_ADAPTER_EXPRESSION = `() => {
     openedCells: openedCells,
     flaggedCells: Array.isArray(base.flaggedCells) ? base.flaggedCells : flagged,
     remainingMines: typeof base.remainingMines === "number" ? base.remainingMines : remaining,
-    started: typeof base.started === "boolean" ? base.started : seconds > 0,
-    elapsedSeconds: typeof base.elapsedSeconds === "number" ? base.elapsedSeconds : (Number.isFinite(seconds) ? seconds : 0),
+    started: typeof base.started === "boolean" ? (base.started || sideStarted) : (sideStarted || seconds > 0),
+    elapsedSeconds:
+      typeof base.elapsedSeconds === "number" && base.elapsedSeconds > 0
+        ? base.elapsedSeconds
+        : sideStarted
+          ? sideElapsed
+          : (Number.isFinite(seconds) ? seconds : 0),
   });
 }`;
 

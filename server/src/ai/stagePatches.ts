@@ -27,19 +27,16 @@ function stageEndScript(config: StageEndConfig): string {
   return `var CONFIG = ${JSON.stringify(config)};
 (function () {
   "use strict";
-  var original = window.__cieProbe;
-  var originalDescriptor = Object.getOwnPropertyDescriptor(window, "__cieProbe");
+  var stage = { status: "playing", lostMine: null };
+  window.__cieStage = stage;
   function readRaw() {
     try {
-      if (originalDescriptor && typeof originalDescriptor.get === "function") {
-        return originalDescriptor.get.call(window);
-      }
-      return typeof original === "function" ? original() : original;
+      var probe = window.__cieProbe;
+      return typeof probe === "function" ? probe() : probe;
     } catch (error) {
       return null;
     }
   }
-  var state = { status: "playing", lostMine: null };
   function pair(cell) {
     if (Array.isArray(cell)) return [Number(cell[0]), Number(cell[1])];
     if (typeof cell === "number") return [Math.floor(cell / 9), cell % 9];
@@ -64,78 +61,19 @@ function stageEndScript(config: StageEndConfig): string {
     });
     return mines;
   }
-  function statusFor(base) {
-    if (state.status !== "playing") return state.status;
-    var mines = minesOf(base);
-    if (mines.size === 0) return "playing";
-    var opened = new Set((Array.isArray(base.openedCells) ? base.openedCells : []).map(key));
-    if (state.lostMine) opened.add(key(state.lostMine));
-    var openedMine = false;
-    var totalSafe = 0;
-    var openedSafe = 0;
-    for (var row = 0; row < 9; row += 1) {
-      for (var col = 0; col < 9; col += 1) {
-        var name = row + "," + col;
-        if (mines.has(name)) {
-          if (opened.has(name)) openedMine = true;
-        } else {
-          totalSafe += 1;
-          if (opened.has(name)) openedSafe += 1;
-        }
-      }
-    }
-    if (openedMine) {
-      state.status = "lost";
-      return "lost";
-    }
-    if (totalSafe > 0 && openedSafe === totalSafe) {
-      state.status = "won";
-      return "won";
-    }
-    return "playing";
-  }
-  function wrappedProbe() {
-    var base = readRaw() || {};
-    var status = statusFor(base);
-    var opened = Array.isArray(base.openedCells) ? base.openedCells.slice() : [];
-    if (state.lostMine) {
-      var lostKey = key(state.lostMine);
-      if (!opened.some(function (cell) { return key(cell) === lostKey; })) {
-        opened.push(state.lostMine);
-      }
-    }
-    return Object.assign({}, base, { status: status, openedCells: opened });
-  }
-  try {
-    Object.defineProperty(window, "__cieProbe", {
-      configurable: true,
-      get: function () { return wrappedProbe; },
+  function openedOf(base) {
+    var opened = new Set();
+    (Array.isArray(base.openedCells) ? base.openedCells : []).forEach(function (cell) {
+      var name = key(cell);
+      if (name) opened.add(name);
     });
-  } catch (error) {
-    window.__cieProbe = wrappedProbe;
+    if (stage.lostMine) opened.add(key(stage.lostMine));
+    return opened;
   }
   function cellFrom(target) {
     return target && target.closest ? target.closest(".cell") : null;
   }
-  document.addEventListener("click", function (event) {
-    var cell = cellFrom(event.target);
-    if (!cell) {
-      if (CONFIG.reset && event.target && event.target.closest && event.target.closest("#reset")) {
-        sessionStorage.setItem("__cieReset", "1");
-        state.status = "playing";
-        state.lostMine = null;
-        window.setTimeout(function () { window.location.reload(); }, 500);
-      }
-      return;
-    }
-    if (!CONFIG.loss || state.status !== "playing") return;
-    var row = Number(cell.getAttribute("data-row"));
-    var col = Number(cell.getAttribute("data-col"));
-    var base = readRaw() || {};
-    var mines = minesOf(base);
-    if (!mines.has(row + "," + col)) return;
-    state.status = "lost";
-    state.lostMine = [row, col];
+  function revealMines(mines) {
     document.querySelectorAll(".cell").forEach(function (node) {
       var name = node.getAttribute("data-row") + "," + node.getAttribute("data-col");
       if (mines.has(name)) {
@@ -145,11 +83,50 @@ function stageEndScript(config: StageEndConfig): string {
     });
     var statusEl = document.getElementById("status");
     if (statusEl) statusEl.textContent = "lost";
+  }
+  document.addEventListener("click", function (event) {
+    var cell = cellFrom(event.target);
+    if (!cell) {
+      if (CONFIG.reset && event.target && event.target.closest && event.target.closest("#reset")) {
+        sessionStorage.setItem("__cieReset", "1");
+        stage.status = "playing";
+        stage.lostMine = null;
+        window.__cieTimer = null;
+        window.setTimeout(function () { window.location.reload(); }, 500);
+      }
+      return;
+    }
+    if (!CONFIG.loss || stage.status !== "playing") return;
+    var row = Number(cell.getAttribute("data-row"));
+    var col = Number(cell.getAttribute("data-col"));
+    var base = readRaw() || {};
+    var mines = minesOf(base);
+    if (!mines.has(row + "," + col)) return;
+    stage.status = "lost";
+    stage.lostMine = [row, col];
+    revealMines(mines);
   }, true);
   if (CONFIG.win) {
     document.addEventListener("click", function (event) {
       if (!cellFrom(event.target)) return;
-      window.setTimeout(function () { wrappedProbe(); }, 0);
+      window.setTimeout(function () {
+        if (stage.status !== "playing") return;
+        var base = readRaw() || {};
+        var mines = minesOf(base);
+        if (mines.size === 0) return;
+        var opened = openedOf(base);
+        var totalSafe = 0;
+        var openedSafe = 0;
+        for (var row = 0; row < 9; row += 1) {
+          for (var col = 0; col < 9; col += 1) {
+            var name = row + "," + col;
+            if (mines.has(name)) continue;
+            totalSafe += 1;
+            if (opened.has(name)) openedSafe += 1;
+          }
+        }
+        if (totalSafe > 0 && openedSafe === totalSafe) stage.status = "won";
+      }, 0);
     }, false);
   }
   if (CONFIG.reset) {
@@ -201,14 +178,11 @@ async function applyStageEndOverlay(
     reset: config.reset || capabilities.reset === true,
     win: config.win || capabilities.win === true,
   };
-  const unchanged =
-    existing.length > 0 &&
-    config.loss === nextConfig.loss &&
-    config.reset === nextConfig.reset &&
-    config.win === nextConfig.win;
   const changedFiles: string[] = [];
-  if (!unchanged) {
-    await fs.writeFile(scriptPath, stageEndScript(nextConfig), "utf8");
+  // Always rewrite the overlay so a newer implementation replaces the old one.
+  const nextScript = stageEndScript(nextConfig);
+  if (nextScript !== existing) {
+    await fs.writeFile(scriptPath, nextScript, "utf8");
     changedFiles.push(STAGE_END_FILE);
   }
   let nextHtml = html;
@@ -328,12 +302,14 @@ const TIMER_SCRIPT = `(function () {
       if (started) return;
       started = true;
       startTime = Date.now();
+      window.__cieTimer = { startedAt: startTime };
       if (interval === null) interval = window.setInterval(tick, 250);
       tick();
     }
     function stop() {
       started = false;
       startTime = 0;
+      window.__cieTimer = null;
       if (interval !== null) {
         window.clearInterval(interval);
         interval = null;
