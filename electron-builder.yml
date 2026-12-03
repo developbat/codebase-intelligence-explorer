@@ -1,6 +1,6 @@
 appId: com.bad.ide
-productName: B.A.D IDE
-copyright: Copyright © 2026 B.A.D IDE
+productName: AI Budy
+copyright: Copyright © 2026 AI Budy
 
 directories:
   output: release
@@ -64,13 +64,13 @@ mac:
     - '/__MACOSX/'
   strictVerify: false
   notarize: false
-  artifactName: bad-ide-${version}-${arch}.${ext}
+  artifactName: ai-budy-${version}-${arch}.${ext}
 
 win:
   icon: build/icon.png
   target:
     - nsis
-  artifactName: bad-ide-${version}-${arch}.${ext}
+  artifactName: ai-budy-${version}-${arch}.${ext}
 
 nsis:
   oneClick: false
@@ -78,7 +78,7 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: B.A.D IDE
+  shortcutName: AI Budy
 
 publish:
   provider: github

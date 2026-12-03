@@ -1,20 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  BarChart3,
-  Braces,
-  CalendarDays,
-  Code2,
+  Bell,
   Copy,
   FileJson,
+  ListChecks,
   ListTodo,
   Loader2,
   Play,
-  Ruler,
-  Sparkles,
+  Search,
   StickyNote,
   Table2,
-  Type,
   Wrench,
 } from "lucide-react";
 import type { AnalysisResult } from "../api";
@@ -25,12 +21,12 @@ import type {
   BuiltinToolSpec,
 } from "../../../shared/builtinTools";
 import { useI18n } from "../i18n";
-import { ToolResultView } from "./ToolResult";
 import { DataStudio } from "./DataStudio";
 import { ListStudio } from "./ListStudio";
+import { NotesTool, RemindersTool, TodoTool } from "./ProjectTools";
+import { ToolResultView } from "./ToolResult";
 
 const GROUPS: BuiltinToolGroup[] = [
-  "Productivity",
   "Data",
   "Text",
   "Development",
@@ -47,55 +43,74 @@ const GROUP_LABEL: Record<BuiltinToolGroup, string> = {
   Utilities: "Yardımcılar",
 };
 
-const GROUP_ICON: Record<BuiltinToolGroup, typeof Wrench> = {
-  Productivity: ListTodo,
-  Data: Table2,
-  Text: Type,
-  Development: Code2,
-  "Project Management": BarChart3,
-  Utilities: Ruler,
-};
+const INDIVIDUAL_PRODUCTIVITY = new Set([
+  "todo.add",
+  "todo.list",
+  "todo.toggle",
+  "notes.add",
+  "notes.list",
+  "reminder.add",
+  "reminder.list",
+]);
+
+const SPECIALS = [
+  { id: "data", name: "Veri Stüdyosu", description: "Tablo, istatistik, grafik", icon: Table2 },
+  { id: "list", name: "Liste Stüdyosu", description: "Metinden düzenlenebilir liste", icon: ListChecks },
+  { id: "todo", name: "Todo", description: "Ekle, tamamla, sil", icon: ListTodo },
+  { id: "notes", name: "Notlar", description: "Proje notları", icon: StickyNote },
+  { id: "reminders", name: "Hatırlatmalar", description: "Tarihli hatırlatmalar", icon: Bell },
+];
 
 export function ToolsStudio({ analysis }: { analysis: AnalysisResult | null }) {
   const { t } = useI18n();
   const [tools, setTools] = useState<BuiltinToolSpec[]>([]);
-  const [group, setGroup] = useState<BuiltinToolGroup>("Data");
-  const [activeId, setActiveId] = useState("csv.table");
+  const [selected, setSelected] = useState("data");
+  const [search, setSearch] = useState("");
   const [input, setInput] = useState("");
   const [result, setResult] = useState<BuiltinResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"data" | "list" | "catalog">("data");
 
   useEffect(() => {
     let active = true;
     void api.builtinTools
       .list()
       .then((response) => {
-        if (!active) return;
-        setTools(response.tools);
-        const first = response.tools.find((tool) => tool.id === "csv.table") ?? response.tools[0];
-        if (first) {
-          setActiveId(first.id);
-          setGroup(first.group);
-          setInput(first.example ?? "");
-        }
+        if (active) setTools(response.tools);
       })
       .catch((requestError: unknown) => {
-        if (active) {
-          setError(requestError instanceof Error ? requestError.message : String(requestError));
-        }
+        if (active) setError(requestError instanceof Error ? requestError.message : String(requestError));
       });
     return () => {
       active = false;
     };
   }, []);
 
-  const active = tools.find((tool) => tool.id === activeId);
-  const grouped = useMemo(() => tools.filter((tool) => tool.group === group), [tools, group]);
+  const needle = search.trim().toLocaleLowerCase("tr-TR");
+  const matches = (text: string) =>
+    !needle || text.toLocaleLowerCase("tr-TR").includes(needle);
 
-  function selectTool(tool: BuiltinToolSpec) {
-    setActiveId(tool.id);
+  const catalog = useMemo(
+    () => tools.filter((tool) => !INDIVIDUAL_PRODUCTIVITY.has(tool.id)),
+    [tools],
+  );
+  const active = catalog.find((tool) => tool.id === selected);
+
+  useEffect(() => {
+    if (!active) return;
+    setInput(active.example ?? "");
+    setResult(null);
+    setError(null);
+  }, [active]);
+
+  function selectSpecial(id: string) {
+    setSelected(id);
+    setResult(null);
+    setError(null);
+  }
+
+  function selectCatalog(tool: BuiltinToolSpec) {
+    setSelected(tool.id);
     setInput(tool.example ?? "");
     setResult(null);
     setError(null);
@@ -116,7 +131,13 @@ export function ToolsStudio({ analysis }: { analysis: AnalysisResult | null }) {
     }
   }
 
-  const needsProject = ["todo.add", "todo.list", "todo.toggle", "notes.add", "notes.list", "reminder.add", "reminder.list"].includes(active?.id ?? "");
+  const visibleSpecials = SPECIALS.filter(
+    (item) => matches(item.name) || matches(item.description),
+  );
+  const visibleGroups = GROUPS.map((group) => ({
+    group,
+    tools: catalog.filter((tool) => tool.group === group && (matches(tool.name) || matches(tool.id) || matches(tool.description))),
+  })).filter((entry) => entry.tools.length > 0);
 
   return (
     <div className="tools-studio">
@@ -128,69 +149,71 @@ export function ToolsStudio({ analysis }: { analysis: AnalysisResult | null }) {
           </span>
           <p>
             {t(
-              "Load data, convert it, and inspect the result as a table or chart. These tools run locally without a model call.",
+              "Each tool is a small working app. Pick one from the left; the agent uses the same tools behind the scenes.",
             )}
           </p>
         </div>
         <span className="tools-studio-badge">
-          <Sparkles size={11} /> {t("Token-free data tools")}
+          <Table2 size={11} /> {t("Local · no model call")}
         </span>
       </header>
 
-      <div className="tools-modes">
-        <button className={mode === "data" ? "is-active" : ""} onClick={() => setMode("data")}>
-          <Table2 size={11} /> {t("Data Studio")}
-        </button>
-        <button className={mode === "list" ? "is-active" : ""} onClick={() => setMode("list")}>
-          <ListTodo size={11} /> {t("List Studio")}
-        </button>
-        <button className={mode === "catalog" ? "is-active" : ""} onClick={() => setMode("catalog")}>
-          <Wrench size={11} /> {t("Tool catalog")}
-        </button>
-      </div>
-
-      {mode === "data" ? (
-        <DataStudio analysis={analysis} />
-      ) : mode === "list" ? (
-        <ListStudio analysis={analysis} />
-      ) : (
       <div className="tools-studio-body">
         <aside className="tools-sidebar">
-          <div className="tools-groups">
-            {GROUPS.map((item) => {
-              const Icon = GROUP_ICON[item];
+          <div className="tools-search">
+            <Search size={11} />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t("Search tools…")}
+            />
+          </div>
+          <nav className="tools-nav">
+            <div className="tools-nav-head">{t("Studios")}</div>
+            {visibleSpecials.map((item) => {
+              const Icon = item.icon;
               return (
                 <button
-                  key={item}
-                  className={group === item ? "is-active" : ""}
-                  onClick={() => {
-                    setGroup(item);
-                    const first = tools.find((tool) => tool.group === item);
-                    if (first) selectTool(first);
-                  }}
+                  key={item.id}
+                  className={`tools-nav-item${selected === item.id ? " is-active" : ""}`}
+                  onClick={() => selectSpecial(item.id)}
                 >
                   <Icon size={11} />
-                  {GROUP_LABEL[item]}
+                  <span>{item.name}</span>
                 </button>
               );
             })}
-          </div>
-          <div className="tools-list">
-            {grouped.map((tool) => (
-              <button
-                key={tool.id}
-                className={tool.id === activeId ? "is-active" : ""}
-                onClick={() => selectTool(tool)}
-              >
-                <span>{tool.name}</span>
-                {!tool.implemented ? <small>{t("Soon")}</small> : null}
-              </button>
+            {visibleGroups.map((entry) => (
+              <div key={entry.group}>
+                <div className="tools-nav-head">{GROUP_LABEL[entry.group]}</div>
+                {entry.tools.map((tool) => (
+                  <button
+                    key={tool.id}
+                    className={`tools-nav-item${selected === tool.id ? " is-active" : ""}`}
+                    onClick={() => selectCatalog(tool)}
+                    title={tool.description}
+                  >
+                    <span>{tool.name}</span>
+                    <code>{tool.id}</code>
+                  </button>
+                ))}
+              </div>
             ))}
-          </div>
+          </nav>
         </aside>
 
-        <section className="tools-main">
-          {active ? (
+        <main className="tools-main">
+          {selected === "data" ? (
+            <DataStudio analysis={analysis} />
+          ) : selected === "list" ? (
+            <ListStudio analysis={analysis} />
+          ) : selected === "todo" ? (
+            <TodoTool analysis={analysis} />
+          ) : selected === "notes" ? (
+            <NotesTool analysis={analysis} />
+          ) : selected === "reminders" ? (
+            <RemindersTool analysis={analysis} />
+          ) : active ? (
             <>
               <div className="tool-card-head">
                 <div>
@@ -199,16 +222,10 @@ export function ToolsStudio({ analysis }: { analysis: AnalysisResult | null }) {
                 </div>
                 <code>{active.id}</code>
               </div>
-              {needsProject && !analysis ? (
-                <div className="tool-warning">
-                  <AlertTriangle size={12} />
-                  {t("Open a project to use productivity tools.")}
-                </div>
-              ) : null}
               {active.input !== "none" ? (
                 <>
                   <div className="tool-input-head">
-                    <span>{active.input === "json" ? "JSON" : "Metin"}</span>
+                    <span>{active.input === "json" ? "JSON" : t("Text")}</span>
                     {active.example ? (
                       <button onClick={() => setInput(active.example ?? "")}>
                         <Copy size={10} /> {t("Load example")}
@@ -229,7 +246,7 @@ export function ToolsStudio({ analysis }: { analysis: AnalysisResult | null }) {
                 <button
                   className="btn btn-primary tool-run"
                   onClick={() => void run()}
-                  disabled={busy || (needsProject && !analysis)}
+                  disabled={busy}
                 >
                   {busy ? <Loader2 size={12} className="is-spinning" /> : <Play size={12} />}
                   {t("Run tool")}
@@ -250,9 +267,8 @@ export function ToolsStudio({ analysis }: { analysis: AnalysisResult | null }) {
               {t("Select a tool to start.")}
             </div>
           )}
-        </section>
+        </main>
       </div>
-      )}
     </div>
   );
 }

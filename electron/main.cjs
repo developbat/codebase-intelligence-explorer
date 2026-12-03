@@ -257,7 +257,7 @@ async function startServer() {
   serverProcess.on("exit", (code) => {
     if (!quitting) {
       dialog.showErrorBox(
-        "B.A.D IDE server stopped",
+        "AI Budy server stopped",
         `The local server exited with code ${code ?? "unknown"}. Restart the app.`,
       );
     }
@@ -265,7 +265,7 @@ async function startServer() {
   const ready = await waitForServer(baseUrl);
   if (!ready) {
     dialog.showErrorBox(
-      "B.A.D IDE could not start",
+      "AI Budy could not start",
       `The local server did not become ready at ${baseUrl}.`,
     );
     throw new Error("Server startup timed out.");
@@ -281,7 +281,7 @@ function createWindow(baseUrl) {
     minWidth: 960,
     minHeight: 640,
     backgroundColor: "#070b12",
-    title: "B.A.D IDE",
+    title: "AI Budy",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -301,7 +301,18 @@ function createWindow(baseUrl) {
   });
 }
 
-app.setName("B.A.D IDE");
+app.setName("AI Budy");
+
+// Keep the trial installation's local storage and preferences when the product
+// is renamed. Chat history is project-local; this preserves the smaller prefs.
+const legacyUserData = path.join(app.getPath("appData"), "B.A.D IDE");
+if (fs.existsSync(legacyUserData)) {
+  try {
+    app.setPath("userData", legacyUserData);
+  } catch {
+    // non-fatal
+  }
+}
 
 app.whenReady().then(async () => {
   try {
@@ -314,7 +325,7 @@ app.whenReady().then(async () => {
       }
     });
   } catch (error) {
-    dialog.showErrorBox("B.A.D IDE", error instanceof Error ? error.message : String(error));
+    dialog.showErrorBox("AI Budy", error instanceof Error ? error.message : String(error));
     app.quit();
   }
 });

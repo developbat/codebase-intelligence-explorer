@@ -4204,6 +4204,52 @@ app.get("/api/projects/:id/preview/*", async (req, res) => {
   }
 });
 
+const PROJECT_LIST_KINDS = new Set(["todo", "notes", "reminders"]);
+
+app.get("/api/projects/:id/lists/:kind", async (req, res) => {
+  try {
+    const kind = String(req.params.kind ?? "");
+    if (!PROJECT_LIST_KINDS.has(kind)) {
+      res.status(400).json({ error: "Unknown project list kind." });
+      return;
+    }
+    const analysis = await loadAnalysis(req.params.id);
+    const file = path.join(analysis.rootPath, ".cie", "tools", `${kind}.json`);
+    const raw = await fs.readFile(file, "utf8").catch(() => "[]");
+    const parsed = JSON.parse(raw);
+    res.json({ items: Array.isArray(parsed) ? parsed : [] });
+  } catch (error) {
+    handleError(res, error, 400);
+  }
+});
+
+app.put("/api/projects/:id/lists/:kind", async (req, res) => {
+  try {
+    const kind = String(req.params.kind ?? "");
+    if (!PROJECT_LIST_KINDS.has(kind)) {
+      res.status(400).json({ error: "Unknown project list kind." });
+      return;
+    }
+    const items = req.body?.items;
+    if (!Array.isArray(items)) {
+      res.status(400).json({ error: "An items array is required." });
+      return;
+    }
+    const text = JSON.stringify(items, null, 2);
+    if (Buffer.byteLength(text) > 2_000_000) {
+      res.status(413).json({ error: "Project list is too large." });
+      return;
+    }
+    const analysis = await loadAnalysis(req.params.id);
+    const file = path.join(analysis.rootPath, ".cie", "tools", `${kind}.json`);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, text, { encoding: "utf8", mode: 0o600 });
+    res.json({ ok: true, items });
+  } catch (error) {
+    handleError(res, error, 400);
+  }
+});
+
 app.get("/api/tools/builtin", (_req, res) => {
   res.json({ tools: BUILTIN_TOOLS });
 });

@@ -194,6 +194,16 @@ export const api = {
 
   project: (id: string) => request<AnalysisResult>(`/api/projects/${id}`),
 
+  projectLists: {
+    load: (id: string, kind: "todo" | "notes" | "reminders") =>
+      request<{ items: Array<Record<string, unknown>> }>(`/api/projects/${id}/lists/${kind}`),
+    save: (id: string, kind: "todo" | "notes" | "reminders", items: Array<Record<string, unknown>>) =>
+      request<{ ok: boolean }>(`/api/projects/${id}/lists/${kind}`, {
+        method: "PUT",
+        body: JSON.stringify({ items }),
+      }),
+  },
+
   builtinTools: {
     list: () => request<{ tools: BuiltinToolSpec[] }>("/api/tools/builtin"),
     run: (id: string, input: unknown, projectId?: string) =>

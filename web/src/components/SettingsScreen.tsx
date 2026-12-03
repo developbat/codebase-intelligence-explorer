@@ -11,6 +11,7 @@ import {
   Globe2,
   Library,
   Loader2,
+  Palette,
   RefreshCw,
   Smartphone,
   ScrollText,
@@ -36,6 +37,7 @@ import { ModelPickerPanel } from "./ModelPickerPanel";
 import { MobileDevicesPanel } from "./MobileDevicesPanel";
 import { ToolchainsPanel } from "./ToolchainsPanel";
 import { ToolsPanel } from "./ToolsPanel";
+import { AppearancePanel } from "./AppearancePanel";
 
 export type SettingsTab =
   | "general"
@@ -50,7 +52,8 @@ export type SettingsTab =
   | "reports"
   | "prompts"
   | "skills"
-  | "tools";
+  | "tools"
+  | "appearance";
 
 interface SettingsScreenProps {
   open: boolean;
@@ -93,6 +96,7 @@ const TABS: { id: SettingsTab; label: string; icon: typeof Settings2 }[] = [
   { id: "prompts", label: "Prompts", icon: FileText },
   { id: "skills", label: "Skills", icon: Sparkles },
   { id: "tools", label: "Tools", icon: Wrench },
+  { id: "appearance", label: "Appearance", icon: Palette },
 ];
 
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
@@ -497,7 +501,7 @@ export function SettingsScreen({
                   <div className="settings-project-card">
                     <div>
                       <strong>
-                        B.A.D IDE {desktopUpdate?.currentVersion ?? appInfo?.version ?? "…"}
+                        AI Budy {desktopUpdate?.currentVersion ?? appInfo?.version ?? "…"}
                       </strong>
                       <code>
                         {appInfo?.commit?.slice(0, 7) ?? "—"} · {appInfo?.branch ?? "—"} ·{" "}
@@ -812,6 +816,7 @@ export function SettingsScreen({
             ) : null}
 
             {tab === "tools" ? <ToolsPanel projectId={projectId} /> : null}
+            {tab === "appearance" ? <AppearancePanel /> : null}
           </div>
         </section>
       </div>

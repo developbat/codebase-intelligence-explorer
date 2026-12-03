@@ -911,6 +911,7 @@ export default function App() {
 
   return (
     <div className={`app ${analysis ? "" : "no-analysis"} ${analysis && !inspectorOpen ? "inspector-closed" : ""}`}>
+      <div className="appearance-pattern" aria-hidden="true" />
       <header className="topbar">
         <div
           className="brand"
@@ -927,7 +928,7 @@ export default function App() {
         >
           <img className="brand-logo" src={`/cbe.png?v=${logoVersion}`} alt="" width={31} height={31} />
           <div className="brand-text">
-            <span className="brand-title">B.A.D IDE</span>
+            <span className="brand-title">AI Budy</span>
             <span className="brand-sub">{t("Project intelligence + tools")}</span>
           </div>
         </div>

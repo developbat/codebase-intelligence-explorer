@@ -51,7 +51,7 @@ export function EmptyState({
       <div className="empty-glow" />
       <div className="home-hero">
         <img className="home-hero-logo" src="/cbe.png" alt="" />
-        <div className="home-hero-brand">B.A.D IDE</div>
+        <div className="home-hero-brand">AI Budy</div>
         <h1>
           {t("Understand your code.")}
           <br />
