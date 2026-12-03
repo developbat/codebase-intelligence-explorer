@@ -77,6 +77,8 @@ interface SettingsScreenProps {
   onAutoCheckChange: (value: boolean) => void;
   testTimeout: number;
   onTestTimeoutChange: (value: number) => void;
+  parallelTasks: number;
+  onParallelTasksChange: (value: number) => void;
   onRescan?: () => void;
   onClearRecent?: () => Promise<number | void>;
   onClose: () => void;
@@ -160,6 +162,8 @@ export function SettingsScreen({
   onAutoCheckChange,
   testTimeout,
   onTestTimeoutChange,
+  parallelTasks,
+  onParallelTasksChange,
   onRescan,
   onClearRecent,
   onClose,
@@ -768,6 +772,26 @@ export function SettingsScreen({
                     </select>
                   </label>
                   <p>{t("Long suites can run up to 20 minutes; Stop remains available in the Tests panel.")}</p>
+                </section>
+                <section className="settings-section">
+                  <h3>{t("Parallel work")}</h3>
+                  <label className="settings-field">
+                    <span>{t("Parallel build tasks")}</span>
+                    <select
+                      className="settings-select"
+                      value={parallelTasks}
+                      onChange={(event) => onParallelTasksChange(Number(event.target.value))}
+                    >
+                      <option value={1}>{t("1 · sequential")}</option>
+                      <option value={2}>{t("2 · balanced")}</option>
+                      <option value={3}>{t("3 · fastest")}</option>
+                    </select>
+                  </label>
+                  <p>
+                    {t(
+                      "Independent build tasks can run together. Keep this low on small models or slow machines; file edits still require verification.",
+                    )}
+                  </p>
                 </section>
               </div>
             ) : null}

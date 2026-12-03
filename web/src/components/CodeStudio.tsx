@@ -3423,7 +3423,7 @@ export function CodeStudio({
             language: locale,
             maxTasks: modeForRun === "build" ? 12 : 1,
             maxMinutes: modeForRun === "build" ? 45 : 15,
-            parallelTasks: modeForRun === "build" ? 2 : 1,
+            parallelTasks: modeForRun === "build" ? prefs.parallelTasks : 1,
             workspaceMode: modeForRun,
             specVerify: modeForRun === "build" && agentAllowWrite,
             retryFailed: runOptions.retryFailed === true,

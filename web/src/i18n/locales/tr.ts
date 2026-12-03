@@ -6,6 +6,12 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Parallel work": "Paralel çalışma",
+  "Parallel build tasks": "Paralel derleme görevleri",
+  "1 · sequential": "1 · sıralı",
+  "2 · balanced": "2 · dengeli",
+  "3 · fastest": "3 · en hızlı",
+  "Independent build tasks can run together. Keep this low on small models or slow machines; file edits still require verification.": "Bağımsız derleme görevleri birlikte çalışabilir. Küçük modellerde veya yavaş makinelerde bunu düşük tut; dosya düzenlemeleri yine doğrulama gerektirir.",
   "The default model failed the JSON test. Choose another model for code roles.": "Varsayılan model JSON testinde başarısız oldu. Kod rolleri için başka bir model seç.",
   "Test JSON": "JSON test et",
   "JSON OK": "JSON uyumlu",
