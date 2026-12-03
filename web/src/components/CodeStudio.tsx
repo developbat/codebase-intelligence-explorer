@@ -67,6 +67,7 @@ import { wast } from "@codemirror/legacy-modes/mode/wast";
 import { webIDL } from "@codemirror/legacy-modes/mode/webidl";
 import { xQuery } from "@codemirror/legacy-modes/mode/xquery";
 import { oneDark } from "@codemirror/theme-one-dark";
+import { useAppTheme } from "../lib/appearance";
 import { EditorView, hoverTooltip } from "@codemirror/view";
 import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
 import { linter, lintGutter } from "@codemirror/lint";
@@ -738,6 +739,8 @@ export function CodeStudio({
   onInitialPromptConsumed,
 }: CodeStudioProps) {
   const { t, locale } = useI18n();
+  const appTheme = useAppTheme();
+  const lightEditor = appTheme === "light";
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [intentOpenIndex, setIntentOpenIndex] = useState<number | null>(null);
@@ -6835,7 +6838,7 @@ export function CodeStudio({
                 <CodeMirror
                   value={activeContent}
                   height="100%"
-                  theme={oneDark}
+                  theme={lightEditor ? "light" : oneDark}
                   extensions={[languageExtension(activeFile), lspExtensions]}
                   onCreateEditor={(view) => {
                     editorViewRef.current = view;

@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 export type AppearanceTheme = "midnight" | "forest" | "sunset" | "mono" | "light";
 export type AppearancePattern = "aurora" | "grid" | "dots" | "waves" | "none";
 
@@ -94,4 +96,32 @@ export function saveAppearance(appearance: Appearance): void {
     // storage may be unavailable
   }
   applyAppearance(appearance);
+}
+
+export function useAppTheme(): AppearanceTheme {
+  const [theme, setTheme] = useState<AppearanceTheme>(() => {
+    if (typeof document === "undefined") return DEFAULT_APPEARANCE.theme;
+    const current = document.documentElement.dataset.appTheme;
+    if (current && APPEARANCE_THEMES.some((item) => item.id === current)) {
+      return current as AppearanceTheme;
+    }
+    return readAppearance().theme;
+  });
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    const sync = () => {
+      const current = root.dataset.appTheme;
+      if (current && APPEARANCE_THEMES.some((item) => item.id === current)) {
+        setTheme(current as AppearanceTheme);
+      }
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-app-theme"] });
+    return () => observer.disconnect();
+  }, []);
+
+  return theme;
 }

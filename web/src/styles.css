@@ -29523,3 +29523,972 @@ html[data-app-theme="light"] .status-center,
 html[data-app-theme="light"] .status-right {
   color: var(--text-soft);
 }
+
+/* Light theme: graph and sidebar */
+html[data-app-theme="light"] .lang-select {
+  background: #ffffff;
+  color: var(--text);
+  border-color: var(--line);
+}
+
+html[data-app-theme="light"] .sidebar {
+  background: var(--panel);
+  border-right-color: var(--line);
+}
+
+html[data-app-theme="light"] .search-box input {
+  background: var(--panel-2);
+  color: var(--text);
+  border-color: var(--line);
+}
+
+html[data-app-theme="light"] .search-box input::placeholder {
+  color: var(--muted-2);
+}
+
+html[data-app-theme="light"] .view-tabs {
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+
+html[data-app-theme="light"] .view-tabs button.is-active {
+  color: var(--accent);
+  background: rgba(37, 99, 235, 0.09);
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.22);
+}
+
+html[data-app-theme="light"] .main {
+  background: var(--bg);
+}
+
+html[data-app-theme="light"] .canvas-toolbar {
+  background: rgba(255, 255, 255, 0.86);
+  border-bottom-color: var(--line);
+}
+
+html[data-app-theme="light"] .canvas-legend,
+html[data-app-theme="light"] .react-flow__panel,
+html[data-app-theme="light"] .react-flow__minimap {
+  background: #ffffff;
+  color: var(--text-soft);
+  border-color: var(--line);
+}
+
+html[data-app-theme="light"] .entity-node {
+  background: linear-gradient(180deg, #ffffff, #f2f6fc);
+  border-color: #cbd5e1;
+  border-left-color: var(--node-color);
+  color: var(--text);
+  box-shadow: 0 10px 24px -20px rgba(15, 23, 42, 0.35);
+}
+
+html[data-app-theme="light"] .entity-node:hover {
+  border-color: #94a3b8;
+}
+
+html[data-app-theme="light"] .entity-node small,
+html[data-app-theme="light"] .entity-node .entity-node-meta {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .open-project-button,
+html[data-app-theme="light"] .project-switcher-trigger {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .react-flow__edge-path {
+  stroke: #94a3b8;
+}
+
+html[data-app-theme="light"] .inspector {
+  background: var(--panel);
+  border-left-color: var(--line);
+  color: var(--text);
+}
+
+/* Light theme: Code Studio */
+html[data-app-theme="light"] .code-studio {
+  background: var(--bg);
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .code-studio-sidebar {
+  background: var(--panel);
+  border-right-color: var(--line);
+}
+
+html[data-app-theme="light"] .studio-open-project {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-side-tabs,
+html[data-app-theme="light"] .studio-side-chat,
+html[data-app-theme="light"] .studio-side-chat-list {
+  background: transparent;
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-workflow {
+  background: var(--panel);
+}
+
+html[data-app-theme="light"] .studio-workflow-head {
+  background: var(--panel-2);
+  border-bottom-color: var(--line);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-footer-dock {
+  background: var(--panel);
+  border-top-color: var(--line);
+}
+
+html[data-app-theme="light"] .studio-footer-tabs {
+  background: var(--panel-2);
+  border-bottom-color: var(--line);
+}
+
+html[data-app-theme="light"] .studio-footer-tabs button {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .studio-footer-tabs button.is-active {
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .studio-composer textarea,
+html[data-app-theme="light"] .studio-composer-input-wrap textarea {
+  background: #ffffff;
+  color: var(--text);
+  border-color: var(--line);
+}
+
+html[data-app-theme="light"] .studio-inline-mode select,
+html[data-app-theme="light"] .studio-input-tools select {
+  background: #ffffff;
+  color: var(--text);
+  border-color: var(--line);
+}
+
+html[data-app-theme="light"] .studio-composer,
+html[data-app-theme="light"] .studio-footer-body {
+  background: transparent;
+}
+
+/* Light theme: Settings */
+html[data-app-theme="light"] .settings-screen {
+  background: #ffffff;
+  border-color: var(--line-strong);
+  box-shadow: 0 40px 100px -45px rgba(15, 23, 42, 0.35);
+}
+
+html[data-app-theme="light"] .settings-sidebar {
+  background: var(--panel-2);
+  border-right-color: var(--line);
+}
+
+html[data-app-theme="light"] .settings-brand strong,
+html[data-app-theme="light"] .settings-header h2,
+html[data-app-theme="light"] .settings-section h3 {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .settings-brand small,
+html[data-app-theme="light"] .settings-section p,
+html[data-app-theme="light"] .settings-side-footer {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .settings-tabs > button {
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .settings-tabs > button.is-active {
+  background: rgba(37, 99, 235, 0.09);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .settings-section {
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+
+html[data-app-theme="light"] .settings-select {
+  background: #ffffff;
+  color: var(--text);
+  border-color: var(--line);
+}
+
+html[data-app-theme="light"] .settings-project-card code,
+html[data-app-theme="light"] .settings-project-card strong {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .settings-note {
+  background: rgba(245, 184, 75, 0.08);
+  border-color: rgba(245, 184, 75, 0.25);
+}
+
+html[data-app-theme="light"] .settings-note p {
+  color: #8a6a1f;
+}
+
+html[data-app-theme="light"] .settings-header {
+  border-bottom-color: var(--line);
+}
+
+/* Light theme: Code Studio text contrast */
+html[data-app-theme="light"] .project-switcher-name {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .project-switcher-path {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .studio-side-tabs button {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .studio-side-tabs button.is-active {
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .studio-side-tabs button strong,
+html[data-app-theme="light"] .studio-side-tabs button span {
+  color: inherit;
+}
+
+html[data-app-theme="light"] .studio-side-chat-item > button:first-child {
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-side-chat-item.is-active > button:first-child {
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .studio-side-chat-new {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-workflow-head button {
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-workflow-role,
+html[data-app-theme="light"] .studio-workflow-role small,
+html[data-app-theme="light"] .studio-workflow-role b {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .studio-side-tabs,
+html[data-app-theme="light"] .studio-side-chat,
+html[data-app-theme="light"] .studio-side-chat-list {
+  background: transparent;
+}
+
+html[data-app-theme="light"] .settings-backdrop {
+  background: rgba(15, 23, 42, 0.28);
+}
+
+/* Light theme: final Code Studio contrast */
+html[data-app-theme="light"] .studio-side-chat-head strong {
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-side-chat-head button {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-side-chat-item > button:first-child span {
+  color: inherit;
+}
+
+html[data-app-theme="light"] .studio-side-chat-item.is-active > button:first-child {
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .studio-workflow-details {
+  border-color: var(--line);
+  background: var(--panel-2);
+}
+
+html[data-app-theme="light"] .studio-workflow-details > summary {
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-workflow-details > summary svg {
+  color: var(--accent);
+}
+
+/* Light theme: canvas chips and minimap */
+html[data-app-theme="light"] .canvas-stat,
+html[data-app-theme="light"] button.canvas-stat {
+  background: #ffffff;
+  border-color: var(--line);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .canvas-hint {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .react-flow__minimap {
+  background: #f8fafc !important;
+  border-color: var(--line);
+}
+
+html[data-app-theme="light"] .react-flow__minimap-mask {
+  fill: rgba(15, 23, 42, 0.08);
+}
+
+html[data-app-theme="light"] .react-flow__controls {
+  background: #ffffff;
+  border-color: var(--line);
+  box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.4);
+}
+
+html[data-app-theme="light"] .react-flow__controls-button {
+  background: #ffffff;
+  border-bottom-color: var(--line);
+  color: var(--text-soft);
+  fill: var(--text-soft);
+}
+
+html[data-app-theme="light"] .react-flow__controls-button:hover {
+  background: var(--panel-2);
+}
+
+html[data-app-theme="light"] .react-flow__attribution {
+  background: rgba(255, 255, 255, 0.8);
+}
+
+html[data-app-theme="light"] .react-flow__attribution a {
+  color: var(--muted-2);
+}
+
+/* Light theme: graph node labels */
+html[data-app-theme="light"] .entity-node-label {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .entity-node-sub {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .entity-node-badge {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .entity-node-count,
+html[data-app-theme="light"] .entity-node-heat,
+html[data-app-theme="light"] .entity-node-impact {
+  color: var(--text-soft);
+}
+
+/* Light theme: chat, image and video studios */
+html[data-app-theme="light"] .studio-left-panel,
+html[data-app-theme="light"] .chat-studio-side,
+html[data-app-theme="light"] .image-studio-side {
+  background: var(--panel);
+  border-right-color: var(--line);
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .studio-left-head {
+  border-bottom-color: var(--line);
+}
+
+html[data-app-theme="light"] .studio-left-brand,
+html[data-app-theme="light"] .chat-studio-side-block strong,
+html[data-app-theme="light"] .studio-left-body strong,
+html[data-app-theme="light"] .studio-left-stats strong {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .studio-left-body small,
+html[data-app-theme="light"] .studio-left-body p,
+html[data-app-theme="light"] .studio-left-stats span,
+html[data-app-theme="light"] .studio-left-panel .studio-side-foot,
+html[data-app-theme="light"] .studio-session-empty {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .chat-studio-side-block {
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+
+html[data-app-theme="light"] .chat-studio-side-block p,
+html[data-app-theme="light"] .chat-studio-side-label,
+html[data-app-theme="light"] .chat-studio-field > span {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .chat-studio-field select,
+html[data-app-theme="light"] .chat-studio-field input,
+html[data-app-theme="light"] .chat-studio-field textarea {
+  background: #ffffff;
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .chat-studio-main {
+  background: var(--bg);
+}
+
+html[data-app-theme="light"] .chat-studio-head {
+  background: rgba(255, 255, 255, 0.9);
+  border-bottom-color: var(--line);
+}
+
+html[data-app-theme="light"] .chat-studio-head h2,
+html[data-app-theme="light"] .chat-studio-empty h3 {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .chat-studio-head span,
+html[data-app-theme="light"] .chat-studio-empty,
+html[data-app-theme="light"] .chat-studio-empty p {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .chat-studio-message {
+  background: #ffffff;
+  border-color: var(--line);
+}
+
+html[data-app-theme="light"] .chat-studio-message.is-user {
+  background: rgba(37, 99, 235, 0.07);
+  border-color: rgba(37, 99, 235, 0.2);
+}
+
+html[data-app-theme="light"] .chat-studio-message-head,
+html[data-app-theme="light"] .chat-studio-message-head span {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .chat-studio-message-body {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .chat-studio-sources > summary {
+  color: var(--accent);
+  border-color: rgba(37, 99, 235, 0.22);
+}
+
+html[data-app-theme="light"] .chat-studio-composer {
+  background: var(--panel);
+  border-top-color: var(--line);
+}
+
+html[data-app-theme="light"] .chat-studio-composer textarea {
+  background: #ffffff;
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .chat-studio-composer textarea::placeholder {
+  color: var(--muted-2);
+}
+
+html[data-app-theme="light"] .studio-model-select {
+  background: #ffffff;
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .chat-studio-attach,
+html[data-app-theme="light"] .chat-studio-composer-actions button {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .chat-studio-suggestion {
+  background: #ffffff;
+  border-color: var(--line);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .chat-studio-suggestion:hover {
+  background: var(--panel-2);
+}
+
+html[data-app-theme="light"] .chat-studio-thinking {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text-soft);
+}
+
+/* Light theme: send button and composer accents */
+html[data-app-theme="light"] .chat-studio-send {
+  border-color: rgba(37, 99, 235, 0.3);
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .chat-studio-send:disabled {
+  color: var(--muted);
+  border-color: var(--line);
+  background: var(--panel-2);
+  opacity: 0.75;
+}
+
+html[data-app-theme="light"] .chat-studio-send.is-stop {
+  border-color: rgba(225, 29, 72, 0.3);
+  background: rgba(225, 29, 72, 0.1);
+  color: #be123c;
+}
+
+html[data-app-theme="light"] .chat-studio-attachment,
+html[data-app-theme="light"] .chat-studio-urls {
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--accent);
+}
+
+/* Light theme: image/video bottom composer */
+html[data-app-theme="light"] .studio-bottom-controls {
+  background: var(--panel);
+  border-top-color: var(--line);
+}
+
+html[data-app-theme="light"] .studio-bottom-controls > textarea {
+  background: #ffffff;
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .studio-bottom-controls > textarea::placeholder {
+  color: var(--muted-2);
+}
+
+html[data-app-theme="light"] .studio-size-select,
+html[data-app-theme="light"] .studio-seed input,
+html[data-app-theme="light"] .studio-composer-perms,
+html[data-app-theme="light"] .studio-composer-model select {
+  background: #ffffff;
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .studio-seed,
+html[data-app-theme="light"] .studio-web-toggle,
+html[data-app-theme="light"] .studio-composer-bottom > span {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .studio-seed input::placeholder {
+  color: var(--muted-2);
+}
+
+html[data-app-theme="light"] .studio-composer-clear {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .image-studio-main {
+  background: var(--bg);
+}
+
+/* Light theme: image/video prompt card */
+html[data-app-theme="light"] .image-studio-main > .studio-bottom-controls {
+  border-color: var(--line);
+  background: #ffffff;
+}
+
+html[data-app-theme="light"] .image-studio-main > .studio-bottom-controls .studio-composer-bottom {
+  border-top-color: var(--line);
+  background: var(--panel-2);
+}
+
+html[data-app-theme="light"] .image-studio-main > .studio-bottom-controls > textarea {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .image-studio-main > .studio-bottom-controls > textarea::placeholder {
+  color: var(--muted-2);
+}
+
+/* Light theme: video studio model pickers */
+html[data-app-theme="light"] .video-model-strip {
+  background: var(--panel-2);
+  border-bottom-color: var(--line);
+}
+
+html[data-app-theme="light"] .video-model-strip > button {
+  border-color: var(--line);
+  background: #ffffff;
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .video-model-strip > button.is-active {
+  border-color: rgba(37, 99, 235, 0.4);
+  background: rgba(37, 99, 235, 0.09);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .video-model-strip em.needs-key,
+html[data-app-theme="light"] .video-model-grid em.needs-key,
+html[data-app-theme="light"] .video-model-list em.needs-key {
+  color: #b45309;
+}
+
+html[data-app-theme="light"] .video-model-strip em.is-ready,
+html[data-app-theme="light"] .video-model-grid em.is-ready,
+html[data-app-theme="light"] .video-model-list em.is-ready {
+  color: #047857;
+}
+
+html[data-app-theme="light"] .video-model-grid button,
+html[data-app-theme="light"] .video-model-list button {
+  border-color: var(--line);
+  background: #ffffff;
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .video-model-grid button.is-active,
+html[data-app-theme="light"] .video-model-list button.is-active {
+  border-color: rgba(37, 99, 235, 0.45);
+  background: rgba(37, 99, 235, 0.07);
+}
+
+html[data-app-theme="light"] .video-model-grid span,
+html[data-app-theme="light"] .video-model-list span {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .video-key-setup {
+  border-color: rgba(180, 83, 9, 0.25);
+  background: rgba(245, 158, 11, 0.07);
+}
+
+html[data-app-theme="light"] .video-key-setup strong {
+  color: #b45309;
+}
+
+html[data-app-theme="light"] .video-key-setup p {
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .video-key-setup input {
+  background: #ffffff;
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .video-key-setup input::placeholder {
+  color: var(--muted-2);
+}
+
+/* Light theme: video tools panel */
+html[data-app-theme="light"] .video-studio-tools {
+  border-color: var(--line);
+  background: var(--panel-2);
+}
+
+html[data-app-theme="light"] .video-studio-tools > summary {
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .video-studio-tools-inline input,
+html[data-app-theme="light"] .video-studio-tools-inline select {
+  background: #ffffff;
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .video-studio-tools-inline input::placeholder {
+  color: var(--muted-2);
+}
+
+/* Narrow window: keep the topbar and settings button in view */
+@media (max-width: 1100px) {
+  .brand {
+    width: 220px;
+  }
+
+  .product-switcher {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .product-switcher::-webkit-scrollbar {
+    display: none;
+  }
+
+  .product-switcher button {
+    flex: none;
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 860px) {
+  .brand {
+    width: auto;
+    padding: 0 10px;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .product-switcher {
+    margin-left: 4px;
+  }
+
+  .product-switcher button span {
+    display: none;
+  }
+
+  .product-switcher button {
+    padding: 0 7px;
+  }
+}
+
+/* Light theme: scrollbars */
+html[data-app-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #c3cddb;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+html[data-app-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+  background-clip: content-box;
+}
+
+/* Light theme: settings inputs, code blocks and status pills */
+html[data-app-theme="light"] .settings-screen .text-input,
+html[data-app-theme="light"] .settings-screen .secret-input,
+html[data-app-theme="light"] .settings-screen .prompt-textarea,
+html[data-app-theme="light"] .settings-screen .catalog-json {
+  border-color: var(--line);
+  background: #ffffff;
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .settings-screen .secret-input input {
+  background: transparent;
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .settings-screen .text-input::placeholder,
+html[data-app-theme="light"] .settings-screen .prompt-textarea::placeholder {
+  color: var(--muted-2);
+}
+
+html[data-app-theme="light"] .settings-screen .skills-detail {
+  border-color: var(--line);
+  background: var(--panel-2);
+}
+
+html[data-app-theme="light"] .settings-screen .skills-content {
+  border-color: var(--line);
+  background: #f8fafc;
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .settings-screen .skills-detail-head strong,
+html[data-app-theme="light"] .settings-screen strong,
+html[data-app-theme="light"] .settings-screen b,
+html[data-app-theme="light"] .settings-screen td,
+html[data-app-theme="light"] .settings-screen .mono {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .settings-screen code {
+  border-color: var(--line);
+  background: var(--panel-3);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .settings-screen .is-active {
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .settings-screen .update-status {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .settings-screen .update-status.is-checking {
+  border-color: rgba(37, 99, 235, 0.3);
+  background: rgba(37, 99, 235, 0.07);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .settings-screen .reports-verify,
+html[data-app-theme="light"] .settings-screen .reports-review {
+  background: var(--panel-2);
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .settings-screen .reports-verify.is-ok,
+html[data-app-theme="light"] .settings-screen .reports-review.is-ok {
+  background: rgba(5, 150, 105, 0.08);
+  color: #047857;
+}
+
+html[data-app-theme="light"] .settings-screen .reports-verify.is-fail,
+html[data-app-theme="light"] .settings-screen .reports-review.is-fail {
+  background: rgba(217, 119, 6, 0.08);
+  color: #b45309;
+}
+
+html[data-app-theme="light"] .settings-screen .agent-health-list > div.is-bad {
+  color: #be123c;
+}
+
+html[data-app-theme="light"] .settings-screen .usage-table th {
+  background: var(--panel-3);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .settings-screen .usage-card {
+  background: var(--panel-2);
+  border-color: var(--line);
+}
+
+html[data-app-theme="light"] .settings-screen .usage-card > strong,
+html[data-app-theme="light"] .settings-screen .usage-card > span,
+html[data-app-theme="light"] .settings-screen .usage-card > small {
+  color: var(--text);
+}
+
+/* Light theme: agent health rows and numeric/test inputs */
+html[data-app-theme="light"] .settings-screen input[type="number"],
+html[data-app-theme="light"] .settings-screen .prompt-test-box input {
+  border-color: var(--line);
+  background: #ffffff;
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .settings-screen .agent-health-list > div {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .settings-screen .agent-health-list > div.is-bad {
+  border-color: rgba(225, 29, 72, 0.24);
+  background: rgba(225, 29, 72, 0.05);
+}
+
+html[data-app-theme="light"] .settings-screen .agent-health-list > div.is-bad code {
+  color: #be123c;
+}
+
+html[data-app-theme="light"] .settings-screen .agent-health-list small {
+  color: var(--muted);
+}
+
+/* Light theme: Code Studio composer pills */
+html[data-app-theme="light"] .studio-attach-inline,
+html[data-app-theme="light"] .studio-search-inline,
+html[data-app-theme="light"] .studio-input-actions .studio-model-trigger.compact,
+html[data-app-theme="light"] .studio-model-trigger.compact {
+  border-color: var(--line);
+  background: #ffffff;
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-attach-inline:hover:not(:disabled),
+html[data-app-theme="light"] .studio-search-inline:hover,
+html[data-app-theme="light"] .studio-model-trigger.compact:hover {
+  border-color: rgba(37, 99, 235, 0.35);
+  background: var(--panel-2);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .studio-model-trigger-model {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .studio-model-trigger-provider {
+  border-left-color: var(--line);
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .studio-model-trigger.compact > svg {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .studio-composer.is-plan .studio-attach-inline {
+  border-color: rgba(180, 83, 9, 0.3);
+  background: rgba(245, 158, 11, 0.09);
+  color: #b45309;
+}
+
+/* Light theme: Code Studio send button */
+html[data-app-theme="light"] .studio-send-button {
+  border-color: rgba(37, 99, 235, 0.28);
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .studio-send-button:hover:not(:disabled) {
+  border-color: rgba(37, 99, 235, 0.5);
+  background: rgba(37, 99, 235, 0.18);
+  color: var(--accent-strong);
+}
+
+html[data-app-theme="light"] .studio-send-button:disabled {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+html[data-app-theme="light"] .studio-send-button.is-stop {
+  border-color: rgba(225, 29, 72, 0.3);
+  background: rgba(225, 29, 72, 0.09);
+  color: #be123c;
+}
+
+/* Light theme: CodeMirror editor */
+html[data-app-theme="light"] .cm-editor {
+  background: #ffffff;
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .cm-editor .cm-gutters {
+  background: var(--panel-2);
+  border-right-color: var(--line);
+  color: var(--muted-2);
+}
+
+html[data-app-theme="light"] .cm-editor .cm-activeLine,
+html[data-app-theme="light"] .cm-editor .cm-activeLineGutter {
+  background: rgba(37, 99, 235, 0.06);
+}
+
+html[data-app-theme="light"] .cm-editor .cm-selectionBackground,
+html[data-app-theme="light"] .cm-editor .cm-content ::selection {
+  background: rgba(37, 99, 235, 0.16) !important;
+}
+
+html[data-app-theme="light"] .cm-editor .cm-cursor {
+  border-left-color: var(--text);
+}
+
+html[data-app-theme="light"] .cm-editor .cm-panels,
+html[data-app-theme="light"] .cm-editor .cm-tooltip {
+  background: #ffffff;
+  border-color: var(--line);
+  color: var(--text);
+}
