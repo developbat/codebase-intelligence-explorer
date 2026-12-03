@@ -1,7 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { MINESWEEPER_CORE_APP, MINESWEEPER_CORE_HTML } from "./minesweeperCore";
 
 export type StagePatchName =
+  | "minesweeper-core"
   | "minesweeper-flags"
   | "minesweeper-timer"
   | "minesweeper-loss"
@@ -251,6 +253,16 @@ const FLAGS_SCRIPT = `(function () {
 })();
 `;
 
+async function applyCorePatch(rootPath: string): Promise<StagePatchResult> {
+  await fs.writeFile(path.join(rootPath, "index.html"), MINESWEEPER_CORE_HTML, "utf8");
+  await fs.writeFile(path.join(rootPath, "app.js"), MINESWEEPER_CORE_APP, "utf8");
+  return {
+    ok: true,
+    changedFiles: ["index.html", "app.js"],
+    notes: "installed the canonical Minesweeper core",
+  };
+}
+
 async function applyFlagsPatch(rootPath: string): Promise<StagePatchResult> {
   const htmlPath = path.join(rootPath, "index.html");
   const html = await fs.readFile(htmlPath, "utf8").catch(() => "");
@@ -371,6 +383,7 @@ export async function applyStagePatch(
   rootPath: string,
   name: StagePatchName,
 ): Promise<StagePatchResult> {
+  if (name === "minesweeper-core") return applyCorePatch(rootPath);
   if (name === "minesweeper-flags") return applyFlagsPatch(rootPath);
   if (name === "minesweeper-timer") return applyTimerPatch(rootPath);
   if (name === "minesweeper-loss") {

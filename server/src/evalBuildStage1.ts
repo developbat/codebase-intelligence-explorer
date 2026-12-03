@@ -781,6 +781,7 @@ async function runOnce(run: number): Promise<RunResult> {
           microEdit: false,
           buildSession: true,
           preserveStage: STAGE === "2c",
+          ...(STAGE === "2b" ? { stagePatch: "minesweeper-core" } : {}),
           ...(STAGE === "3c1" ? { stagePatch: "minesweeper-loss" } : {}),
           ...(STAGE === "3c1"
             ? {
