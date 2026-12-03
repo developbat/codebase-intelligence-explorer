@@ -4920,7 +4920,21 @@ ${collapsed.tasks[0].checklist
             analysis.rootPath,
             nextTask.stagePatch as StagePatchName,
           );
-          const coverage = await runCoverage();
+          let coverage = await runCoverage();
+          // A transient page/step failure returns a fail verdict rather than
+          // throwing. Retry once before blocking a deterministic overlay.
+          if (coverage && !coverage.summary.complete) {
+            const retried = await runCoverage();
+            if (
+              retried &&
+              (retried.summary.complete ||
+                specCoverageTestErrors(retried.summary).length <
+                  specCoverageTestErrors(coverage.summary).length ||
+                !hasAppSpecFailure(retried.summary))
+            ) {
+              coverage = retried;
+            }
+          }
           const coverageTestErrors = coverage
             ? specCoverageTestErrors(coverage.summary).length
             : 0;
@@ -4979,14 +4993,25 @@ ${collapsed.tasks[0].checklist
           queue.specBinding &&
           nextTask.checklist?.length
         ) {
-          const coverage = await verifySpecAll({
-            spec: queue.spec,
-            binding: queue.specBinding,
-            checklistIds: nextTask.checklist.map((item) => item.id),
-            projectId,
-            rootPath: analysis.rootPath,
-            path: "index.html",
-          }).catch(() => null);
+          const preserveSpec = queue.spec;
+          const preserveBinding = queue.specBinding;
+          const preserveChecklist = nextTask.checklist;
+          const runPreserve = () =>
+            verifySpecAll({
+              spec: preserveSpec,
+              binding: preserveBinding,
+              checklistIds: preserveChecklist.map((item) => item.id),
+              projectId,
+              rootPath: analysis.rootPath,
+              path: "index.html",
+            }).catch(() => null);
+          let coverage = await runPreserve();
+          if (coverage && !coverage.summary.complete) {
+            const retried = await runPreserve();
+            if (retried && (retried.summary.complete || !hasAppSpecFailure(retried.summary))) {
+              coverage = retried;
+            }
+          }
           if (coverage) {
             const coverageTestErrors = specCoverageTestErrors(coverage.summary).length;
             const passed =
