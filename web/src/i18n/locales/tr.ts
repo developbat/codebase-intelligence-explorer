@@ -6,6 +6,11 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Chat model": "Sohbet modeli",
+  "Free-form chat, explanations and questions. Kept separate from the coding model.": "Serbest sohbet, açıklama ve sorular. Kod modelinden ayrı tutulur.",
+  "chat": "sohbet",
+  "Chat uses the main model": "Sohbet ana modeli kullanır",
+  "Chat uses the fast/economy model": "Sohbet hızlı/ekonomik modeli kullanır",
   "Parallel work": "Paralel çalışma",
   "Parallel build tasks": "Paralel derleme görevleri",
   "1 · sequential": "1 · sıralı",

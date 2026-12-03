@@ -217,7 +217,7 @@ export interface AiProviderState {
   keyHint?: string;
 }
 
-export type AiAgentRole = "main" | "planner" | "fast" | "reviewer" | "diagnosis";
+export type AiAgentRole = "main" | "chat" | "planner" | "fast" | "reviewer" | "diagnosis";
 
 export interface AiAgentRoleConfig {
   provider: AiProviderId;

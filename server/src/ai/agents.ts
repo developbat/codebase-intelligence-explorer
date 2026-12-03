@@ -217,6 +217,15 @@ export async function autoConfigureAgents(): Promise<AiAgentAutoResult> {
         : "Current default provider/model",
     },
     {
+      role: "chat",
+      provider: fastProvider.id,
+      model: fastModel,
+      reason:
+        fastProvider.id === main.provider.id && fastModel === main.model
+          ? "Chat uses the main model"
+          : "Chat uses the fast/economy model",
+    },
+    {
       role: "planner",
       ...plannerPick,
     },

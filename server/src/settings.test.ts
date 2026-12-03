@@ -92,6 +92,7 @@ test("provider model lists are cached and agent roles can be configured", async 
       configured.agentRoles.map((role) => [role.role, role.model]),
       [
         ["main", "gpt-test-large"],
+        ["chat", "gpt-test-small"],
         ["planner", "gpt-test-large"],
         ["fast", "gpt-test-small"],
         ["reviewer", "gpt-test-large"],

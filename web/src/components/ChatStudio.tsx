@@ -113,13 +113,23 @@ export function ChatStudio({
     () => modelsForStudio(aiSettings, "chat"),
     [aiSettings],
   );
+  const chatRole = aiSettings?.agentRoles.find((role) => role.role === "chat");
+  const chatRoleModel = chatRole
+    ? { provider: chatRole.provider as AiProviderId, model: chatRole.model }
+    : null;
   const model =
     modelChoice &&
     studioModels.some(
       (row) => row.provider === modelChoice.provider && row.model === modelChoice.model,
     )
       ? modelChoice
-      : preferredStudioModel(aiSettings, "chat", modelChoice);
+      : chatRoleModel &&
+          studioModels.some(
+            (row) =>
+              row.provider === chatRoleModel.provider && row.model === chatRoleModel.model,
+          )
+        ? chatRoleModel
+        : preferredStudioModel(aiSettings, "chat", modelChoice);
 
   const grouped = useMemo(() => {
     const map = new Map<string, { name: string; rows: StudioModelRow[] }>();

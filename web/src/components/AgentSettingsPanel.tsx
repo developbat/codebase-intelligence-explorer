@@ -5,6 +5,7 @@ import {
   Brain,
   CheckCircle2,
   Loader2,
+  MessageSquare,
   RefreshCw,
   Save,
   Sparkles,
@@ -32,13 +33,18 @@ interface AgentSettingsPanelProps {
   onSaved: (settings: AiSettingsPublic) => void;
 }
 
-const ROLE_ORDER: AiAgentRole[] = ["main", "planner", "diagnosis", "fast", "reviewer"];
+const ROLE_ORDER: AiAgentRole[] = ["main", "chat", "planner", "diagnosis", "fast", "reviewer"];
 
 const ROLE_META: Record<AiAgentRole, { title: string; description: string; icon: typeof Bot }> = {
   main: {
     title: "Main coding model",
     description: "Implements normal and hard tasks, edits files, and runs verification.",
     icon: Bot,
+  },
+  chat: {
+    title: "Chat model",
+    description: "Free-form chat, explanations and questions. Kept separate from the coding model.",
+    icon: MessageSquare,
   },
   planner: {
     title: "Task planner",

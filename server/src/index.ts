@@ -650,7 +650,7 @@ app.post("/api/ai/studio/chat", async (req, res) => {
     const useWeb = req.body?.web !== false;
     const config = provider
       ? await resolveProvider(provider as AiProviderId, model)
-      : await resolveAgentRole("main");
+      : await resolveAgentRole("chat");
 
     const lastUser = [...messages].reverse().find((message) => message.role === "user");
     const capabilityQuestion = isCapabilityQuestion(lastUser?.content ?? "");

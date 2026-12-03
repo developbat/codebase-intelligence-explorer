@@ -57,7 +57,7 @@ interface StoredSettings {
   agentMaxOutputTokens: number;
 }
 
-export const AI_AGENT_ROLES: AiAgentRole[] = ["main", "planner", "fast", "reviewer", "diagnosis"];
+export const AI_AGENT_ROLES: AiAgentRole[] = ["main", "chat", "planner", "fast", "reviewer", "diagnosis"];
 const DEFAULT_MODEL_HEALTH: AiModelHealthSettings = {
   protocolFailureLimit: 2,
   emptyFailureLimit: 2,
@@ -143,7 +143,7 @@ function defaults(): StoredSettings {
     defaultModel: main.model,
     providers,
     customProviders: [],
-    agentRoles: { main, planner: main, fast: main, reviewer: main, diagnosis: main },
+    agentRoles: { main, chat: main, planner: main, fast: main, reviewer: main, diagnosis: main },
     modelHealth: DEFAULT_MODEL_HEALTH,
     autoSwitchModels: true,
     fallback: { chain: [] },
@@ -216,6 +216,12 @@ async function loadStored(): Promise<StoredSettings> {
         parsedRoles.main && typeof parsedRoles.main.provider === "string"
           ? parsedRoles.main
           : fallbackRole,
+      chat:
+        parsedRoles.chat && typeof parsedRoles.chat.provider === "string"
+          ? parsedRoles.chat
+          : parsedRoles.fast && typeof parsedRoles.fast.provider === "string"
+            ? parsedRoles.fast
+            : fallbackRole,
       planner:
         parsedRoles.planner && typeof parsedRoles.planner.provider === "string"
           ? parsedRoles.planner
@@ -556,6 +562,13 @@ export async function updateAiSettings(input: AiSettingsInput): Promise<AiSettin
       stored.agentRoles[role] = { provider: configured.provider, model };
     }
     const main = stored.agentRoles.main;
+    // Chat follows the fast/economy role unless the user explicitly chooses a
+    // separate chat model.
+    if (!input.agentRoles.chat) {
+      stored.agentRoles.chat = input.agentRoles.fast
+        ? stored.agentRoles.fast
+        : main;
+    }
     // Diagnosis follows the planner unless the user explicitly chooses a
     // separate reasoning model for it.
     if (!input.agentRoles.diagnosis && input.agentRoles.planner) {
