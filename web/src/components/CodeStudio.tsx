@@ -1911,6 +1911,14 @@ export function CodeStudio({
   }, []);
 
   const hasRunningJobs = jobs.some((job) => job.status === "running");
+  const incompleteTasks =
+    taskQueue?.tasks.filter((task) => task.status !== "done") ?? [];
+  const budgetBlocked = taskQueue?.tasks.some((task) =>
+    /hard cost cap|not enough lifetime budget|retry refused/i.test(task.notes ?? ""),
+  ) ?? false;
+  const showContinueBanner = Boolean(
+    taskQueue && taskQueue.status !== "running" && incompleteTasks.length > 0 && !chatBusy,
+  );
   // Right-panel tabs stay hidden until they have something to show; the
   // "more" menu still exposes them on demand.
   const showRunTab = rightTab === "run" || Boolean(runResult) || hasRunningJobs;
@@ -3240,28 +3248,25 @@ export function CodeStudio({
   function continueRemainingWork(): void {
     if (!taskQueue || chatBusy) return;
     if (taskQueue.status === "running") return;
-    const exhausted = taskQueue.tasks.some((task) =>
+    const budgetStopped = taskQueue.tasks.some((task) =>
       /hard cost cap|not enough lifetime budget|retry refused/i.test(task.notes ?? ""),
     );
-    if (exhausted) {
-      setError(
-        t(
-          "This task reached its lifetime budget. Start a narrower task instead of replaying the same goal.",
-        ),
-      );
-      return;
-    }
     if (
       !window.confirm(
-        t(
-          "Resume the remaining work? Completed files are preserved, but this will spend more tokens.",
-        ),
+        budgetStopped
+          ? t(
+              "The token safety limit was reached. Continue with a fresh task budget? Completed files are preserved and extra tokens will be used.",
+            )
+          : t(
+              "Resume the remaining work? Completed files are preserved, but this will spend more tokens.",
+            ),
       )
     ) {
       return;
     }
     void askProject(taskQueue.goal, false, {
       retryFailed: true,
+      resetBudgets: budgetStopped,
       skipClarify: true,
       workspaceMode: "build",
     });
@@ -3285,6 +3290,7 @@ export function CodeStudio({
     appendUser = true,
     runOptions: {
       retryFailed?: boolean;
+      resetBudgets?: boolean;
       confirmed?: boolean;
       skipClarify?: boolean;
       intent?: IntentAnalysis;
@@ -3422,12 +3428,12 @@ export function CodeStudio({
             allowWrite: modeForRun === "build" ? agentAllowWrite : false,
             allowCommands: modeForRun === "build" ? agentAllowCommands : false,
             language: locale,
-            maxTasks: modeForRun === "build" ? 12 : 1,
-            maxMinutes: modeForRun === "build" ? 45 : 15,
+            ...(modeForRun === "build" ? {} : { maxTasks: 1, maxMinutes: 15 }),
             parallelTasks: modeForRun === "build" ? prefs.parallelTasks : 1,
             workspaceMode: modeForRun,
             specVerify: modeForRun === "build" && agentAllowWrite,
             retryFailed: runOptions.retryFailed === true,
+            resetBudgets: runOptions.resetBudgets === true,
             clarified: runOptions.skipClarify === true,
             confirmed: runOptions.confirmed === true,
             intent: runOptions.intent,
@@ -3572,15 +3578,16 @@ export function CodeStudio({
         queue?.tasks.filter(
           (task) => task.status === "failed" || task.status === "blocked",
         ) ?? [];
-      const budgetStop = /hard cost cap|not enough lifetime budget|retry refused/i.test(
-        result.summary,
-      );
+      const budgetStop =
+        /hard cost cap|not enough lifetime budget|retry refused/i.test(result.summary) ||
+        (queue?.tasks ?? []).some((task) =>
+          /hard cost cap|not enough lifetime budget|retry refused/i.test(task.notes ?? ""),
+        );
       if (
         !stoppedByUser &&
         prefs.autoContinue &&
         pendingTasks.length > 0 &&
-        blockedTasks.length === 0 &&
-        !budgetStop
+        blockedTasks.length === 0
       ) {
         const done = queue!.tasks.filter((task) => task.status === "done").length;
         const key = `${done}:${pendingTasks.map((task) => task.id).join(",")}`;
@@ -3596,6 +3603,7 @@ export function CodeStudio({
           window.setTimeout(() => {
             void askProject(goal, false, {
               retryFailed: true,
+              resetBudgets: budgetStop,
               skipClarify: true,
               workspaceMode: "build",
             });
@@ -4968,6 +4976,25 @@ export function CodeStudio({
           <div className="studio-footer-body">
             {footerTab === "chat" ? (
               <div className={`studio-composer is-${studioMode}`}>
+                {showContinueBanner ? (
+                  <div className={`studio-continue-banner${budgetBlocked ? " is-budget" : ""}`}>
+                    <div>
+                      <strong>
+                        {budgetBlocked
+                          ? t("Token safety limit reached")
+                          : t("Work remaining")}
+                      </strong>
+                      <small>
+                        {t("{count} task(s) left. Continue with a fresh task budget.", {
+                          count: incompleteTasks.length,
+                        })}
+                      </small>
+                    </div>
+                    <button className="btn btn-primary" onClick={continueRemainingWork}>
+                      {t("Continue")}
+                    </button>
+                  </div>
+                ) : null}
 
           {attachment ? (
             <div className="studio-attachment-chip">

@@ -6,6 +6,18 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Text size": "Yazı boyutu",
+  "Small": "Küçük",
+  "Normal": "Normal",
+  "Large": "Büyük",
+  "More compact menus.": "Daha sık, daha küçük menüler.",
+  "Smaller, denser menus.": "Daha sık, daha küçük menüler.",
+  "Default text size.": "Varsayılan yazı boyutu.",
+  "Larger, more readable menus and content.": "Daha büyük, daha okunur menü ve içerik.",
+  "Token safety limit reached": "Token güvenlik sınırına ulaşıldı",
+  "Work remaining": "Kalan iş var",
+  "{count} task(s) left. Continue with a fresh task budget.": "{count} görev kaldı. Yeni görev bütçesiyle devam et.",
+  "The token safety limit was reached. Continue with a fresh task budget? Completed files are preserved and extra tokens will be used.": "Token güvenlik sınırına ulaşıldı. Yeni görev bütçesiyle devam edilsin mi? Tamamlanan dosyalar korunur, ek token harcanır.",
   "Offline": "Çevrimdışı",
   "Offline: local models and local tools only": "Çevrimdışı: yalnızca yerel modeller ve yerel araçlar",
   "Automatically continue remaining tasks": "Kalan görevlere otomatik devam et",

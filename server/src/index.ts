@@ -3132,6 +3132,7 @@ app.post("/api/projects/:id/ai/loop/stream", async (req, res) => {
         parallelTasks: Number(req.body?.parallelTasks) || undefined,
         replan: req.body?.replan === true,
         retryFailed,
+        resetBudgets: req.body?.resetBudgets === true,
         clarified,
         confirmed: req.body?.confirmed === true,
         specVerify,

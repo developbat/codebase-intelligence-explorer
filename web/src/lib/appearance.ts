@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 
-export type AppearanceTheme = "midnight" | "forest" | "sunset" | "mono" | "light";
+export type AppearanceTheme = "midnight" | "forest" | "sunset" | "mono" | "light" | "standard";
+export type AppearanceFontScale = "compact" | "normal" | "large";
 export type AppearancePattern = "aurora" | "grid" | "dots" | "waves" | "none";
 
 export interface Appearance {
   theme: AppearanceTheme;
   pattern: AppearancePattern;
+  fontScale: AppearanceFontScale;
 }
 
 const STORAGE_KEY = "cie:appearance";
@@ -46,6 +48,22 @@ export const APPEARANCE_THEMES: Array<{
     description: "Açık gri, gündüz arayüzü.",
     swatches: ["#f4f6fb", "#ffffff", "#2563eb"],
   },
+  {
+    id: "standard",
+    label: "Standart",
+    description: "Nötr açık gri, klasik IDE görünümü.",
+    swatches: ["#e9edf3", "#f8fafc", "#475569"],
+  },
+];
+
+export const APPEARANCE_FONT_SCALES: Array<{
+  id: AppearanceFontScale;
+  label: string;
+  description: string;
+}> = [
+  { id: "compact", label: "Küçük", description: "Daha sık, daha küçük menüler." },
+  { id: "normal", label: "Normal", description: "Varsayılan yazı boyutu." },
+  { id: "large", label: "Büyük", description: "Menü ve içerik yazıları daha okunur." },
 ];
 
 export const APPEARANCE_PATTERNS: Array<{
@@ -63,6 +81,7 @@ export const APPEARANCE_PATTERNS: Array<{
 export const DEFAULT_APPEARANCE: Appearance = {
   theme: "midnight",
   pattern: "aurora",
+  fontScale: "normal",
 };
 
 export function readAppearance(): Appearance {
@@ -77,7 +96,10 @@ export function readAppearance(): Appearance {
     const pattern = APPEARANCE_PATTERNS.some((item) => item.id === parsed.pattern)
       ? (parsed.pattern as AppearancePattern)
       : DEFAULT_APPEARANCE.pattern;
-    return { theme, pattern };
+    const fontScale = ["compact", "normal", "large"].includes(parsed.fontScale ?? "")
+      ? (parsed.fontScale as AppearanceFontScale)
+      : DEFAULT_APPEARANCE.fontScale;
+    return { theme, pattern, fontScale };
   } catch {
     return DEFAULT_APPEARANCE;
   }
@@ -85,8 +107,12 @@ export function readAppearance(): Appearance {
 
 export function applyAppearance(appearance: Appearance): void {
   if (typeof document === "undefined") return;
-  document.documentElement.dataset.appTheme = appearance.theme;
-  document.documentElement.dataset.appPattern = appearance.pattern;
+  const root = document.documentElement;
+  const lightLike = appearance.theme === "light" || appearance.theme === "standard";
+  root.dataset.appTheme = lightLike ? "light" : appearance.theme;
+  root.dataset.appPalette = appearance.theme;
+  root.dataset.appPattern = appearance.pattern;
+  root.dataset.appFontScale = appearance.fontScale ?? "normal";
 }
 
 export function saveAppearance(appearance: Appearance): void {

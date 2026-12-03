@@ -4211,6 +4211,30 @@ ${collapsed.tasks[0].checklist
     );
   }
 
+  if (options.resetBudgets) {
+    queue = {
+      ...queue,
+      tasks: queue.tasks.map((task) =>
+        task.status === "failed" || task.status === "blocked"
+          ? { ...task, lifetimeTokens: 0, updatedAt: nowIso() }
+          : task,
+      ),
+      updatedAt: nowIso(),
+    };
+    queue = await saveQueue(analysis.rootPath, queue);
+    emit({
+      type: "log",
+      entry: {
+        id: `log-${Date.now()}-budget-reset`,
+        at: nowIso(),
+        level: "warn",
+        label: "Lifetime budgets reset",
+        detail: "The user chose to continue; failed/blocked tasks start with a fresh lifetime budget.",
+      },
+    });
+    emit({ type: "task", queue });
+  }
+
   if (options.retryFailed) {
     const stalled = queue.tasks.filter(
       (task) =>

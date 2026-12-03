@@ -213,6 +213,8 @@ export interface ProjectTaskLoopOptions {
   retryFailed?: boolean;
   /** The user already answered a plan/intent clarification. */
   clarified?: boolean;
+  /** User explicitly chose to continue after a lifetime budget stop. */
+  resetBudgets?: boolean;
   /** The user confirmed the intent, so a small single-behavior edit may skip diagnosis/planning. */
   confirmed?: boolean;
   /** Enable planner-spec verification and the verify_spec tool for this run. */

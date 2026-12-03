@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, Globe2, Moon, Palette, Sparkles } from "lucide-react";
 import { useI18n } from "../i18n";
 import {
+  APPEARANCE_FONT_SCALES,
   APPEARANCE_PATTERNS,
   APPEARANCE_THEMES,
   DEFAULT_APPEARANCE,
@@ -84,6 +85,23 @@ export function AppearancePanel() {
               {appearance.pattern === pattern.id ? (
                 <span className="appearance-check"><Check size={10} /></span>
               ) : null}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="appearance-section">
+        <h3><Palette size={12} /> {t("Text size")}</h3>
+        <div className="appearance-font-scales">
+          {APPEARANCE_FONT_SCALES.map((scale) => (
+            <button
+              key={scale.id}
+              className={`appearance-font-scale${appearance.fontScale === scale.id ? " is-active" : ""}`}
+              onClick={() => choose({ ...appearance, fontScale: scale.id })}
+              title={scale.description}
+            >
+              <strong>{scale.label}</strong>
+              <small>{scale.description}</small>
             </button>
           ))}
         </div>

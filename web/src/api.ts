@@ -1096,6 +1096,7 @@ export const api = {
         parallelTasks?: number;
         replan?: boolean;
         retryFailed?: boolean;
+        resetBudgets?: boolean;
         clarified?: boolean;
         confirmed?: boolean;
         intent?: IntentAnalysis;
