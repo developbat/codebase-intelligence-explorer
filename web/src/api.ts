@@ -1,3 +1,4 @@
+import type { BuiltinResult, BuiltinToolSpec } from "../../shared/builtinTools";
 import type {
   AnalysisResult,
   BackgroundJob,
@@ -192,6 +193,15 @@ export const api = {
   recent: () => request<{ projects: RecentProject[] }>("/api/recent"),
 
   project: (id: string) => request<AnalysisResult>(`/api/projects/${id}`),
+
+  builtinTools: {
+    list: () => request<{ tools: BuiltinToolSpec[] }>("/api/tools/builtin"),
+    run: (id: string, input: unknown, projectId?: string) =>
+      request<BuiltinResult>("/api/tools/builtin/run", {
+        method: "POST",
+        body: JSON.stringify({ id, input, projectId }),
+      }),
+  },
 
   projectChats: {
     load: (id: string) => request<ProjectChatStore>(`/api/projects/${id}/chats`),

@@ -6,6 +6,16 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Ready-made tools": "Hazır Araçlar",
+  "Load data, convert it, and inspect the result as a table or chart. These tools run locally without a model call.":
+    "Veriyi yükle, dönüştür; sonucu tablo veya grafik olarak gör. Bu araçlar model çağrısı olmadan yerelde çalışır.",
+  "Token-free data tools": "Tokensız veri araçları",
+  "Run tool": "Aracı çalıştır",
+  "Load example": "Örnek yükle",
+  "Select a tool to start.": "Başlamak için bir araç seç.",
+  "Open a project to use productivity tools.": "Üretkenlik araçları için bir proje aç.",
+  "No model call is used for this conversion.": "Bu dönüşüm için model çağrısı kullanılmaz.",
+  "Soon": "Yakında",
   // Shell / navigation
   "Codebase Explorer": "Codebase Explorer",
   "Static code intelligence": "Statik kod zekâsı",

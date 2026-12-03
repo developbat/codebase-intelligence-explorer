@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Sparkles,
   TriangleAlert,
+  Wrench,
   X,
 } from "lucide-react";
 import { api, type AnalysisResult, type ChangeReport, type GitStatus, type RecentProject } from "./api";
@@ -40,6 +41,7 @@ import { BusinessFlowPanel } from "./components/BusinessFlowPanel";
 import { TourButton } from "./components/TourButton";
 import { IndexStatusBadge } from "./components/IndexStatusBadge";
 import { SettingsScreen, type SettingsTab } from "./components/SettingsScreen";
+import { ToolsStudio } from "./components/ToolsStudio";
 import type { AiSettingsPublic } from "../../shared/ai";
 import { buildViewGraph, findDataFlowStart, type CommitHighlight, type ViewMode } from "./lib/viewGraph";
 import { build3DGraph } from "./lib/threeGraph";
@@ -108,7 +110,7 @@ export default function App() {
   const { t, tn, locale, localeInfo, locales, setLocale } = useI18n();
   const analysisSteps = ANALYSIS_STEP_KEYS.map((key) => t(key));
   const [logoVersion] = useState(() => Date.now().toString(36));
-  const [product, setProduct] = useState<"intelligence" | "studio" | "chat" | "image" | "video">(() => {
+  const [product, setProduct] = useState<"intelligence" | "studio" | "chat" | "tools" | "image" | "video">(() => {
     const stored = localStorage.getItem("cie:product");
     return stored === "studio" || stored === "chat" || stored === "image" || stored === "video"
       ? stored
@@ -327,7 +329,7 @@ export default function App() {
     setAnalysis(null);
     setDialogOpen(false);
     setError(null);
-    setProduct("intelligence");
+    setProduct("studio");
     setMode("universe");
     setSelectedFolder(null);
     setSelectedFile(null);
@@ -694,7 +696,7 @@ export default function App() {
     setInspectorOpen(true);
   }
 
-  function changeProduct(next: "intelligence" | "studio" | "chat" | "image" | "video") {
+  function changeProduct(next: "intelligence" | "studio" | "chat" | "tools" | "image" | "video") {
     setProduct(next);
     if (next === "studio") {
       setShowcaseOpen(false);
@@ -933,12 +935,12 @@ export default function App() {
         {analysis ? (
         <div className="product-switcher" role="tablist" aria-label={t("Product")}>
           <button
-            className={product === "intelligence" ? "is-active" : ""}
-            onClick={() => changeProduct("intelligence")}
-            title={t("Intelligence Explorer")}
+            className={product === "chat" ? "is-active" : ""}
+            onClick={() => changeProduct("chat")}
+            title={t("Chat Studio")}
           >
-            <Network size={13} />
-            <span>{t("Intelligence")}</span>
+            <MessageSquare size={13} />
+            <span>{t("Chat")}</span>
           </button>
           <button
             className={product === "studio" ? "is-active" : ""}
@@ -949,12 +951,20 @@ export default function App() {
             <span>{t("Project")}</span>
           </button>
           <button
-            className={product === "chat" ? "is-active" : ""}
-            onClick={() => changeProduct("chat")}
-            title={t("Chat Studio")}
+            className={product === "tools" ? "is-active" : ""}
+            onClick={() => changeProduct("tools")}
+            title={t("Ready-made tools")}
           >
-            <MessageSquare size={13} />
-            <span>{t("Chat")}</span>
+            <Wrench size={13} />
+            <span>{t("Tools")}</span>
+          </button>
+          <button
+            className={product === "intelligence" ? "is-active" : ""}
+            onClick={() => changeProduct("intelligence")}
+            title={t("Intelligence Explorer")}
+          >
+            <Network size={13} />
+            <span>{t("Intelligence")}</span>
           </button>
           <button
             className={product === "image" ? "is-active" : ""}
@@ -976,7 +986,7 @@ export default function App() {
         ) : null}
 
         <div className="breadcrumbs" style={{ display: analysis ? undefined : "none" }}>
-          {product === "studio" || product === "chat" || product === "image" || product === "video" ? null : (
+          {product === "studio" || product === "chat" || product === "tools" || product === "image" || product === "video" ? null : (
             <>
               {analysis && mode !== "universe" && mode !== "3d" ? (
                 <button
@@ -1135,6 +1145,8 @@ export default function App() {
             }}
           />
         </Suspense>
+      ) : product === "tools" ? (
+        <ToolsStudio analysis={analysis} />
       ) : product === "chat" && analysis ? (
         <Suspense
           fallback={

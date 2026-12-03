@@ -5,6 +5,7 @@ import { createArchive, createDocument, type DocumentFormat } from "../../docume
 import { listProjectTools } from "../../projectTools";
 import { checkToolchains } from "../../toolchains";
 import type { AgentToolContext, AgentToolHandler, AgentToolResult } from "./types";
+import { formatBuiltinResult, runBuiltinTool } from "../../builtinTools";
 
 const checkToolchainsHandler: AgentToolHandler = async (): Promise<AgentToolResult> => {
   const report = await checkToolchains();
@@ -183,6 +184,19 @@ const createGraphicHandler: AgentToolHandler = async (context): Promise<AgentToo
   };
 };
 
+async function runBuiltinToolHandler(context: AgentToolContext): Promise<AgentToolResult> {
+  const tool = String(
+    context.args.tool ?? context.args.name ?? context.args.id ?? "",
+  ).trim();
+  if (!tool) throw new Error("A built-in tool id is required.");
+  const input = context.args.input ?? context.args.value ?? "";
+  const result = await runBuiltinTool(tool, input, context.analysis.rootPath);
+  return {
+    observation: formatBuiltinResult(result).slice(0, 6000),
+    ok: true,
+  };
+}
+
 export const BUILTIN_TOOL_HANDLERS: Record<string, AgentToolHandler> = {
   check_toolchains: checkToolchainsHandler,
   list_project_tools: listProjectToolsHandler,
@@ -190,4 +204,5 @@ export const BUILTIN_TOOL_HANDLERS: Record<string, AgentToolHandler> = {
   create_zip: createZipHandler,
   graphic_check: graphicCheckHandler,
   create_graphic: createGraphicHandler,
+  run_builtin_tool: runBuiltinToolHandler,
 };

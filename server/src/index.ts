@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { analyzeProject } from "./analyzer";
+import { BUILTIN_TOOLS, runBuiltinTool } from "./builtinTools";
 import { checkGitUpdate, getAppVersionInfo } from "./appVersion";
 import {
   askProject,
@@ -4200,6 +4201,33 @@ app.get("/api/projects/:id/preview/*", async (req, res) => {
       return;
     }
     res.status(404).end();
+  }
+});
+
+app.get("/api/tools/builtin", (_req, res) => {
+  res.json({ tools: BUILTIN_TOOLS });
+});
+
+app.post("/api/tools/builtin/run", async (req, res) => {
+  try {
+    const id = typeof req.body?.id === "string" ? req.body.id.trim() : "";
+    if (!id) {
+      res.status(400).json({ error: "A built-in tool id is required." });
+      return;
+    }
+    const input = req.body?.input;
+    if (typeof input === "string" && Buffer.byteLength(input) > 2_000_000) {
+      res.status(413).json({ error: "Tool input is too large." });
+      return;
+    }
+    const projectId =
+      typeof req.body?.projectId === "string" && req.body.projectId.trim()
+        ? req.body.projectId.trim()
+        : undefined;
+    const rootPath = projectId ? (await loadAnalysis(projectId)).rootPath : undefined;
+    res.json(await runBuiltinTool(id, input, rootPath));
+  } catch (error) {
+    handleError(res, error, 400);
   }
 });
 

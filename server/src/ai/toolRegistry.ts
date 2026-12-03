@@ -723,6 +723,17 @@ const TOOL_SPECS: AgentToolSpec[] = [
     args: { required: [["location"]], types: { location: "string", units: "string" } },
   },
   {
+    action: "run_builtin_tool",
+    groups: ["tools"],
+    example:
+      '{"action":"run_builtin_tool","args":{"tool":"csv.table","input":"ad,yas\\nAda,30\\nEge,24"}}',
+    description:
+      "Run a deterministic built-in tool locally: JSON/CSV tables, charts, text stats/transform, regex, base64, UUID, date/unit conversion, todo/notes/reminders.",
+    whenToUse:
+      "Use for data/text/productivity conversions instead of writing code. The tool computes the result; pass the raw data in input.",
+    args: { required: [["tool"]], types: { tool: "string", input: "string" } },
+  },
+  {
     action: "run_project_tool",
     groups: ["command"],
     example: '{"action":"run_project_tool","args":{"name":"ui-check","input":{"url":"http://localhost:3000"}}}',
