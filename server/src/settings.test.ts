@@ -152,3 +152,23 @@ test("fallback chain and price caps are persisted", async () => {
     await fs.rm(dataDir, { recursive: true, force: true });
   }
 });
+
+test("command permission categories are persisted and normalized", async () => {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "cie-settings-policy-"));
+  const previous = process.env.CIE_DATA_DIR;
+  process.env.CIE_DATA_DIR = dataDir;
+  try {
+    await updateAiSettings({
+      commandPermissions: { install: "allow", destructive: "ask" },
+    });
+    const settings = await getPublicSettings();
+    assert.equal(settings.commandPermissions.install, "allow");
+    assert.equal(settings.commandPermissions.destructive, "ask");
+    assert.equal(settings.commandPermissions.read, "allow");
+    assert.equal(settings.commandPermissions.network, "ask");
+  } finally {
+    if (previous === undefined) delete process.env.CIE_DATA_DIR;
+    else process.env.CIE_DATA_DIR = previous;
+    await fs.rm(dataDir, { recursive: true, force: true });
+  }
+});

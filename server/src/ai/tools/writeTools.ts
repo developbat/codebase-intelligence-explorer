@@ -136,6 +136,7 @@ const installToolchainHandler: AgentToolHandler = async (
     "install_toolchain",
     id,
     `Install the missing ${id} toolchain using the platform package manager.`,
+    { commandCategory: "install" },
   );
   if (!allowed) throw new Error("The user denied permission to install the toolchain.");
   const result = await installToolchain(id);

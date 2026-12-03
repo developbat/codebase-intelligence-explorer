@@ -263,6 +263,37 @@ export interface AiFallbackSettings {
   maxInputPricePerMillion?: number;
 }
 
+export type AiCommandCategory =
+  | "read"
+  | "build"
+  | "install"
+  | "network"
+  | "git"
+  | "destructive"
+  | "other";
+
+export type AiCommandPolicy = "allow" | "ask" | "deny";
+
+export interface AiCommandPermissions {
+  read: AiCommandPolicy;
+  build: AiCommandPolicy;
+  install: AiCommandPolicy;
+  network: AiCommandPolicy;
+  git: AiCommandPolicy;
+  destructive: AiCommandPolicy;
+  other: AiCommandPolicy;
+}
+
+export const DEFAULT_COMMAND_PERMISSIONS: AiCommandPermissions = {
+  read: "allow",
+  build: "allow",
+  install: "ask",
+  network: "ask",
+  git: "ask",
+  destructive: "deny",
+  other: "ask",
+};
+
 export interface AiSettingsPublic {
   defaultProvider: AiProviderId;
   defaultModel: string;
@@ -274,6 +305,7 @@ export interface AiSettingsPublic {
   localModelsDir: string;
   reviewEdits: boolean;
   taskBudgetMode: AiTaskBudgetMode;
+  commandPermissions: AiCommandPermissions;
   agentMaxOutputTokens: number;
 }
 
@@ -306,6 +338,7 @@ export interface AiSettingsInput {
   localModelsDir?: string;
   reviewEdits?: boolean;
   taskBudgetMode?: AiTaskBudgetMode;
+  commandPermissions?: Partial<AiCommandPermissions>;
   agentMaxOutputTokens?: number;
 }
 

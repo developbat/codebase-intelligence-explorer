@@ -31558,3 +31558,55 @@ html[data-app-theme="light"] .calendar-day:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* Command permission categories */
+.command-policy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.command-policy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(148, 163, 184, 0.035);
+}
+
+.command-policy-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.command-policy-row strong {
+  color: var(--text-soft);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.command-policy-row small {
+  color: var(--muted);
+  font-size: 8px;
+}
+
+.command-policy-row .settings-select {
+  flex: none;
+  width: 92px;
+  margin-top: 0;
+}
+
+html[data-app-theme="light"] .command-policy-row {
+  border-color: var(--line);
+  background: var(--panel-2);
+}
+
+html[data-app-theme="light"] .command-policy-row strong {
+  color: var(--text);
+}

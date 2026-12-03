@@ -43,7 +43,10 @@ const httpRequestHandler: AgentToolHandler = async (context): Promise<AgentToolR
     "http_request",
     url,
     `Send an HTTP ${method} request.`,
-    { preview: bodyValue ? bodyValue.slice(0, 800) : `${method} ${url}` },
+    {
+      preview: bodyValue ? bodyValue.slice(0, 800) : `${method} ${url}`,
+      commandCategory: "network",
+    },
   );
   if (!allowed) throw new Error("The user denied permission to send this HTTP request.");
   const response = await httpRequest({

@@ -128,7 +128,7 @@ import {
 } from "../editor";
 import { chat, type ChatMessage } from "./providers";
 import { chatComplete } from "./complete";
-import { resolveProvider } from "./settings";
+import { getPublicSettings, resolveProvider } from "./settings";
 import { recordUsage } from "./usage";
 import { recordModelOutcome } from "./modelStats";
 import { estimateUsageCost } from "./pricing";
@@ -167,6 +167,7 @@ import {
   type ProjectToolHint,
 } from "./toolRegistry";
 import { runRegisteredTool } from "./tools/registry";
+import { classifyAgentCommand } from "./commandPolicy";
 import type { AgentToolContext } from "./tools/types";
 import { appendLesson, loadQueue } from "../tasks";
 import { addProjectConstraints, compactProjectBrainBrief, ensureProjectBrain } from "../projectBrain";
@@ -3032,7 +3033,7 @@ export async function agentSeedContext(
     const command = tool.installCommands.find(
       (item) => item.platform === toolchainReport?.platform,
     )?.command;
-    return `- ${tool.name} is not installed${command ? `; install: ${command}` : ""}`;
+    return `- ${tool.name} (${tool.id}) is not installed${command ? `; install: ${command}` : ""}`;
   });
   const indexed = await searchProjectIndex(analysis.id, instruction, 6, analysis.rootPath);
   const priorConversations = await searchConversations(analysis.id, instruction, 2);
@@ -3337,7 +3338,9 @@ export async function agentSeedContext(
     git?.available ? `Git: ${git.branch ?? "unknown branch"} · ${git.files.length} changed file(s)` : "",
     workContextLines.length ? `Current work state:\n${workContextLines.join("\n")}` : "",
     environmentLines.length
-      ? `Project environment requirements (detected on this device):\n${environmentLines.join("\n")}`
+      ? `Project environment requirements (detected on this device):\n${environmentLines.join(
+          "\n",
+        )}\nIf a required tool is missing, call install_toolchain with its id when command policy allows installs; otherwise ask the user once and continue after the answer.`
       : "",
   ]
     .filter(Boolean)
@@ -4375,6 +4378,7 @@ export async function runAgentTask(
   const analysis = await loadAnalysis(projectId);
   if (!instruction.trim()) throw new Error("An agent instruction is required.");
   const config = await resolveProvider(options.provider, options.model);
+  const commandPermissions = (await getPublicSettings().catch(() => null))?.commandPermissions;
   const workspaceMode: AiWorkspaceMode =
     options.workspaceMode ?? (options.mode === "ask" ? "ask" : "build");
   const readOnlyMode = workspaceMode !== "build";
@@ -4459,6 +4463,7 @@ export async function runAgentTask(
       previewKind?: "diff" | "text";
       destructive?: boolean;
       forceConfirm?: boolean;
+      commandCategory?: import("../../../shared/ai").AiCommandCategory;
     } = {},
   ): Promise<boolean> => {
     if (readOnlyMode) {
@@ -4470,7 +4475,21 @@ export async function runAgentTask(
       }
       return false;
     }
-    const destructive = options.destructive === true;
+    const commandCategory =
+      kind === "command"
+        ? options.commandCategory ?? classifyAgentCommand(target ?? detail ?? "")
+        : undefined;
+    const destructive = options.destructive === true || commandCategory === "destructive";
+    if (kind === "command" && commandCategory) {
+      const policy = commandPermissions?.[commandCategory] ?? "ask";
+      if (policy === "deny") {
+        log("warn", "Command denied by policy", `${commandCategory} · ${target ?? ""}`);
+        return false;
+      }
+      if (policy === "allow" && !destructive) {
+        return true;
+      }
+    }
     if (!destructive && options.forceConfirm !== true) {
       if (kind === "write" && writeApproved) return true;
       if (kind === "command" && commandsApproved) return true;
@@ -8760,7 +8779,7 @@ export async function runAgentTask(
           "run_command",
           command,
           `Working directory: ${cwd ?? "."}`,
-          { preview: command },
+          { preview: command, commandCategory: classifyAgentCommand(command) },
         );
         if (!commandAllowed) throw new Error("The user denied permission to run this command.");
         const result = await withCommandLock(projectId, () =>
@@ -8829,7 +8848,7 @@ export async function runAgentTask(
           "run_background",
           command,
           `Background process. Working directory: ${bgCwd ?? "."}`,
-          { preview: command },
+          { preview: command, commandCategory: classifyAgentCommand(command) },
         );
         if (!bgAllowed) throw new Error("The user denied permission to start the background process.");
         const job = await startBackgroundProcess(analysis.rootPath, projectId, command, bgCwd);

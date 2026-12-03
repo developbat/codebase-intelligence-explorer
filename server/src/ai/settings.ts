@@ -4,6 +4,7 @@ import type {
   AiAgentRole,
   AiAgentRoleConfig,
   AiCustomProviderInput,
+  AiCommandPermissions,
   AiFallbackSettings,
   AiModelHealthSettings,
   AiProviderId,
@@ -14,6 +15,7 @@ import type {
 import {
   AI_PROVIDERS,
   CUSTOM_PROVIDER_PREFIX,
+  DEFAULT_COMMAND_PERMISSIONS,
   isKeylessProvider,
   providerInfo,
 } from "../../../shared/ai";
@@ -54,6 +56,7 @@ interface StoredSettings {
   localModelsDir: string;
   reviewEdits: boolean;
   taskBudgetMode: AiTaskBudgetMode;
+  commandPermissions: AiCommandPermissions;
   agentMaxOutputTokens: number;
 }
 
@@ -151,8 +154,20 @@ function defaults(): StoredSettings {
     localModelsDir: path.join(getDataDir(), "local-models"),
     reviewEdits: true,
     taskBudgetMode: "off",
+    commandPermissions: { ...DEFAULT_COMMAND_PERMISSIONS },
     agentMaxOutputTokens: 16_000,
   };
+}
+
+function normalizeCommandPermissions(
+  input?: Partial<AiCommandPermissions>,
+): AiCommandPermissions {
+  const next = { ...DEFAULT_COMMAND_PERMISSIONS };
+  for (const key of Object.keys(next) as (keyof AiCommandPermissions)[]) {
+    const value = input?.[key];
+    if (value === "allow" || value === "ask" || value === "deny") next[key] = value;
+  }
+  return next;
 }
 
 function normalizeFallback(input?: Partial<AiFallbackSettings>): AiFallbackSettings {
@@ -274,6 +289,7 @@ async function loadStored(): Promise<StoredSettings> {
         parsed.taskBudgetMode === "stop" || parsed.taskBudgetMode === "warn"
           ? parsed.taskBudgetMode
           : "off",
+      commandPermissions: normalizeCommandPermissions(parsed.commandPermissions),
       agentMaxOutputTokens:
         Number.isFinite(Number(parsed.agentMaxOutputTokens)) &&
         Number(parsed.agentMaxOutputTokens) >= 2_000
@@ -360,6 +376,7 @@ export async function getPublicSettings(): Promise<AiSettingsPublic> {
     localModelsDir: stored.localModelsDir,
     reviewEdits: stored.reviewEdits !== false,
     taskBudgetMode: stored.taskBudgetMode ?? "off",
+    commandPermissions: stored.commandPermissions ?? { ...DEFAULT_COMMAND_PERMISSIONS },
     agentMaxOutputTokens: stored.agentMaxOutputTokens ?? 16_000,
   };
 }
@@ -543,6 +560,13 @@ export async function updateAiSettings(input: AiSettingsInput): Promise<AiSettin
       input.taskBudgetMode === "stop" || input.taskBudgetMode === "warn"
         ? input.taskBudgetMode
         : "off";
+  }
+
+  if (input.commandPermissions) {
+    stored.commandPermissions = normalizeCommandPermissions({
+      ...stored.commandPermissions,
+      ...input.commandPermissions,
+    });
   }
 
   if (input.agentMaxOutputTokens !== undefined) {

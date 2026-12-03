@@ -22,7 +22,8 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import type { AiSettingsPublic } from "../../../shared/ai";
+import type { AiCommandCategory, AiSettingsPublic } from "../../../shared/ai";
+import { DEFAULT_COMMAND_PERMISSIONS } from "../../../shared/ai";
 import { useI18n } from "../i18n";
 import { api } from "../api";
 import { desktopUpdates, type DesktopUpdateState } from "../desktopUpdates";
@@ -179,6 +180,7 @@ export function SettingsScreen({
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null);
   const [clearRecentBusy, setClearRecentBusy] = useState(false);
   const [budgetBusy, setBudgetBusy] = useState(false);
+  const [commandPolicyBusy, setCommandPolicyBusy] = useState<string | null>(null);
   const screenRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -688,8 +690,64 @@ export function SettingsScreen({
                       checked={agentAllowCommands}
                       onChange={onAgentAllowCommandsChange}
                       title={t("Pre-approve commands")}
-                      description={t("Build, test and typecheck commands can run without an extra prompt.")}
+                      description={t("Pre-approves commands in the Ask categories for this project.")}
                     />
+                  </div>
+                </section>
+
+                <section className="settings-section">
+                  <h3>{t("Command permissions")}</h3>
+                  <p>
+                    {t(
+                      "Choose how each command category is handled. Allow runs without asking, Ask uses the permission dialog, Deny blocks the command.",
+                    )}
+                  </p>
+                  <div className="command-policy-list">
+                    {([
+                      ["read", "Read-only commands", "ls, cat, git status, version checks"],
+                      ["build", "Build and tests", "npm test, tsc, pytest, php artisan test"],
+                      ["install", "Dependency and tool installs", "npm install, composer install, brew install"],
+                      ["network", "Network access", "curl, git pull, HTTP requests"],
+                      ["git", "Git writes", "commit, add, branch, checkout"],
+                      ["destructive", "Destructive commands", "rm -rf, sudo, git reset --hard"],
+                      ["other", "Other commands", "Anything that matches no category"],
+                    ] as const).map(([category, title, description]) => {
+                      const value =
+                        aiSettings?.commandPermissions?.[category] ??
+                        DEFAULT_COMMAND_PERMISSIONS[category as AiCommandCategory];
+                      return (
+                        <div className="command-policy-row" key={category}>
+                          <span>
+                            <strong>{t(title)}</strong>
+                            <small>{t(description)}</small>
+                          </span>
+                          <select
+                            className="settings-select"
+                            value={value}
+                            disabled={!aiSettings || commandPolicyBusy !== null}
+                            onChange={(event) => {
+                              setCommandPolicyBusy(category);
+                              void api.ai
+                                .updateSettings({
+                                  commandPermissions: {
+                                    [category]: event.target.value as
+                                      | "allow"
+                                      | "ask"
+                                      | "deny",
+                                  },
+                                })
+                                .then(onSettingsSaved)
+                                .catch(() => undefined)
+                                .finally(() => setCommandPolicyBusy(null));
+                            }}
+                          >
+                            <option value="allow">{t("Allow")}</option>
+                            <option value="ask">{t("Ask")}</option>
+                            <option value="deny">{t("Deny")}</option>
+                          </select>
+                        </div>
+                      );
+                    })}
                   </div>
                 </section>
 

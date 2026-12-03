@@ -1,10 +1,11 @@
 import type { AnalysisResult } from "../../../../shared/types";
-import type { AiAgentLogEntry, AiContextFile } from "../../../../shared/ai";
+import type { AiAgentLogEntry, AiCommandCategory, AiContextFile } from "../../../../shared/ai";
 
 export interface ToolPermissionOptions {
   preview?: string;
   destructive?: boolean;
   forceConfirm?: boolean;
+  commandCategory?: AiCommandCategory;
 }
 
 export interface AgentToolContext {

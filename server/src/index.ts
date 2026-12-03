@@ -522,6 +522,10 @@ app.put("/api/ai/settings", async (req, res) => {
         body.taskBudgetMode === "stop" || body.taskBudgetMode === "warn" || body.taskBudgetMode === "off"
           ? body.taskBudgetMode
           : undefined,
+      commandPermissions:
+        body.commandPermissions && typeof body.commandPermissions === "object"
+          ? (body.commandPermissions as AiSettingsInput["commandPermissions"])
+          : undefined,
       agentMaxOutputTokens:
         Number(body.agentMaxOutputTokens) > 0 ? Number(body.agentMaxOutputTokens) : undefined,
     });
