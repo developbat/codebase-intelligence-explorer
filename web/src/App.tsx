@@ -50,6 +50,7 @@ import { formatNumber } from "./lib/constants";
 import { useI18n } from "./i18n";
 import { activeProvider } from "./lib/ai";
 import { updateStudioPrefs, useStudioPrefs } from "./lib/prefs";
+import { useOnline } from "./lib/online";
 import { desktopUpdates, type DesktopUpdateState } from "./desktopUpdates";
 import type { GitChangedFile, GitCommit, GraphNode, ProjectTemplateId } from "../../shared/types";
 
@@ -127,19 +128,7 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("cie:product", product);
   }, [product]);
-  const [online, setOnline] = useState(() =>
-    typeof navigator === "undefined" ? true : navigator.onLine,
-  );
-  useEffect(() => {
-    const goOnline = () => setOnline(true);
-    const goOffline = () => setOnline(false);
-    window.addEventListener("online", goOnline);
-    window.addEventListener("offline", goOffline);
-    return () => {
-      window.removeEventListener("online", goOnline);
-      window.removeEventListener("offline", goOffline);
-    };
-  }, []);
+  const online = useOnline();
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [recent, setRecent] = useState<RecentProject[]>([]);
   const [mode, setMode] = useState<ViewMode>("universe");

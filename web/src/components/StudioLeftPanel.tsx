@@ -78,14 +78,8 @@ export function StudioLeftPanel({
         <button className={tab === "chat" ? "is-active" : ""} onClick={() => setTab("chat")}>
           <MessageSquare size={12} /> {t("Chats")}
         </button>
-        <button className={tab === "details" ? "is-active" : ""} onClick={() => setTab("details")}>
-          <Info size={12} /> {t("Details")}
-        </button>
         <button className={tab === "files" ? "is-active" : ""} onClick={() => setTab("files")}>
           <Folder size={12} /> {t("Files")}
-        </button>
-        <button className={tab === "tools" ? "is-active" : ""} onClick={() => setTab("tools")}>
-          <ListChecks size={12} /> {t("Tools")}
         </button>
       </div>
 

@@ -27,6 +27,7 @@ import {
 import { formatUsd } from "../../../shared/pricing";
 import { api, type AnalysisResult, type RecentProject } from "../api";
 import { useI18n } from "../i18n";
+import { useOnline } from "../lib/online";
 import { MarkdownText } from "./MarkdownText";
 import { LibraryPicker } from "./LibraryPicker";
 import { StudioLeftPanel } from "./StudioLeftPanel";
@@ -113,17 +114,21 @@ export function ChatStudio({
     () => modelsForStudio(aiSettings, "chat"),
     [aiSettings],
   );
+  const online = useOnline();
+  const localModel = studioModels.find((row) => row.provider === "local");
   const chatRole = aiSettings?.agentRoles.find((role) => role.role === "chat");
   const chatRoleModel = chatRole
     ? { provider: chatRole.provider as AiProviderId, model: chatRole.model }
     : null;
   const model =
-    modelChoice &&
-    studioModels.some(
-      (row) => row.provider === modelChoice.provider && row.model === modelChoice.model,
-    )
-      ? modelChoice
-      : chatRoleModel &&
+    !online && localModel
+      ? localModel
+      : modelChoice &&
+          studioModels.some(
+            (row) => row.provider === modelChoice.provider && row.model === modelChoice.model,
+          )
+        ? modelChoice
+        : chatRoleModel &&
           studioModels.some(
             (row) =>
               row.provider === chatRoleModel.provider && row.model === chatRoleModel.model,

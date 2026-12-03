@@ -160,6 +160,7 @@ import { formatTokens } from "./UsageDialog";
 import { formatUsd } from "../../../shared/pricing";
 import { modelSupportsStudio } from "../../../shared/modelCapabilities";
 import { updateStudioPrefs, useStudioPrefs } from "../lib/prefs";
+import { useOnline } from "../lib/online";
 import { AgentPermissionDialog } from "./AgentPermissionDialog";
 import type { SettingsTab } from "./SettingsScreen";
 import { ShellTerminalView } from "./ShellTerminalView";
@@ -843,6 +844,7 @@ export function CodeStudio({
   const [testOutput, setTestOutput] = useState("");
   const testAbortRef = useRef<AbortController | null>(null);
   const prefs = useStudioPrefs(analysis.id);
+  const online = useOnline();
   const testTimeout = prefs.testTimeout;
   const setTestTimeout = (value: number) => updateStudioPrefs({ testTimeout: value });
   const [testGenInstruction, setTestGenInstruction] = useState("");
@@ -3303,8 +3305,16 @@ export function CodeStudio({
     if (!active || (!question.trim() && !attachment) || chatBusy) return;
     setMentionQuery(null);
     setConfirmation(null);
-    const runProvider = runOptions.provider ?? active.provider;
-    const runModel = runOptions.model ?? active.model;
+    const localProvider = !online
+      ? aiSettings?.providers.find(
+          (provider) => provider.id === "local" && (provider.models.length > 0 || provider.model),
+        )
+      : undefined;
+    const offlineModel = localProvider
+      ? { provider: "local" as AiProviderId, model: localProvider.model || localProvider.models[0] }
+      : null;
+    const runProvider = offlineModel?.provider ?? runOptions.provider ?? active.provider;
+    const runModel = offlineModel?.model ?? runOptions.model ?? active.model;
     const baseText = question.trim();
     const text = attachment
       ? `${baseText}${baseText ? "\n\n" : ""}Ek dosya: ${attachment.path}`

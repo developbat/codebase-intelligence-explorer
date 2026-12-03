@@ -14,6 +14,8 @@
   --accent-strong: #3b82f6;
   --violet: #a78bfa;
   --green: #34d399;
+  --success: #34d399;
+  --success-text: #86efac;
   --amber: #f5b84b;
   --red: #fb7185;
   --radius: 10px;
@@ -1647,7 +1649,7 @@ button.canvas-stat {
 }
 
 .git-state.is-clean > span {
-  background: #34d399;
+  background: var(--success);
 }
 
 .git-state.is-dirty {
@@ -2479,7 +2481,7 @@ button.canvas-stat {
 
 .status-added .change-status,
 .status-untracked .change-status {
-  background: #34d399;
+  background: var(--success);
 }
 
 .status-deleted .change-status,
@@ -4729,7 +4731,7 @@ button.canvas-stat {
 }
 
 .ai-provider-state.is-ready {
-  color: #7bc7a7;
+  color: var(--success-text);
 }
 
 .ai-default-badge {
@@ -4787,7 +4789,7 @@ button.canvas-stat {
   margin-left: auto;
   font-family: var(--mono);
   font-size: 8px;
-  color: #7bc7a7;
+  color: var(--success-text);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -5793,7 +5795,7 @@ button.canvas-stat {
 }
 
 .finding-low {
-  border-left-color: #34d399;
+  border-left-color: var(--success);
 }
 
 .finding-head {
@@ -7417,7 +7419,7 @@ button.canvas-stat {
   display: block;
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(90deg, #6ea8fe, #a78bfa, #5eead4);
+  background: linear-gradient(90deg, #6ea8fe, #a78bfa, var(--success-text));
   transition: width 0.35s ease;
 }
 
@@ -8208,7 +8210,7 @@ button.canvas-stat {
   border: 1px solid var(--line);
   border-radius: 5px;
   background: #05090f;
-  color: #5eead4;
+  color: var(--success-text);
   font-family: var(--mono);
   font-size: 9px;
 }
@@ -9777,7 +9779,7 @@ button.canvas-stat {
 .studio-live-toggle.is-on {
   border-color: rgba(52, 211, 153, 0.32);
   background: rgba(16, 185, 129, 0.08);
-  color: #86efac;
+  color: var(--success-text);
 }
 
 .studio-live-test-head > small {
@@ -10839,7 +10841,7 @@ button.canvas-stat {
 }
 
 .studio-agent-step.is-ok summary > svg {
-  color: #5eead4;
+  color: var(--success-text);
 }
 
 .studio-agent-step.is-fail summary > svg {
@@ -10956,7 +10958,7 @@ button.canvas-stat {
 
 .studio-chat-step-list > div.is-ok > span,
 .studio-chat-live-steps > div.is-ok > span {
-  color: #5eead4;
+  color: var(--success-text);
 }
 
 .studio-chat-step-list > div.is-fail > span,
@@ -12698,13 +12700,13 @@ button.canvas-stat {
 }
 
 .ai-provider-add .ai-provider-icon {
-  color: #86efac;
+  color: var(--success-text);
   border-color: rgba(52, 211, 153, 0.25);
   background: rgba(16, 185, 129, 0.12);
 }
 
 .ai-provider-add .ai-provider-name {
-  color: #b9f6d5;
+  color: var(--success-text);
 }
 
 .ai-provider-local {
@@ -12713,13 +12715,13 @@ button.canvas-stat {
 }
 
 .ai-provider-local .ai-provider-icon {
-  color: #86efac;
+  color: var(--success-text);
   border-color: rgba(52, 211, 153, 0.25);
   background: rgba(16, 185, 129, 0.12);
 }
 
 .ai-provider-local .ai-provider-name {
-  color: #c9f7e0;
+  color: var(--success-text);
 }
 
 .ai-provider-local.is-active {
@@ -12738,7 +12740,7 @@ button.canvas-stat {
   border: 1px solid rgba(52, 211, 153, 0.3);
   border-radius: 3px;
   background: rgba(16, 185, 129, 0.1);
-  color: #a7f3d0;
+  color: var(--success-text);
   font-size: 7px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -13350,7 +13352,7 @@ button.canvas-stat {
 }
 
 .studio-job-dot.is-running {
-  background: #5eead4;
+  background: var(--success-text);
   box-shadow: 0 0 0 2px rgba(94, 234, 212, 0.16);
   animation: studio-job-pulse 1.4s ease-in-out infinite;
 }
@@ -13629,7 +13631,7 @@ button.canvas-stat {
 }
 
 .studio-live-log > div.is-success .studio-live-log-dot {
-  background: #5eead4;
+  background: var(--success-text);
 }
 
 .studio-live-log > div.is-error .studio-live-log-dot {
@@ -15018,7 +15020,7 @@ button.canvas-stat {
 
 .settings-toggle > i.is-on::after {
   transform: translateX(13px);
-  background: #5eead4;
+  background: var(--success-text);
 }
 
 .settings-note {
@@ -15910,7 +15912,7 @@ button.canvas-stat {
   border: 1px solid rgba(94, 234, 212, 0.22);
   border-radius: 4px;
   background: rgba(94, 234, 212, 0.06);
-  color: #9fe8d8;
+  color: var(--success-text);
   font-size: 7.5px;
 }
 
@@ -16042,7 +16044,7 @@ button.canvas-stat {
   border: 1px solid rgba(52, 211, 153, 0.22);
   border-radius: 7px;
   background: rgba(16, 185, 129, 0.05);
-  color: #a7f3d0;
+  color: var(--success-text);
   font-size: 8.5px;
   line-height: 1.45;
 }
@@ -16167,7 +16169,7 @@ button.canvas-stat {
 }
 
 .template-card em {
-  color: #5eead4;
+  color: var(--success-text);
   font-size: 7.5px;
   font-style: normal;
 }
@@ -16356,7 +16358,7 @@ button.canvas-stat {
 
 .skill-toggle > i.is-on::after {
   transform: translateX(11px);
-  background: #5eead4;
+  background: var(--success-text);
 }
 
 .skill-toggle > input:disabled + i {
@@ -16420,7 +16422,7 @@ button.canvas-stat {
 .skill-scope.is-project {
   border-color: rgba(94, 234, 212, 0.3);
   background: rgba(94, 234, 212, 0.07);
-  color: #9fe8d8;
+  color: var(--success-text);
 }
 
 .skill-scope.is-global {
@@ -16672,7 +16674,7 @@ button.canvas-stat {
 .skills-footnote svg {
   flex: none;
   margin-top: 1px;
-  color: #5eead4;
+  color: var(--success-text);
 }
 
 .skills-sources-line {
@@ -16808,7 +16810,7 @@ button.canvas-stat {
 
 .skills-catalog-actions a {
   display: inline-flex;
-  color: #5eead4;
+  color: var(--success-text);
 }
 
 .skills-catalog-actions button {
@@ -16948,7 +16950,7 @@ button.canvas-stat {
   border: 1px solid rgba(94, 234, 212, 0.18);
   border-radius: 6px;
   background: rgba(94, 234, 212, 0.06);
-  color: #9fe8d8;
+  color: var(--success-text);
   font-size: 7.5px;
 }
 
@@ -17036,7 +17038,7 @@ button.canvas-stat {
 .agent-settings-note svg {
   flex: none;
   margin-top: 1px;
-  color: #5eead4;
+  color: var(--success-text);
 }
 
 .agent-role-grid {
@@ -17143,7 +17145,7 @@ button.canvas-stat {
 }
 
 .agent-auto-result span {
-  color: #5eead4;
+  color: var(--success-text);
   font-size: 7px;
   text-transform: uppercase;
 }
@@ -17220,7 +17222,7 @@ button.canvas-stat {
 .studio-loop-toggle.is-on {
   border-color: rgba(94, 234, 212, 0.3);
   background: rgba(94, 234, 212, 0.07);
-  color: #9fe8d8;
+  color: var(--success-text);
 }
 
 .task-queue-card {
@@ -17322,7 +17324,7 @@ button.canvas-stat {
 }
 
 .task-queue-item.is-done .task-queue-status {
-  color: #5eead4;
+  color: var(--success-text);
 }
 
 .task-queue-item.is-in_progress .task-queue-status {
@@ -17654,7 +17656,7 @@ button.canvas-stat {
 }
 
 .catalog-model-row code {
-  color: #5eead4;
+  color: var(--success-text);
   font-family: var(--mono);
   font-size: 7px;
 }
@@ -18012,7 +18014,7 @@ button.canvas-stat {
 
 .studio-project-tools-list small {
   flex: none;
-  color: #5eead4;
+  color: var(--success-text);
   font-size: 7px;
 }
 
@@ -18041,7 +18043,7 @@ button.canvas-stat {
 .studio-live-preview-tabs > button.is-active {
   border-color: rgba(94, 234, 212, 0.4);
   background: rgba(94, 234, 212, 0.08);
-  color: #9fe8d8;
+  color: var(--success-text);
 }
 
 .studio-workflow {
@@ -18410,7 +18412,7 @@ button.canvas-stat {
 
 .agent-health-list code {
   flex: none;
-  color: #5eead4;
+  color: var(--success-text);
   font-family: var(--mono);
   font-size: 7px;
 }
@@ -18719,7 +18721,7 @@ button.canvas-stat {
 .topbar-index.is-ready {
   border-color: rgba(52, 211, 153, 0.32);
   background: rgba(16, 185, 129, 0.09);
-  color: #34d399;
+  color: var(--success);
 }
 
 .topbar-index.is-building {
@@ -19309,7 +19311,7 @@ button.canvas-stat {
 }
 
 .usage-card em {
-  color: #5eead4;
+  color: var(--success-text);
   font-family: var(--mono);
   font-size: 8px;
   font-style: normal;
@@ -19406,7 +19408,7 @@ button.canvas-stat {
   border: 1px solid rgba(94, 234, 212, 0.2);
   border-radius: 7px;
   background: rgba(94, 234, 212, 0.06);
-  color: #9fe8d8;
+  color: var(--success-text);
   font-size: 8px;
 }
 
@@ -19551,7 +19553,7 @@ button.canvas-stat {
 }
 
 .usage-card-totals em {
-  color: #5eead4;
+  color: var(--success-text);
   font-family: var(--mono);
   font-size: 18px;
   font-style: normal;
@@ -19788,7 +19790,7 @@ button.canvas-stat {
 .studio-mode-badge.is-build {
   border-color: rgba(52, 211, 153, 0.35);
   background: rgba(16, 185, 129, 0.1);
-  color: #86efac;
+  color: var(--success-text);
 }
 
 .studio-mode-pill.is-research,
@@ -20119,7 +20121,7 @@ button.canvas-stat {
 .studio-plan-result-actions button.primary-button {
   border-color: rgba(52, 211, 153, 0.4);
   background: rgba(16, 185, 129, 0.13);
-  color: #a7f3d0;
+  color: var(--success-text);
 }
 
 .studio-plan-result-actions button:disabled {
@@ -20222,7 +20224,7 @@ button.canvas-stat {
 .studio-plans-actions button.is-primary {
   border-color: rgba(52, 211, 153, 0.35);
   background: rgba(16, 185, 129, 0.1);
-  color: #a7f3d0;
+  color: var(--success-text);
 }
 
 .studio-plans-actions button:disabled {
@@ -20580,7 +20582,7 @@ button.canvas-stat {
 }
 
 .toolchains-summary .is-ok {
-  color: #86efac;
+  color: var(--success-text);
 }
 
 .environment-banner {
@@ -21046,7 +21048,7 @@ button.canvas-stat {
 }
 
 .topbar-index.is-ready {
-  color: #86efac;
+  color: var(--success-text);
 }
 
 .topbar-index.is-warning {
@@ -21359,7 +21361,7 @@ button.canvas-stat {
 }
 
 .studio-model-picked-auto {
-  color: #86efac;
+  color: var(--success-text);
   font-size: 9px;
 }
 
@@ -21456,7 +21458,7 @@ button.canvas-stat {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #a7f3d0;
+  color: var(--success-text);
   font-size: 10.5px;
 }
 
@@ -21495,7 +21497,7 @@ button.canvas-stat {
 .local-model-list button {
   border: 0;
   background: transparent;
-  color: #86efac;
+  color: var(--success-text);
   font-size: 8.5px;
   cursor: pointer;
 }
@@ -21591,7 +21593,7 @@ button.canvas-stat {
   border: 1px solid rgba(52, 211, 153, 0.28);
   border-radius: 5px;
   background: rgba(16, 185, 129, 0.08);
-  color: #86efac;
+  color: var(--success-text);
   font-size: 7.5px;
 }
 
@@ -21618,7 +21620,7 @@ button.canvas-stat {
   border: 1px dashed rgba(52, 211, 153, 0.28);
   border-radius: 6px;
   background: transparent;
-  color: #86efac;
+  color: var(--success-text);
   font-family: var(--mono);
   font-size: 8px;
   cursor: pointer;
@@ -21707,7 +21709,7 @@ button.canvas-stat {
 .studio-model-row.is-selected .studio-model-row-check {
   border-color: rgba(52, 211, 153, 0.5);
   background: rgba(16, 185, 129, 0.14);
-  color: #86efac;
+  color: var(--success-text);
 }
 
 .studio-model-row-name {
@@ -21733,7 +21735,7 @@ button.canvas-stat {
 
 .studio-model-row-use:disabled {
   border-color: transparent;
-  color: #86efac;
+  color: var(--success-text);
   cursor: default;
 }
 
@@ -21842,7 +21844,7 @@ button.canvas-stat {
 
 .model-picker-row .ghost-button.is-selected {
   border-color: rgba(52, 211, 153, 0.4);
-  color: #86efac;
+  color: var(--success-text);
 }
 
 /* Selected models summary in Agent workers */
@@ -21915,7 +21917,7 @@ button.canvas-stat {
 }
 
 .agent-selected-auto {
-  color: #86efac !important;
+  color: var(--success-text) !important;
 }
 
 .agent-advanced {
@@ -21981,7 +21983,7 @@ button.canvas-stat {
   border: 1px dashed rgba(52, 211, 153, 0.3);
   border-radius: 6px;
   background: transparent;
-  color: #86efac;
+  color: var(--success-text);
   font-size: 8px;
   cursor: pointer;
 }
@@ -22203,7 +22205,7 @@ button.canvas-stat {
   --run-accent-soft: rgba(167, 139, 250, 0.22);
 }
 .studio-run-status.is-running {
-  --run-accent: #4ade80;
+  --run-accent: var(--success);
   --run-accent-2: #b6f5cf;
   --run-accent-soft: rgba(74, 222, 128, 0.18);
 }
@@ -22584,7 +22586,7 @@ button.canvas-stat {
 }
 
 .studio-pipeline-title {
-  color: #5eead4;
+  color: var(--success-text);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: .12em;
@@ -22678,7 +22680,7 @@ button.canvas-stat {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: #a7f3d0;
+  color: var(--success-text);
   font-size: 8.5px;
 }
 
@@ -22739,7 +22741,7 @@ button.canvas-stat {
 }
 
 .prompt-test-result strong {
-  color: #a7f3d0;
+  color: var(--success-text);
   font-family: var(--mono);
   font-size: 8.5px;
 }
@@ -22975,7 +22977,7 @@ button.canvas-stat {
 
 .reports-status.is-completed {
   background: rgba(52, 211, 153, 0.12);
-  color: #a7f3d0;
+  color: var(--success-text);
 }
 
 .reports-empty {
@@ -23068,7 +23070,7 @@ button.canvas-stat {
 .reports-verify.is-ok,
 .reports-review.is-ok {
   background: rgba(16, 185, 129, 0.06);
-  color: #a7f3d0;
+  color: var(--success-text);
 }
 
 .reports-files {
@@ -23433,7 +23435,7 @@ button.canvas-stat {
   border: 1px solid rgba(52, 211, 153, 0.24);
   border-radius: 999px;
   background: rgba(16, 185, 129, 0.06);
-  color: #86efac;
+  color: var(--success-text);
   font-size: 7px;
   font-weight: 600;
 }
@@ -24035,7 +24037,7 @@ button.canvas-stat {
 
 .video-model-list em.is-ready,
 .video-model-grid em.is-ready {
-  color: #86efac;
+  color: var(--success-text);
 }
 
 .video-model-list em.needs-key,
@@ -24583,7 +24585,7 @@ button.canvas-stat {
   padding: 4px 7px;
   border-radius: 6px;
   background: rgba(52, 211, 153, 0.08);
-  color: #a7f3d0;
+  color: var(--success-text);
   font-size: 8px;
 }
 
@@ -24623,7 +24625,7 @@ button.canvas-stat {
 }
 
 .video-model-strip em.is-ready {
-  color: #86efac;
+  color: var(--success-text);
 }
 
 .video-model-strip a {
@@ -24823,7 +24825,7 @@ button.canvas-stat {
 .studio-job-status.is-running {
   border-color: rgba(94, 234, 212, 0.35);
   background: rgba(94, 234, 212, 0.08);
-  color: #5eead4;
+  color: var(--success-text);
 }
 
 .studio-job-status.is-exited,
@@ -25004,7 +25006,7 @@ button.canvas-stat {
   padding: 0 4px;
   border-radius: 999px;
   background: rgba(94, 234, 212, 0.1);
-  color: #5eead4;
+  color: var(--success-text);
   font-family: var(--mono);
   font-size: 8px;
 }
@@ -25257,7 +25259,7 @@ button.canvas-stat {
 }
 
 .studio-footer-git-files span.is-modified { color: #f5c26b; }
-.studio-footer-git-files span.is-added { color: #5eead4; }
+.studio-footer-git-files span.is-added { color: var(--success-text); }
 .studio-footer-git-files span.is-deleted { color: #f0a1ad; }
 .studio-footer-git-files span.is-untracked { color: #9fc4f5; }
 .studio-footer-git-files span.is-conflicted { color: #ff8fa3; }
@@ -25327,7 +25329,7 @@ button.canvas-stat {
   border: 1px solid rgba(52, 211, 153, 0.24);
   border-radius: 999px;
   background: rgba(16, 185, 129, 0.06);
-  color: #86efac;
+  color: var(--success-text);
   font-family: var(--mono);
   font-size: 7px;
   white-space: nowrap;
@@ -25618,7 +25620,7 @@ button.canvas-stat {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: conic-gradient(#34d399 var(--pct, 0%), rgba(148, 163, 184, 0.13) 0);
+  background: conic-gradient(var(--success) var(--pct, 0%), rgba(148, 163, 184, 0.13) 0);
 }
 
 .pp-gauge::before {
@@ -25731,8 +25733,8 @@ button.canvas-stat {
 }
 
 .pp-lane.is-done .pp-lane-dot {
-  border-color: #34d399;
-  background: #34d399;
+  border-color: var(--success);
+  background: var(--success);
   box-shadow: 0 0 8px rgba(52, 211, 153, 0.55);
 }
 
@@ -25814,7 +25816,7 @@ button.canvas-stat {
 }
 
 .pp-card.is-done {
-  border-left-color: #34d399;
+  border-left-color: var(--success);
 }
 
 .pp-card.is-active {
@@ -25857,7 +25859,7 @@ button.canvas-stat {
 }
 
 .pp-card.is-done .pp-card-dot {
-  background: #34d399;
+  background: var(--success);
 }
 
 .pp-card.is-active .pp-card-dot {
@@ -25939,7 +25941,7 @@ button.canvas-stat {
 
 .pp-chip.is-ok {
   background: rgba(52, 211, 153, 0.12);
-  color: #6ee7b7;
+  color: var(--success-text);
 }
 
 .pp-chip.is-bad {
@@ -26378,7 +26380,7 @@ button.canvas-stat {
 
 .pp-brain-feature.is-done .pp-chip {
   border-color: rgba(52, 211, 153, 0.3);
-  color: #86efac;
+  color: var(--success-text);
 }
 
 .pp-brain-feature.is-broken .pp-chip {
@@ -26613,7 +26615,7 @@ button.canvas-stat {
 }
 
 .pp-diag-failure small.is-fix {
-  color: #86efac;
+  color: var(--success-text);
 }
 
 .pp-diag-file {
@@ -26931,13 +26933,13 @@ button.canvas-stat {
 .update-status.is-available {
   border-color: rgba(52, 211, 153, 0.42);
   background: rgba(16, 185, 129, 0.1);
-  color: #a7f3d0;
+  color: var(--success-text);
 }
 
 .update-status.is-downloaded {
   border-color: rgba(52, 211, 153, 0.5);
   background: rgba(16, 185, 129, 0.14);
-  color: #bbf7d0;
+  color: var(--success-text);
 }
 
 .update-status.is-error {
@@ -26971,7 +26973,7 @@ button.canvas-stat {
 
 .agent-permission-preview.is-diff span.is-add {
   background: rgba(16, 185, 129, 0.12);
-  color: #6ee7b7;
+  color: var(--success-text);
 }
 
 .agent-permission-preview.is-diff span.is-del {
@@ -27018,7 +27020,7 @@ button.canvas-stat {
   height: 7px;
   border: 1px solid #0b121c;
   border-radius: 50%;
-  background: #34d399;
+  background: var(--success);
   box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
 }
 
@@ -27565,7 +27567,7 @@ button.canvas-stat {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #4ade80, #8ec5ff);
+  background: linear-gradient(90deg, var(--success), #8ec5ff);
   transition: width 0.25s ease;
 }
 
@@ -28904,10 +28906,10 @@ html[data-app-theme="forest"] {
   --text-soft: #b9d8c8;
   --muted: #7f9c8c;
   --muted-2: #5d7669;
-  --accent: #4ade80;
+  --accent: var(--success);
   --accent-strong: #22c55e;
-  --violet: #34d399;
-  --green: #4ade80;
+  --violet: var(--success);
+  --green: var(--success);
   --pattern-color: 74, 222, 128;
 }
 
@@ -28926,7 +28928,7 @@ html[data-app-theme="sunset"] {
   --accent: #fb923c;
   --accent-strong: #f97316;
   --violet: #f472b6;
-  --green: #34d399;
+  --green: var(--success);
   --pattern-color: 251, 146, 60;
 }
 
@@ -29212,6 +29214,8 @@ html[data-app-pattern="none"] .appearance-pattern {
 /* Light theme */
 html[data-app-theme="light"] {
   color-scheme: light;
+  --success: #059669;
+  --success-text: #047857;
   --bg: #f3f5fa;
   --bg-deep: #e7ebf3;
   --panel: #ffffff;
@@ -30869,7 +30873,7 @@ html[data-app-theme="light"] .system-spark {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #34d399, #22d3ee);
+  background: linear-gradient(90deg, var(--success), #22d3ee);
 }
 
 .local-model-storage-path {
@@ -30922,7 +30926,7 @@ html[data-app-theme="light"] .local-model-list > span {
   padding: 1px 5px;
   border-radius: 999px;
   background: rgba(52, 211, 153, 0.14);
-  color: #86efac;
+  color: var(--success-text);
   font-size: 7px;
   font-style: normal;
   font-weight: 600;
@@ -30951,7 +30955,7 @@ html[data-app-theme="light"] .local-model-list > span {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #a7f3d0;
+  color: var(--success-text);
   font-size: 9.5px;
 }
 
@@ -31148,7 +31152,7 @@ html[data-app-theme="light"] .local-model-message {
 .model-probe-badge.is-ok {
   border-color: rgba(52, 211, 153, 0.28);
   background: rgba(52, 211, 153, 0.07);
-  color: #86efac;
+  color: var(--success-text);
 }
 
 .model-probe-badge.is-fail {
@@ -31236,7 +31240,7 @@ html[data-app-theme="light"] .model-picker-warning {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #34d399, #22d3ee);
+  background: linear-gradient(90deg, var(--success), #22d3ee);
   transition: width 0.3s ease;
 }
 
@@ -31306,7 +31310,7 @@ html[data-app-theme="light"] .model-picker-warning {
 .note-done-button.is-done {
   border-color: rgba(52, 211, 153, 0.28);
   background: rgba(52, 211, 153, 0.07);
-  color: #86efac;
+  color: var(--success-text);
 }
 
 .reminder-layout {
@@ -31487,7 +31491,7 @@ html[data-app-theme="light"] .model-picker-warning {
   height: 3px;
   margin-top: 15px;
   border-radius: 999px;
-  background: #34d399;
+  background: var(--success);
 }
 
 .calendar-day {
@@ -31799,4 +31803,107 @@ html[data-app-font-scale="compact"] .settings-tabs > button {
 
 html[data-app-font-scale="compact"] .tools-nav-item {
   min-height: 22px;
+}
+
+/* Code Studio assistant report: match Chat Studio's simple message card */
+.studio-workflow-message.assistant.is-result .studio-workflow-text {
+  max-width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  box-shadow: none;
+}
+
+.studio-workflow-message.assistant.is-result .studio-workflow-text::before {
+  display: none;
+}
+
+html[data-app-theme="light"] .studio-workflow-message.assistant.is-result .studio-workflow-text {
+  border-color: var(--line);
+  background: #ffffff;
+}
+
+/* Keep the Chat Studio composer actions inside the composer */
+.chat-studio-composer {
+  position: relative;
+  padding-bottom: 10px;
+}
+
+.chat-studio-composer .studio-composer-bottom {
+  position: static;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  margin: 6px 2px 0;
+  padding: 0;
+  flex-wrap: nowrap;
+}
+
+.chat-studio-composer .chat-studio-send {
+  flex: none;
+  height: 32px;
+  min-width: 0;
+  margin-left: auto;
+  padding: 0 11px;
+  border-radius: 8px;
+}
+
+.chat-studio-composer .studio-model-select {
+  max-width: min(230px, 42vw);
+}
+
+/* Chat/Code left rail and composer text follow the text-size setting */
+html[data-app-font-scale="large"] .studio-open-project,
+html[data-app-font-scale="large"] .studio-side-tabs button,
+html[data-app-font-scale="large"] .studio-side-chat-head strong,
+html[data-app-font-scale="large"] .studio-side-chat-new,
+html[data-app-font-scale="large"] .project-switcher-name {
+  font-size: 11px;
+}
+
+html[data-app-font-scale="large"] .studio-side-chat-item > button:first-child span,
+html[data-app-font-scale="large"] .studio-side-chat-item > button:first-child small,
+html[data-app-font-scale="large"] .studio-side-foot,
+html[data-app-font-scale="large"] .project-switcher-path,
+html[data-app-font-scale="large"] .studio-left-body small {
+  font-size: 10px;
+}
+
+html[data-app-font-scale="large"] .chat-studio-composer textarea,
+html[data-app-font-scale="large"] .studio-composer textarea,
+html[data-app-font-scale="large"] .studio-composer-input-wrap textarea,
+html[data-app-font-scale="large"] .studio-model-select,
+html[data-app-font-scale="large"] .studio-model-trigger-model {
+  font-size: 12.5px;
+}
+
+html[data-app-font-scale="large"] .studio-workflow-text {
+  font-size: 13.5px;
+}
+
+html[data-app-font-scale="large"] .project-item-text,
+html[data-app-font-scale="large"] .project-note textarea {
+  font-size: 12.5px;
+}
+
+html[data-app-font-scale="large"] .data-grid {
+  font-size: 12px;
+}
+
+html[data-app-font-scale="compact"] .studio-open-project,
+html[data-app-font-scale="compact"] .studio-side-tabs button,
+html[data-app-font-scale="compact"] .studio-side-chat-head strong,
+html[data-app-font-scale="compact"] .studio-side-chat-new {
+  font-size: 8.5px;
+}
+
+html[data-app-font-scale="compact"] .chat-studio-composer textarea,
+html[data-app-font-scale="compact"] .studio-composer textarea,
+html[data-app-font-scale="compact"] .studio-composer-input-wrap textarea {
+  font-size: 10px;
+}
+
+html[data-app-font-scale="compact"] .studio-workflow-text {
+  font-size: 11.5px;
 }

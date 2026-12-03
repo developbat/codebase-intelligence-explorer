@@ -276,8 +276,23 @@ export function SkillsPanel({ projectId }: SkillsPanelProps) {
       setCatalogResults(result.skills);
       void loadCatalogAudits(result.skills.slice(0, 5));
     } catch (requestError) {
+      const localMatches = (data?.skills ?? []).filter((skill) =>
+        [skill.name, skill.key, skill.description ?? ""]
+          .join(" ")
+          .toLowerCase()
+          .includes(value.toLowerCase()),
+      ).length;
+      setCatalogResults([]);
       setCatalogError(
-        requestError instanceof Error ? requestError.message : t("Could not search the skill catalog."),
+        /fetch|network|offline|abort|failed/i.test(
+          requestError instanceof Error ? requestError.message : "",
+        )
+          ? t("Skill catalog is offline. {count} installed skill(s) match; use the installed list below.", {
+              count: localMatches,
+            })
+          : requestError instanceof Error
+            ? requestError.message
+            : t("Could not search the skill catalog."),
       );
     } finally {
       setCatalogBusy(false);

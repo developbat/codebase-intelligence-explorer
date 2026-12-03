@@ -6,6 +6,7 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Skill catalog is offline. {count} installed skill(s) match; use the installed list below.": "Skill kataloğu çevrimdışı. {count} kurulu skill eşleşiyor; aşağıdaki kurulu listeyi kullan.",
   "Text size": "Yazı boyutu",
   "Small": "Küçük",
   "Normal": "Normal",
