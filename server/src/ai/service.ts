@@ -3019,6 +3019,21 @@ export async function agentSeedContext(
         .join("\n")}`,
     );
   }
+
+  const toolchainReport = await checkToolchains(false, {
+    rootPath: analysis.rootPath,
+    languages: [...Object.keys(analysis.languages ?? {}), ...(analysis.frameworks ?? [])],
+    files: analysis.files.map((file) => file.path),
+  }).catch(() => null);
+  const missingRequirements = (toolchainReport?.tools ?? [])
+    .filter((tool) => !tool.installed && (tool.recommended || tool.required))
+    .slice(0, 6);
+  const environmentLines = missingRequirements.map((tool) => {
+    const command = tool.installCommands.find(
+      (item) => item.platform === toolchainReport?.platform,
+    )?.command;
+    return `- ${tool.name} is not installed${command ? `; install: ${command}` : ""}`;
+  });
   const indexed = await searchProjectIndex(analysis.id, instruction, 6, analysis.rootPath);
   const priorConversations = await searchConversations(analysis.id, instruction, 2);
   const indexLines = [...priorConversations, ...indexed].map((hit) => {
@@ -3321,6 +3336,9 @@ export async function agentSeedContext(
     changedFiles.size ? `Uncommitted Git changes:\n${[...changedFiles].slice(0, 20).join("\n")}` : "",
     git?.available ? `Git: ${git.branch ?? "unknown branch"} · ${git.files.length} changed file(s)` : "",
     workContextLines.length ? `Current work state:\n${workContextLines.join("\n")}` : "",
+    environmentLines.length
+      ? `Project environment requirements (detected on this device):\n${environmentLines.join("\n")}`
+      : "",
   ]
     .filter(Boolean)
     .join("\n\n");

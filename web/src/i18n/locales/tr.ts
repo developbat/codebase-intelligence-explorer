@@ -6,6 +6,20 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Reminders": "Hatırlatmalar",
+  "Notes": "Notlar",
+  "Todo": "Todo",
+  "Token and cost safety": "Token ve maliyet güvenliği",
+  "Choose what happens when a task reaches its token/cost safety limit. Per-task limits are editable from the task queue in the Progress tab.": "Bir görev token/maliyet güvenlik sınırına ulaştığında ne olacağını seç. Görev başına limitler İlerleme sekmesindeki görev kuyruğundan düzenlenebilir.",
+  "All": "Tümü",
+  "Open": "Açık",
+  "Clear completed": "Tamamlananları temizle",
+  "No todos here.": "Burada yapılacak yok.",
+  "Mark as open": "Açık olarak işaretle",
+  "Mark as done": "Tamamlandı olarak işaretle",
+  "Date": "Tarih",
+  "Add reminder": "Hatırlatma ekle",
+  "overdue": "gecikmiş",
   "Chat model": "Sohbet modeli",
   "Free-form chat, explanations and questions. Kept separate from the coding model.": "Serbest sohbet, açıklama ve sorular. Kod modelinden ayrı tutulur.",
   "chat": "sohbet",

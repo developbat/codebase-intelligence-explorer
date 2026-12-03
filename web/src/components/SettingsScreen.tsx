@@ -178,6 +178,7 @@ export function SettingsScreen({
   const [updateActionBusy, setUpdateActionBusy] = useState(false);
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null);
   const [clearRecentBusy, setClearRecentBusy] = useState(false);
+  const [budgetBusy, setBudgetBusy] = useState(false);
   const screenRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -690,6 +691,36 @@ export function SettingsScreen({
                       description={t("Build, test and typecheck commands can run without an extra prompt.")}
                     />
                   </div>
+                </section>
+
+                <section className="settings-section">
+                  <h3>{t("Token and cost safety")}</h3>
+                  <p>
+                    {t(
+                      "Choose what happens when a task reaches its token/cost safety limit. Per-task limits are editable from the task queue in the Progress tab.",
+                    )}
+                  </p>
+                  <label className="settings-field">
+                    <span>{t("Task budget behavior")}</span>
+                    <select
+                      className="settings-select"
+                      value={aiSettings?.taskBudgetMode ?? "off"}
+                      disabled={!aiSettings || budgetBusy}
+                      onChange={(event) => {
+                        const mode = event.target.value as "off" | "warn" | "stop";
+                        setBudgetBusy(true);
+                        void api.ai
+                          .updateSettings({ taskBudgetMode: mode })
+                          .then(onSettingsSaved)
+                          .catch(() => undefined)
+                          .finally(() => setBudgetBusy(false));
+                      }}
+                    >
+                      <option value="off">{t("Off — run to completion")}</option>
+                      <option value="warn">{t("Warn only")}</option>
+                      <option value="stop">{t("Stop at the limit")}</option>
+                    </select>
+                  </label>
                 </section>
 
                 <section className="settings-section settings-note">

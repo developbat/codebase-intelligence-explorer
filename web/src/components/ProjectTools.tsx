@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
+  CalendarDays,
+  Check,
   CheckSquare,
   ListTodo,
   Plus,
@@ -10,8 +12,16 @@ import {
 import type { AnalysisResult } from "../api";
 import { api } from "../api";
 import { useI18n } from "../i18n";
+import { CalendarPicker } from "./CalendarPicker";
 
 type ListKind = "todo" | "notes" | "reminders";
+
+function localDateTimeValue(date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours(),
+  )}:${pad(date.getMinutes())}`;
+}
 
 function useProjectList(kind: ListKind, analysis: AnalysisResult | null) {
   const [items, setItems] = useState<Array<Record<string, unknown>>>([]);
@@ -69,12 +79,22 @@ export function TodoTool({ analysis }: { analysis: AnalysisResult | null }) {
   const { t } = useI18n();
   const { items, setItems, status } = useProjectList("todo", analysis);
   const [draft, setDraft] = useState("");
+  const [filter, setFilter] = useState<"all" | "open" | "done">("all");
 
   const todos = items as Array<{ id: string; title: string; done?: boolean; createdAt?: string }>;
   const stats = useMemo(() => {
     const done = todos.filter((item) => item.done).length;
-    return { total: todos.length, done, remaining: todos.length - done };
+    return {
+      total: todos.length,
+      done,
+      remaining: todos.length - done,
+      percent: todos.length > 0 ? Math.round((done / todos.length) * 100) : 0,
+    };
   }, [todos]);
+  const visibleTodos =
+    filter === "all"
+      ? todos
+      : todos.filter((item) => (filter === "done" ? item.done === true : item.done !== true));
 
   function add() {
     const title = draft.trim();
@@ -114,12 +134,43 @@ export function TodoTool({ analysis }: { analysis: AnalysisResult | null }) {
           <Plus size={11} /> {t("Add")}
         </button>
       </div>
+      <div className="todo-progress">
+        <div className="todo-progress-bar">
+          <span style={{ width: `${stats.percent}%` }} />
+        </div>
+        <span>{stats.percent}%</span>
+      </div>
+      <div className="todo-toolbar">
+        <div className="todo-filters">
+          {(["all", "open", "done"] as const).map((value) => (
+            <button
+              key={value}
+              className={filter === value ? "is-active" : ""}
+              onClick={() => setFilter(value)}
+            >
+              {value === "all" ? t("All") : value === "open" ? t("Open") : t("Done")}
+            </button>
+          ))}
+        </div>
+        {stats.done > 0 ? (
+          <button
+            className="todo-clear"
+            onClick={() =>
+              setItems((current) =>
+                current.filter((entry) => (entry as { done?: boolean }).done !== true),
+              )
+            }
+          >
+            {t("Clear completed")}
+          </button>
+        ) : null}
+      </div>
       {status ? <div className="data-status">{status}</div> : null}
       <div className="project-items">
-        {todos.length === 0 ? (
-          <div className="tools-empty"><CheckSquare size={15} /> {t("No todos yet.")}</div>
+        {visibleTodos.length === 0 ? (
+          <div className="tools-empty"><CheckSquare size={15} /> {t("No todos here.")}</div>
         ) : (
-          todos.map((item) => (
+          visibleTodos.map((item) => (
             <div key={item.id} className={`project-item${item.done ? " is-done" : ""}`}>
               <input
                 type="checkbox"
@@ -163,7 +214,7 @@ export function NotesTool({ analysis }: { analysis: AnalysisResult | null }) {
   const { items, setItems, status } = useProjectList("notes", analysis);
   const [draft, setDraft] = useState("");
 
-  const notes = items as Array<{ id: string; text: string; createdAt?: string }>;
+  const notes = items as Array<{ id: string; text: string; done?: boolean; createdAt?: string }>;
 
   function add() {
     const text = draft.trim();
@@ -205,7 +256,7 @@ export function NotesTool({ analysis }: { analysis: AnalysisResult | null }) {
           <div className="tools-empty"><StickyNote size={15} /> {t("No notes yet.")}</div>
         ) : (
           notes.map((item) => (
-            <div key={item.id} className="project-note">
+            <div key={item.id} className={`project-note${item.done ? " is-done" : ""}`}>
               <textarea
                 value={item.text}
                 onChange={(event) =>
@@ -221,6 +272,19 @@ export function NotesTool({ analysis }: { analysis: AnalysisResult | null }) {
                 <small>
                   {item.createdAt ? new Date(String(item.createdAt)).toLocaleString() : ""}
                 </small>
+                <button
+                  className={`note-done-button${item.done ? " is-done" : ""}`}
+                  title={item.done ? t("Mark as open") : t("Mark as done")}
+                  onClick={() =>
+                    setItems((current) =>
+                      current.map((entry) =>
+                        entry.id === item.id ? { ...entry, done: !entry.done } : entry,
+                      ),
+                    )
+                  }
+                >
+                  <Check size={10} /> {item.done ? t("Done") : t("Mark done")}
+                </button>
                 <button
                   className="project-item-remove"
                   title={t("Remove")}
@@ -238,10 +302,10 @@ export function NotesTool({ analysis }: { analysis: AnalysisResult | null }) {
 }
 
 export function RemindersTool({ analysis }: { analysis: AnalysisResult | null }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { items, setItems, status } = useProjectList("reminders", analysis);
   const [draft, setDraft] = useState("");
-  const [at, setAt] = useState("");
+  const [at, setAt] = useState(() => localDateTimeValue());
 
   const reminders = items as Array<{
     id: string;
@@ -268,6 +332,29 @@ export function RemindersTool({ analysis }: { analysis: AnalysisResult | null })
     setAt("");
   }
 
+  function selectDate(date: string) {
+    if (!date) return;
+    const time = at.slice(11, 16) || "09:00";
+    setAt(`${date}T${time}`);
+  }
+
+  function changeTime(time: string) {
+    if (!time) return;
+    const date = at.slice(0, 10) || localDateTimeValue().slice(0, 10);
+    setAt(`${date}T${time}`);
+  }
+
+  const sortedReminders = useMemo(
+    () =>
+      [...reminders].sort((left, right) => {
+        if (!left.at && !right.at) return 0;
+        if (!left.at) return 1;
+        if (!right.at) return -1;
+        return left.at.localeCompare(right.at);
+      }),
+    [reminders],
+  );
+
   if (!analysis) return <NoProject label={t("Reminders")} />;
 
   return (
@@ -281,67 +368,113 @@ export function RemindersTool({ analysis }: { analysis: AnalysisResult | null })
           <span><strong>{reminders.length}</strong> {t("items")}</span>
         </div>
       </header>
-      <div className="project-add">
-        <input
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") add();
-          }}
-          placeholder={t("Remind me to…")}
-        />
-        <input
-          className="project-date"
-          type="datetime-local"
-          value={at}
-          onChange={(event) => setAt(event.target.value)}
-        />
-        <button className="btn btn-primary" onClick={add}>
-          <Plus size={11} /> {t("Add")}
-        </button>
-      </div>
-      {status ? <div className="data-status">{status}</div> : null}
-      <div className="project-items">
-        {reminders.length === 0 ? (
-          <div className="tools-empty"><Bell size={15} /> {t("No reminders yet.")}</div>
-        ) : (
-          reminders.map((item) => (
-            <div key={item.id} className={`project-item${item.done ? " is-done" : ""}`}>
+      <div className="reminder-layout">
+        <div className="reminder-compose">
+          <div className="project-add project-add-column">
+            <input
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") add();
+              }}
+              placeholder={t("Remind me to…")}
+            />
+            <div className="reminder-time-row">
+              <span>
+                <CalendarDays size={12} /> {t("Date")}
+              </span>
               <input
-                type="checkbox"
-                checked={item.done === true}
-                onChange={() =>
-                  setItems((current) =>
-                    current.map((entry) =>
-                      entry.id === item.id ? { ...entry, done: !entry.done } : entry,
-                    ),
-                  )
-                }
+                className="project-date"
+                type="date"
+                value={at.slice(0, 10)}
+                onChange={(event) => selectDate(event.target.value)}
               />
-              <div className="project-reminder-body">
-                <input
-                  className="project-item-text"
-                  value={item.text}
-                  onChange={(event) =>
-                    setItems((current) =>
-                      current.map((entry) =>
-                        entry.id === item.id ? { ...entry, text: event.target.value } : entry,
-                      ),
-                    )
-                  }
-                />
-                <small>{item.at ? new Date(String(item.at)).toLocaleString() : ""}</small>
-              </div>
-              <button
-                className="project-item-remove"
-                title={t("Remove")}
-                onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))}
-              >
-                <Trash2 size={10} />
-              </button>
+              <input
+                className="project-date"
+                type="time"
+                value={at.slice(11, 16)}
+                onChange={(event) => changeTime(event.target.value)}
+              />
             </div>
-          ))
-        )}
+            <button className="btn btn-primary" onClick={add}>
+              <Plus size={11} /> {t("Add reminder")}
+            </button>
+          </div>
+          <CalendarPicker
+            value={at}
+            markedDates={reminders
+              .map((item) => item.at?.slice(0, 10))
+              .filter((value): value is string => Boolean(value))}
+            onSelect={selectDate}
+            locale={locale}
+          />
+        </div>
+        <div className="reminder-list">
+          {status ? <div className="data-status">{status}</div> : null}
+          {reminders.length === 0 ? (
+            <div className="tools-empty"><Bell size={15} /> {t("No reminders yet.")}</div>
+          ) : (
+            sortedReminders.map((item) => {
+              const date = item.at ? new Date(item.at) : null;
+              const overdue = Boolean(
+                date && !item.done && date.getTime() < Date.now(),
+              );
+              return (
+                <div
+                  key={item.id}
+                  className={`reminder-card${item.done ? " is-done" : ""}${
+                    overdue ? " is-overdue" : ""
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={item.done === true}
+                    onChange={() =>
+                      setItems((current) =>
+                        current.map((entry) =>
+                          entry.id === item.id ? { ...entry, done: !entry.done } : entry,
+                        ),
+                      )
+                    }
+                  />
+                  <div className="reminder-card-body">
+                    <input
+                      className="project-item-text"
+                      value={item.text}
+                      onChange={(event) =>
+                        setItems((current) =>
+                          current.map((entry) =>
+                            entry.id === item.id ? { ...entry, text: event.target.value } : entry,
+                          ),
+                        )
+                      }
+                    />
+                    <small className={overdue ? "is-overdue" : ""}>
+                      {date
+                        ? date.toLocaleString(locale, {
+                            day: "2-digit",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : ""}
+                      {overdue ? ` · ${t("overdue")}` : ""}
+                    </small>
+                  </div>
+                  <button
+                    className="project-item-remove"
+                    title={t("Remove")}
+                    onClick={() =>
+                      setItems((current) => current.filter((entry) => entry.id !== item.id))
+                    }
+                  >
+                    <Trash2 size={10} />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
     </div>
   );

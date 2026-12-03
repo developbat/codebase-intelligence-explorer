@@ -31213,3 +31213,348 @@ html[data-app-theme="light"] .model-picker-warning {
   background: rgba(225, 29, 72, 0.06);
   color: #be123c;
 }
+
+/* Todo / notes / reminder studio polish */
+.todo-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 8px;
+}
+
+.todo-progress-bar {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.todo-progress-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #34d399, #22d3ee);
+  transition: width 0.3s ease;
+}
+
+.todo-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.todo-filters {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(148, 163, 184, 0.04);
+}
+
+.todo-filters button,
+.todo-clear {
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 8px;
+  cursor: pointer;
+}
+
+.todo-filters button.is-active {
+  background: rgba(59, 130, 246, 0.12);
+  color: #c5dcff;
+}
+
+.todo-clear {
+  color: #f0a6b8;
+}
+
+.todo-clear:hover {
+  background: rgba(244, 114, 182, 0.08);
+}
+
+.project-note.is-done {
+  opacity: 0.68;
+}
+
+.project-note.is-done textarea {
+  text-decoration: line-through;
+}
+
+.note-done-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 7.5px;
+  cursor: pointer;
+}
+
+.note-done-button.is-done {
+  border-color: rgba(52, 211, 153, 0.28);
+  background: rgba(52, 211, 153, 0.07);
+  color: #86efac;
+}
+
+.reminder-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.9fr) minmax(280px, 1.1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.reminder-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.035);
+}
+
+.reminder-time-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 8px;
+}
+
+.reminder-time-row > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.reminder-time-row input {
+  width: 112px;
+}
+
+.reminder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+  max-height: 560px;
+  overflow-y: auto;
+}
+
+.reminder-card {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.035);
+}
+
+.reminder-card.is-done {
+  opacity: 0.58;
+}
+
+.reminder-card.is-done .project-item-text {
+  text-decoration: line-through;
+}
+
+.reminder-card.is-overdue {
+  border-color: rgba(251, 113, 133, 0.28);
+  background: rgba(251, 113, 133, 0.04);
+}
+
+.reminder-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.reminder-card-body small {
+  color: var(--muted);
+  font-size: 7.5px;
+}
+
+.reminder-card-body small.is-overdue {
+  color: #fecdd3;
+}
+
+.calendar-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.035);
+}
+
+.calendar-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.calendar-picker-head strong {
+  color: var(--text-soft);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.calendar-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.calendar-nav:hover {
+  border-color: rgba(110, 168, 254, 0.35);
+  color: #c5dcff;
+}
+
+.calendar-weekdays,
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.calendar-weekdays span {
+  padding: 1px 0;
+  color: var(--muted-2);
+  font-size: 6.5px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.calendar-day,
+.calendar-empty {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 8px;
+  cursor: pointer;
+}
+
+.calendar-day:hover {
+  border-color: var(--line);
+  background: rgba(148, 163, 184, 0.07);
+}
+
+.calendar-day.is-today {
+  border-color: rgba(110, 168, 254, 0.28);
+  color: #9fc4f5;
+}
+
+.calendar-day.is-selected {
+  border-color: rgba(110, 168, 254, 0.55);
+  background: rgba(59, 130, 246, 0.16);
+  color: #e3f0ff;
+  font-weight: 650;
+}
+
+.calendar-day.has-mark::after {
+  content: "";
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  margin-top: 15px;
+  border-radius: 999px;
+  background: #34d399;
+}
+
+.calendar-day {
+  position: relative;
+}
+
+html[data-app-theme="light"] .todo-filters {
+  background: var(--panel-2);
+}
+
+html[data-app-theme="light"] .todo-filters button.is-active {
+  background: rgba(37, 99, 235, 0.09);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .todo-progress-bar {
+  background: rgba(15, 23, 42, 0.1);
+}
+
+html[data-app-theme="light"] .note-done-button.is-done {
+  border-color: rgba(5, 150, 105, 0.25);
+  background: rgba(5, 150, 105, 0.07);
+  color: #047857;
+}
+
+html[data-app-theme="light"] .reminder-compose,
+html[data-app-theme="light"] .calendar-picker {
+  border-color: var(--line);
+  background: var(--panel-2);
+}
+
+html[data-app-theme="light"] .reminder-card {
+  border-color: var(--line);
+  background: #ffffff;
+}
+
+html[data-app-theme="light"] .reminder-card.is-overdue {
+  border-color: rgba(225, 29, 72, 0.25);
+  background: rgba(225, 29, 72, 0.04);
+}
+
+html[data-app-theme="light"] .reminder-card-body small.is-overdue {
+  color: #be123c;
+}
+
+html[data-app-theme="light"] .calendar-picker-head strong,
+html[data-app-theme="light"] .calendar-day {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .calendar-day.is-today {
+  border-color: rgba(37, 99, 235, 0.25);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .calendar-day.is-selected {
+  border-color: rgba(37, 99, 235, 0.5);
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .calendar-day:hover {
+  background: var(--panel-3);
+}
+
+@media (max-width: 900px) {
+  .reminder-layout {
+    grid-template-columns: 1fr;
+  }
+}
