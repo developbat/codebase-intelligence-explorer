@@ -55,6 +55,7 @@ import {
 import { createPlaceholderAsset } from "./placeholderAssets";
 import { checkToolchains, installRecommended, installToolchain } from "./toolchains";
 import { getSystemStats } from "./systemStats";
+import { getModelProbes, probeModel } from "./ai/modelProbe";
 import { runGameCheck } from "./gameCheck";
 import { createGraphic } from "./graphics";
 import { transformVideo } from "./mediaTools";
@@ -271,6 +272,28 @@ app.get("/api/health", async (_req, res) => {
     name: "codebase-intelligence-explorer",
     version: await readAppVersion(),
   });
+});
+
+app.get("/api/ai/probes", async (_req, res) => {
+  try {
+    res.json({ models: await getModelProbes() });
+  } catch (error) {
+    handleError(res, error, 500);
+  }
+});
+
+app.post("/api/ai/probes", async (req, res) => {
+  try {
+    const provider = typeof req.body?.provider === "string" ? req.body.provider : "";
+    const model = typeof req.body?.model === "string" ? req.body.model : undefined;
+    if (!provider) {
+      res.status(400).json({ error: "A provider is required." });
+      return;
+    }
+    res.json(await probeModel(provider, model));
+  } catch (error) {
+    handleError(res, error, 400);
+  }
 });
 
 app.get("/api/system/stats", async (_req, res) => {

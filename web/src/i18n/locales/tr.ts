@@ -6,6 +6,16 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "The default model failed the JSON test. Choose another model for code roles.": "Varsayılan model JSON testinde başarısız oldu. Kod rolleri için başka bir model seç.",
+  "Test JSON": "JSON test et",
+  "JSON OK": "JSON uyumlu",
+  "JSON failed": "JSON başarısız",
+  "Test JSON compatibility": "JSON uyumluluğunu test et",
+  "Code roles need valid JSON output. Models are tested before being added.": "Kod rolleri geçerli JSON çıktısı gerektirir. Modeller eklenmeden önce test edilir.",
+  "This model did not return valid JSON. Use it for chat or choose another code model.": "Bu model geçerli JSON döndürmedi. Sohbette kullanabilir veya başka bir kod modeli seçebilirsin.",
+  "JSON compatibility confirmed: {model}": "JSON uyumluluğu doğrulandı: {model}",
+  "JSON compatibility failed: {model}": "JSON uyumluluğu başarısız: {model}",
+  "Could not test model compatibility.": "Model uyumluluğu test edilemedi.",
   "Server": "Sunucu",
   "Free": "Ücretsiz",
   "You are starting on the free model": "Ücretsiz modelle başlıyorsun",

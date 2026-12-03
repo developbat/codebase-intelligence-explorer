@@ -33,6 +33,7 @@ import type { ContentInventory } from "../../shared/contentInventory";
 import type { ProjectBrainView } from "../../shared/projectBrain";
 import type { ProjectDiagnosisView } from "../../shared/diagnosis";
 import type { SystemStats } from "../../shared/system";
+import type { ModelProbeMap, ModelProbeResult } from "../../shared/modelProbe";
 import type {
   AiAgentEvent,
   AiAgentResult,
@@ -1194,6 +1195,14 @@ export const api = {
       }),
 
     catalog: () => request<{ catalog: ModelCatalog | null }>("/api/ai/catalog"),
+    probes: () => request<{ models: ModelProbeMap }>("/api/ai/probes"),
+
+    probeModel: (provider: string, model: string) =>
+      request<ModelProbeResult>("/api/ai/probes", {
+        method: "POST",
+        body: JSON.stringify({ provider, model }),
+      }),
+
 
     modelHealth: () => request<ModelHealthReport>("/api/ai/model-health"),
 

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, Cpu, Loader2, Search, Star, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Cpu, Loader2, Search, ShieldAlert, ShieldCheck, Star, X } from "lucide-react";
 import type { AiProviderId, AiSettingsPublic } from "../../../shared/ai";
 import type { PricingReport } from "../../../shared/pricing";
 import { findModelPrice, formatUsd } from "../../../shared/pricing";
 import { modelsForStudio, type StudioId } from "../../../shared/modelCapabilities";
+import { modelProbeKey, type ModelProbeMap, type ModelProbeResult } from "../../../shared/modelProbe";
 import { api } from "../api";
 import { useI18n } from "../i18n";
 import { useCachedResource } from "../lib/resourceCache";
@@ -27,6 +28,8 @@ export function ModelPickerPanel({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [studioTab, setStudioTab] = useState<"code" | "chat" | "image" | "video">("code");
   const [message, setMessage] = useState<string | null>(null);
+  const [probes, setProbes] = useState<ModelProbeMap>({});
+  const [probeBusy, setProbeBusy] = useState<string | null>(null);
   const localScanRef = useRef(false);
 
   const { data: pricing } = useCachedResource<PricingReport>(
@@ -69,12 +72,26 @@ export function ModelPickerPanel({
       .catch(() => undefined);
   }, [settings, onSettingsSaved]);
 
+  useEffect(() => {
+    let cancelled = false;
+    void api.ai
+      .probes()
+      .then((result) => {
+        if (!cancelled) setProbes(result.models ?? {});
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   if (!settings) {
     return <div className="settings-empty">{t("Add a provider before choosing a model.")}</div>;
   }
 
   const defaultProvider = settings.defaultProvider;
   const defaultModel = settings.defaultModel;
+  const defaultProbe = probes[modelProbeKey(defaultProvider, defaultModel)];
 
   const chain = settings.fallback?.chain ?? [];
   const studioLabel =
@@ -108,8 +125,46 @@ export function ModelPickerPanel({
     }
   }
 
-  function toggleSelected(row: ModelRow) {
+  async function probeRow(row: ModelRow): Promise<ModelProbeResult | null> {
+    const key = modelProbeKey(row.provider, row.model);
+    setProbeBusy(key);
+    setMessage(null);
+    try {
+      const result = await api.ai.probeModel(row.provider, row.model);
+      setProbes((current) => ({ ...current, [key]: result }));
+      setMessage(
+        result.jsonOk
+          ? t("JSON compatibility confirmed: {model}", { model: row.model })
+          : t("JSON compatibility failed: {model}", { model: row.model }),
+      );
+      return result;
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : t("Could not test model compatibility."),
+      );
+      return null;
+    } finally {
+      setProbeBusy(null);
+    }
+  }
+
+  async function ensureCodeCompatible(row: ModelRow): Promise<boolean> {
+    if (studioTab !== "code") return true;
+    const key = modelProbeKey(row.provider, row.model);
+    const result = probes[key] ?? (await probeRow(row));
+    if (!result) return false;
+    if (!result.jsonOk) {
+      setMessage(
+        t("This model did not return valid JSON. Use it for chat or choose another code model."),
+      );
+      return false;
+    }
+    return true;
+  }
+
+  async function toggleSelected(row: ModelRow) {
     const exists = chain.some((item) => item.provider === row.provider && item.model === row.model);
+    if (!exists && !(await ensureCodeCompatible(row))) return;
     void applyChain(
       exists
         ? chain.filter((item) => !(item.provider === row.provider && item.model === row.model))
@@ -126,6 +181,7 @@ export function ModelPickerPanel({
   }
 
   async function setDefault(row: ModelRow) {
+    if (!(await ensureCodeCompatible(row))) return;
     const key = `${row.provider}::${row.model}`;
     setBusyKey(key);
     setMessage(null);
@@ -254,6 +310,20 @@ export function ModelPickerPanel({
 
       {message ? <div className="model-picker-message">{message}</div> : null}
 
+      {studioTab === "code" ? (
+        <div className="model-picker-probe-note">
+          <ShieldCheck size={11} />
+          {t("Code roles need valid JSON output. Models are tested before being added.")}
+        </div>
+      ) : null}
+
+      {studioTab === "code" && defaultProbe?.jsonOk === false ? (
+        <div className="model-picker-warning">
+          <ShieldAlert size={11} />
+          {t("The default model failed the JSON test. Choose another model for code roles.")}
+        </div>
+      ) : null}
+
       <div className="model-picker-list">
         {rows.length === 0 ? (
           <div className="settings-empty">{t("No models match this filter.")}</div>
@@ -264,6 +334,7 @@ export function ModelPickerPanel({
               row.provider === (chain[0]?.provider ?? defaultProvider) &&
               row.model === (chain[0]?.model ?? defaultModel);
             const key = `${row.provider}::${row.model}`;
+            const probe = probes[key];
             return (
               <div key={key} className={`model-picker-row ${active ? "is-active" : ""}`}>
                 <div className="model-picker-main">
@@ -276,6 +347,24 @@ export function ModelPickerPanel({
                     ) : null}
                   </div>
                   <small>{row.providerName}</small>
+                  {studioTab === "code" ? (
+                    <button
+                      type="button"
+                      className={`model-probe-badge ${probe ? (probe.jsonOk ? "is-ok" : "is-fail") : ""}`}
+                      onClick={() => void probeRow(row)}
+                      disabled={probeBusy !== null}
+                      title={probe?.error ?? t("Test JSON compatibility")}
+                    >
+                      {probeBusy === key ? (
+                        <Loader2 size={9} className="spin" />
+                      ) : probe ? (
+                        probe.jsonOk ? <ShieldCheck size={9} /> : <ShieldAlert size={9} />
+                      ) : (
+                        <ShieldCheck size={9} />
+                      )}
+                      {probe ? (probe.jsonOk ? t("JSON OK") : t("JSON failed")) : t("Test JSON")}
+                    </button>
+                  ) : null}
                 </div>
                 <div className="model-picker-price">
                   <span>
@@ -291,9 +380,9 @@ export function ModelPickerPanel({
                   <>
                     <button
                       className={`ghost-button ${chain.some((item) => item.provider === row.provider && item.model === row.model) ? "is-selected" : ""}`}
-                      onClick={() => toggleSelected(row)}
-                      disabled={busyKey !== null}
-                      title={t("Add to or remove from selected models")}
+                      onClick={() => void toggleSelected(row)}
+                      disabled={busyKey !== null || probe?.jsonOk === false}
+                      title={probe?.jsonOk === false ? t("This model did not return valid JSON. Use it for chat or choose another code model.") : t("Add to or remove from selected models")}
                     >
                       {chain.some((item) => item.provider === row.provider && item.model === row.model) ? (
                         <Check size={11} />
@@ -305,8 +394,8 @@ export function ModelPickerPanel({
                     <button
                       className="ghost-button"
                       onClick={() => void setDefault(row)}
-                      disabled={busyKey !== null || active}
-                      title={t("Set as default")}
+                      disabled={busyKey !== null || active || probe?.jsonOk === false}
+                      title={probe?.jsonOk === false ? t("This model did not return valid JSON. Use it for chat or choose another code model.") : t("Set as default")}
                     >
                       {busyKey === key ? (
                         <Loader2 size={11} className="spin" />
