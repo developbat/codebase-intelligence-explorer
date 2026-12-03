@@ -2763,12 +2763,19 @@ export function CodeStudio({
     setAnalysisStale(true);
     const newHtmlFiles = paths.filter((path) => /\.html?$/i.test(path));
     if (newHtmlFiles.length > 0) {
+      const entry =
+        newHtmlFiles.find((path) => /(^|\/)index\.html?$/i.test(path)) ?? newHtmlFiles[0];
       setExtraHtmlFiles((current) => [...new Set([...current, ...newHtmlFiles])]);
       setPreviewPath((current) => {
         if (current && /\.html?$/i.test(current)) return current;
-        return (
-          newHtmlFiles.find((path) => /(^|\/)index\.html?$/i.test(path)) ?? newHtmlFiles[0]
-        );
+        return entry;
+      });
+      // A build started from a README-only project leaves README active; the
+      // preview then renders that markdown instead of the new app. Move the
+      // active tab to the entry HTML so the first preview shows the app.
+      setActiveFile((current) => {
+        if (current && !/\.(?:md|mdx)$/i.test(current)) return current;
+        return entry;
       });
       setPreviewKey((value) => value + 1);
       setRightTab("preview");
@@ -4146,8 +4153,28 @@ export function CodeStudio({
                 /(?:error 410|end of life|no longer available|model .* unavailable)/i.test(
                   workflowMessage.content,
                 );
+              // The loop formats the final task report; the raw model summary can
+              // collapse markdown headings into one line. Prefer the clean task
+              // resultSummary for assistant build messages.
+              const cleanResult =
+                workflowMessage.role === "assistant" && workflowMessage.taskQueue?.tasks?.length
+                  ? workflowMessage.taskQueue.tasks[workflowMessage.taskQueue.tasks.length - 1]
+                      ?.resultSummary
+                  : undefined;
+              const displayContent =
+                cleanResult && cleanResult.trim() ? cleanResult : workflowMessage.content;
               return (
-              <div key={index} className={`studio-workflow-message ${workflowMessage.role}${workflowMessage.note ? " is-note" : ""}`}>
+              <div
+                key={index}
+                className={`studio-workflow-message ${workflowMessage.role}${
+                  workflowMessage.note ? " is-note" : ""
+                }${
+                  workflowMessage.role === "assistant" &&
+                  ((workflowMessage.changedFiles?.length ?? 0) > 0 || workflowMessage.taskQueue)
+                    ? " is-result"
+                    : ""
+                }`}
+              >
                 <div className="studio-workflow-role">
                   {workflowMessage.role === "user" ? <User size={11} /> : <Bot size={11} />}
                   <span>
@@ -4277,7 +4304,7 @@ export function CodeStudio({
                 <div className="studio-workflow-text">
                   {workflowMessage.role === "assistant" ? (
                     <CollapsibleAnswer
-                      value={workflowMessage.content}
+                      value={displayContent}
                       files={projectFilePaths}
                       onOpenFile={(path, line) => void openFileAt(path, line)}
                     />
@@ -6604,7 +6631,7 @@ export function CodeStudio({
                 <iframe
                   key={`${livePreviewUrl}-${previewKey}`}
                   className="studio-preview-frame"
-                  src={livePreviewUrl}
+                  src={`${livePreviewUrl}${livePreviewUrl.includes("?") ? "&" : "?"}v=${previewKey}`}
                   title={t("Live dev server preview")}
                   sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-modals"
                 />
@@ -6658,7 +6685,7 @@ export function CodeStudio({
                     src={`/api/projects/${analysis.id}/preview/${effectivePreviewPath
                       .split("/")
                       .map(encodeURIComponent)
-                      .join("/")}`}
+                      .join("/")}?v=${previewKey}`}
                     title={t("Web preview")}
                     sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
                   />

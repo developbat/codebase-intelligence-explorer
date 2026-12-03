@@ -11195,6 +11195,34 @@ button.canvas-stat {
   word-break: break-word;
 }
 
+/* Final build result: a readable report card instead of a tiny text blob. */
+.studio-workflow-message.assistant .studio-workflow-text {
+  font-size: 11px;
+  line-height: 1.68;
+}
+
+.studio-workflow-message.assistant.is-result .studio-workflow-text {
+  max-width: 100%;
+  padding: 16px 18px;
+  border-color: rgba(110, 168, 254, 0.24);
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(24, 40, 64, 0.72) 0%, rgba(10, 17, 27, 0.96) 100%);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.studio-workflow-message.assistant.is-result .studio-workflow-text::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 18px;
+  width: 42px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(90deg, #6ea8fe, rgba(110, 168, 254, 0));
+}
+
 .studio-workflow-message.user .studio-workflow-text {
   border-color: rgba(110, 168, 254, 0.24);
   background: rgba(59, 130, 246, 0.1);
@@ -12779,6 +12807,48 @@ button.canvas-stat {
 .md-body h2 { font-size: 13.5px; }
 .md-body h3 { font-size: 12px; }
 .md-body h4 { font-size: 11px; }
+
+.md-body h2 {
+  margin: 14px 0 7px;
+  padding-top: 11px;
+  border-top: 1px solid rgba(110, 168, 254, 0.14);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #dbe9ff;
+}
+
+.md-body h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.md-body li::marker {
+  color: #6ea8fe;
+}
+
+.md-body .cie-file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid rgba(110, 168, 254, 0.22);
+  border-radius: 5px;
+  background: rgba(110, 168, 254, 0.08);
+  color: #a9cbff;
+  font-family: var(--mono);
+  font-size: 9px;
+  text-decoration: none;
+  text-underline-offset: 0;
+}
+
+.md-body .cie-file-link:hover {
+  border-color: rgba(110, 168, 254, 0.42);
+  background: rgba(110, 168, 254, 0.14);
+  color: #d6e8ff;
+}
 
 .md-body p {
   margin: 6px 0;
