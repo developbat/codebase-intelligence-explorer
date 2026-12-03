@@ -51,22 +51,51 @@ const loadSkillHandler: AgentToolHandler = async (context): Promise<AgentToolRes
 const searchSkillsHandler: AgentToolHandler = async (context): Promise<AgentToolResult> => {
   const query = typeof context.args.query === "string" ? context.args.query.trim() : "";
   if (query.length < 2) throw new Error("Enter at least 2 characters to search skills.");
-  const result = await searchSkillCatalog(query, {
-    owner: typeof context.args.owner === "string" ? context.args.owner : undefined,
-    limit: Number(context.args.limit) || undefined,
-  });
-  context.log("info", "Skill catalog searched", `${result.skills.length} results`);
-  return {
-    observation: [
-      `${result.skills.length} catalog result(s) for "${query}".`,
-      ...result.skills.map(
-        (item) =>
-          `${item.source}@${item.skillId} · ${item.name} · ${item.installs} installs · ${item.url}`,
-      ),
-      "Install only after preview_skill_source and explicit user approval.",
-    ].join("\n"),
-    ok: true,
-  };
+  try {
+    const result = await searchSkillCatalog(query, {
+      owner: typeof context.args.owner === "string" ? context.args.owner : undefined,
+      limit: Number(context.args.limit) || undefined,
+    });
+    context.log("info", "Skill catalog searched", `${result.skills.length} results`);
+    return {
+      observation: [
+        `${result.skills.length} catalog result(s) for "${query}".`,
+        ...result.skills.map(
+          (item) =>
+            `${item.source}@${item.skillId} · ${item.name} · ${item.installs} installs · ${item.url}`,
+        ),
+        "Install only after preview_skill_source and explicit user approval.",
+      ].join("\n"),
+      ok: true,
+    };
+  } catch {
+    const local = await listSkills(context.analysis.rootPath, context.projectId).catch(() => null);
+    const needle = query.toLowerCase();
+    const matches = (local?.skills ?? []).filter((skill) =>
+      [skill.name, skill.key, skill.description ?? ""]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle),
+    );
+    context.log(
+      "warn",
+      "Skill catalog offline",
+      matches.length > 0 ? `${matches.length} local matches` : "no local match",
+    );
+    return {
+      observation: [
+        `Skill catalog is unreachable (offline). Local skill matches for "${query}": ${matches.length}.`,
+        ...matches.slice(0, 10).map(
+          (skill) =>
+            `${skill.enabled ? "on" : "off"} · ${skill.name} · ${skill.key} · ${skill.description ?? ""}`,
+        ),
+        matches.length === 0
+          ? "No local match. Continue with the available tools or ask the user before installing a new skill."
+          : "Use load_skill for a local match; a public install will be available when the network returns.",
+      ].join("\n"),
+      ok: true,
+    };
+  }
 };
 
 const previewSkillSourceHandler: AgentToolHandler = async (

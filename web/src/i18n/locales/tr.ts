@@ -6,6 +6,8 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Offline": "Çevrimdışı",
+  "Offline: local models and local tools only": "Çevrimdışı: yalnızca yerel modeller ve yerel araçlar",
   "Automatically continue remaining tasks": "Kalan görevlere otomatik devam et",
   "When a run ends with pending work and no failures, start the next batch without another click. Stops after three no-progress batches.": "Bir çalışma beklemede iş ve hata olmadan bittiğinde, tıklama olmadan sonraki partiyi başlatır. İlerleme olmayan üç partiden sonra durur.",
   "Pre-approves commands in the Ask categories for this project.": "Sor kategorisindeki komutları bu proje için önceden onaylar.",

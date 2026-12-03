@@ -99,3 +99,29 @@ test("parses security audit badges from a catalog skill page", async () => {
   );
   await assert.rejects(() => getSkillAudits("../secret", { fetchImpl }), /valid catalog skill id/i);
 });
+
+test("returns stale cached results when the catalog is offline", async () => {
+  clearSkillSearchCache();
+  const payload = {
+    skills: [
+      {
+        id: "vercel-labs/agent-skills/web-design-guidelines",
+        source: "vercel-labs/agent-skills",
+        skillId: "web-design-guidelines",
+        name: "web-design-guidelines",
+        installs: 10,
+      },
+    ],
+  };
+  const first = await searchSkillCatalog("offline design", {
+    fetchImpl: (async () => jsonResponse(payload)) as unknown as typeof fetch,
+    now: 1_000,
+  });
+  const cached = await searchSkillCatalog("offline design", {
+    fetchImpl: (async () => {
+      throw new Error("network down");
+    }) as unknown as typeof fetch,
+    now: 20 * 60_000,
+  });
+  assert.deepEqual(cached.skills, first.skills);
+});

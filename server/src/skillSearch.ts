@@ -73,10 +73,16 @@ export async function searchSkillCatalog(
       },
       signal: controller.signal,
     });
+  } catch (error) {
+    clearTimeout(timer);
+    // Offline/reconnecting: a stale result is still more useful than a hard failure.
+    if (cached) return cached.value;
+    throw error;
   } finally {
     clearTimeout(timer);
   }
   if (!response.ok) {
+    if (cached) return cached.value;
     throw new Error(`Skill search failed with status ${response.status}.`);
   }
   const data = (await response.json()) as { skills?: unknown[] };

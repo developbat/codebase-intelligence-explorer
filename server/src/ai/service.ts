@@ -5105,6 +5105,7 @@ export async function runAgentTask(
     (projectRules ? `\n\n${projectRules.block}` : "") +
     (mentionBlock ? `\n\n${mentionBlock}` : "") +
     (capabilityIndex ? `\n\n${capabilityIndex}` : "") +
+    "\n\nSkill discovery: if the task needs a capability that no enabled skill covers, call search_skills with a short query, then preview_skill_source before installing. Offline searches fall back to local project/global skills; continue with available tools if nothing matches." +
     (nativeTool
       ? "\n\nOutput protocol: native tool calling is enabled. Call the agent_action tool with {action,args}; exactly one action per turn. Do not write a JSON action in text. Native tool mode overrides any earlier JSON-text instruction."
       : "\n\nOutput protocol: reply with one JSON object per turn using action and args. For independent read-only work (read_file, find_in_file, search_code, list_files, diagnostics) you may batch up to 4 calls in one reply as {\"actions\":[{...},{...}]}; this saves a full context round-trip. Keep mutating actions to one per reply. Never use <commentary>, <analysis>, <thinking> tags, markdown fences, or prose outside the JSON. The JSON must be complete.") +

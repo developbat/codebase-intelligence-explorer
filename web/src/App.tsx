@@ -20,6 +20,7 @@ import {
   Settings2,
   ShieldCheck,
   Sparkles,
+  WifiOff,
   TriangleAlert,
   Wrench,
   X,
@@ -126,6 +127,19 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("cie:product", product);
   }, [product]);
+  const [online, setOnline] = useState(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine,
+  );
+  useEffect(() => {
+    const goOnline = () => setOnline(true);
+    const goOffline = () => setOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, []);
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [recent, setRecent] = useState<RecentProject[]>([]);
   const [mode, setMode] = useState<ViewMode>("universe");
@@ -1061,6 +1075,18 @@ export default function App() {
           {analysis && product === "intelligence" ? (
             <button className="ghost-button demo-start-button" onClick={() => setShowcaseOpen(true)}>
               <Clapperboard size={14} /> {t("Demo")}
+            </button>
+          ) : null}
+          {!online ? (
+            <button
+              className="offline-badge"
+              onClick={() => {
+                setAiSettingsAdd(false);
+                setAiSettingsOpen(true);
+              }}
+              title={t("Offline: local models and local tools only")}
+            >
+              <WifiOff size={11} /> {t("Offline")}
             </button>
           ) : null}
           {analysis ? <IndexStatusBadge projectId={analysis.id} /> : null}
