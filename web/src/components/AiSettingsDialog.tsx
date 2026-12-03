@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Server,
   ShieldCheck,
+  Sparkles,
   Trash2,
   X,
   XCircle,
@@ -22,6 +23,8 @@ import { isKeylessProvider, providerInfo } from "../../../shared/ai";
 import { api } from "../api";
 import { LocalModelsPanel } from "./LocalModelsPanel";
 import { useI18n } from "../i18n";
+
+const UPGRADE_PROVIDER_IDS: AiProviderId[] = ["gemini", "openrouter", "deepseek"];
 
 interface AiSettingsDialogProps {
   open: boolean;
@@ -411,7 +414,7 @@ export function AiSettingsDialog({
                   {item.custom ? <Server size={14} /> : <Cpu size={14} />}
                 </span>
                 <span className="ai-provider-main">
-                  <span className="ai-provider-name">{item.name}</span>
+                  <span className="ai-provider-name">{item.name}{item.id === "free" ? <em className="ai-free-badge">{t("Free")}</em> : null}</span>
                   <span className={`ai-provider-state ${item.hasKey || item.custom ? "is-ready" : ""}`}>
                     {!item.enabled
                       ? t("Disabled")
@@ -607,6 +610,37 @@ export function AiSettingsDialog({
                     </a>
                   ) : null}
                 </div>
+
+                {isKeylessProvider(provider) ? (
+                  <div className="ai-free-guide">
+                    <strong>
+                      <Sparkles size={12} /> {t("You are starting on the free model")}
+                    </strong>
+                    <p>
+                      {t(
+                        "Chat works without an API key. Add a key later for stronger code edits and higher limits.",
+                      )}
+                    </p>
+                    <div className="ai-free-guide-links">
+                      {UPGRADE_PROVIDER_IDS.map((id) => {
+                        const info = providerInfo(id);
+                        return (
+                          <a key={id} href={info.docsUrl} target="_blank" rel="noreferrer">
+                            {info.name} <ExternalLink size={9} />
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : !state?.hasKey && providerInfo(provider).docsUrl ? (
+                  <div className="ai-key-guide">
+                    <strong>{t("Add a key for {provider}", { provider: info.name })}</strong>
+                    <span>{t("Create a key on the provider site, then paste it below.")}</span>
+                    <a href={providerInfo(provider).docsUrl} target="_blank" rel="noreferrer">
+                      {t("Open {provider} key page", { provider: info.name })} <ExternalLink size={9} />
+                    </a>
+                  </div>
+                ) : null}
 
                 {isKeylessProvider(provider) ? (
                   <div className="ai-field-note">

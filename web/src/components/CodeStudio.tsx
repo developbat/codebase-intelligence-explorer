@@ -154,6 +154,7 @@ import { GitActions } from "./GitActions";
 import { ExtractionTableView } from "./ExtractionTable";
 import { ContentInventoryPanel } from "./ContentInventoryPanel";
 import { JsonPreview } from "./JsonPreview";
+import { SystemMonitor } from "./SystemMonitor";
 import type { ExtractionTable } from "../../../shared/extraction";
 import { formatTokens } from "./UsageDialog";
 import { formatUsd } from "../../../shared/pricing";
@@ -6034,6 +6035,12 @@ export function CodeStudio({
           >
             <History size={11} /> {t("Checkpoints")}
           </button>
+          <button
+            className={rightTab === "system" ? "is-active" : ""}
+            onClick={() => setRightTab("system")}
+          >
+            <Monitor size={11} /> {t("System")}
+          </button>
           {rightTab === "progress" ? (
             <button
               className="is-active"
@@ -6116,6 +6123,14 @@ export function CodeStudio({
                 >
                   <History size={11} /> {t("Checkpoints")}
                 </button>
+                <button
+                  onClick={(event) => {
+                    setRightTab("system");
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                  }}
+                >
+                  <Monitor size={11} /> {t("System")}
+                </button>
                 {!showRunTab ? (
                   <button
                     onClick={(event) => {
@@ -6149,7 +6164,7 @@ export function CodeStudio({
               </div>
             </details>
           ) : null}
-          {rightTab !== "preview" && rightTab !== "live" && rightTab !== "run" && rightTab !== "changes" && rightTab !== "assets" && rightTab !== "progress" && rightTab !== "details" && rightTab !== "tools" && rightTab !== "checkpoints" && activeFile ? (
+          {rightTab !== "preview" && rightTab !== "live" && rightTab !== "run" && rightTab !== "changes" && rightTab !== "assets" && rightTab !== "progress" && rightTab !== "details" && rightTab !== "tools" && rightTab !== "checkpoints" && rightTab !== "system" && activeFile ? (
             <>
               <button
                 className="studio-right-icon"
@@ -6175,7 +6190,7 @@ export function CodeStudio({
               </button>
             </>
           ) : null}
-          {rightTab !== "preview" && rightTab !== "live" && rightTab !== "run" && rightTab !== "changes" && rightTab !== "assets" && rightTab !== "progress" && rightTab !== "details" && rightTab !== "tools" && rightTab !== "checkpoints" ? (
+          {rightTab !== "preview" && rightTab !== "live" && rightTab !== "run" && rightTab !== "changes" && rightTab !== "assets" && rightTab !== "progress" && rightTab !== "details" && rightTab !== "tools" && rightTab !== "checkpoints" && rightTab !== "system" ? (
             <button
               className="studio-right-save"
               onClick={() => void saveFile()}
@@ -6700,6 +6715,8 @@ export function CodeStudio({
               </p>
             )}
           </div>
+          ) : rightTab === "system" ? (
+            <SystemMonitor />
           ) : rightTab === "preview" ? (
             <div className="studio-right-preview">
               <div className="studio-preview-head">

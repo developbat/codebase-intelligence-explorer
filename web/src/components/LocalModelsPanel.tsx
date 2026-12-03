@@ -19,11 +19,14 @@ interface LocalStatus {
   baseUrl: string;
   modelsDir: string;
   fromDisk: boolean;
+  modelSizes?: Record<string, number>;
+  cacheBytes?: number;
+  disk?: { path: string; totalBytes: number; freeBytes: number };
   error?: string;
 }
 
 function formatSize(bytes: number): string {
-  if (bytes <= 0) return "";
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
   const gb = bytes / 1024 ** 3;
   return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
 }
@@ -175,6 +178,42 @@ export function LocalModelsPanel({ onSaved }: { onSaved: (settings: AiSettingsPu
         </button>
       </div>
 
+      {status ? (
+        <div className="local-model-storage">
+          <div className="local-model-storage-head">
+            <span>
+              <HardDrive size={12} /> {t("Model cache")} <strong>{formatSize(status.cacheBytes ?? 0)}</strong>
+            </span>
+            <span>
+              {t("Free disk")} <strong>{formatSize(status.disk?.freeBytes ?? 0)}</strong> /{" "}
+              {formatSize(status.disk?.totalBytes ?? 0)}
+            </span>
+          </div>
+          <div className="local-model-storage-meter">
+            <span
+              style={{
+                width: `${
+                  status.disk && status.disk.totalBytes > 0
+                    ? Math.min(
+                        100,
+                        Math.max(
+                          0,
+                          ((status.disk.totalBytes - status.disk.freeBytes) /
+                            status.disk.totalBytes) *
+                            100,
+                        ),
+                      )
+                    : 0
+                }%`,
+              }}
+            />
+          </div>
+          <code className="local-model-storage-path" title={status.modelsDir}>
+            {status.modelsDir}
+          </code>
+        </div>
+      ) : null}
+
       <div className="local-model-actions">
         {status && !status.running ? (
           <button className="ghost-button" onClick={() => void start()} disabled={busy !== null}>
@@ -224,6 +263,9 @@ export function LocalModelsPanel({ onSaved }: { onSaved: (settings: AiSettingsPu
           {status.models.map((item) => (
             <span key={item}>
               <code>{item}</code>
+              {status.modelSizes?.[item] ? (
+                <small className="local-model-size">{formatSize(status.modelSizes[item])}</small>
+              ) : null}
               <button onClick={() => void useModel(item)} disabled={busy !== null} title={t("Use this model")}>
                 {busy === "use" ? <Loader2 size={10} className="spin" /> : null}
                 {t("Use")}

@@ -168,7 +168,7 @@ import {
 } from "./toolRegistry";
 import { runRegisteredTool } from "./tools/registry";
 import type { AgentToolContext } from "./tools/types";
-import { appendLesson } from "../tasks";
+import { appendLesson, loadQueue } from "../tasks";
 import { addProjectConstraints, compactProjectBrainBrief, ensureProjectBrain } from "../projectBrain";
 import { buildChangeReport } from "../changes";
 import { auditClaims } from "./claims";
@@ -2989,6 +2989,36 @@ export async function agentSeedContext(
   }
   const git = await getGitStatus(analysis.rootPath, analysis).catch(() => null);
   const changedFiles = new Set((git?.files ?? []).map((file) => file.path));
+  const [taskQueue, backgroundJobs] = await Promise.all([
+    loadQueue(analysis.rootPath, analysis.id).catch(() => null),
+    Promise.resolve(listBackgroundProcesses(analysis.id)),
+  ]);
+  const workContextLines: string[] = [];
+  if (taskQueue) {
+    const done = taskQueue.tasks.filter((task) => task.status === "done").length;
+    const current = taskQueue.tasks.find((task) => task.status === "in_progress");
+    const pending = taskQueue.tasks.find(
+      (task) => task.status !== "done" && task.status !== "failed" && task.status !== "blocked",
+    );
+    workContextLines.push(
+      `Task queue: ${taskQueue.status} · ${done}/${taskQueue.tasks.length} done · goal: ${taskQueue.goal}`,
+    );
+    if (current) workContextLines.push(`Current task: ${current.title} — ${current.detail ?? ""}`.trim());
+    else if (pending) workContextLines.push(`Next task: ${pending.title} — ${pending.detail ?? ""}`.trim());
+  }
+  if (backgroundJobs.length > 0) {
+    workContextLines.push(
+      `Background jobs:\n${backgroundJobs
+        .slice(0, 6)
+        .map(
+          (job) =>
+            `- ${job.command} · ${job.status}${job.urls?.length ? ` · ${job.urls.join(", ")}` : ""}${
+              job.exitCode !== null && job.exitCode !== undefined ? ` · exit ${job.exitCode}` : ""
+            }`,
+        )
+        .join("\n")}`,
+    );
+  }
   const indexed = await searchProjectIndex(analysis.id, instruction, 6, analysis.rootPath);
   const priorConversations = await searchConversations(analysis.id, instruction, 2);
   const indexLines = [...priorConversations, ...indexed].map((hit) => {
@@ -3290,6 +3320,7 @@ export async function agentSeedContext(
     routes.length ? `Routes (sample):\n${routes.join("\n")}` : "",
     changedFiles.size ? `Uncommitted Git changes:\n${[...changedFiles].slice(0, 20).join("\n")}` : "",
     git?.available ? `Git: ${git.branch ?? "unknown branch"} · ${git.files.length} changed file(s)` : "",
+    workContextLines.length ? `Current work state:\n${workContextLines.join("\n")}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");

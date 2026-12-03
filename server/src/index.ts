@@ -54,6 +54,7 @@ import {
 } from "./mobileDevices";
 import { createPlaceholderAsset } from "./placeholderAssets";
 import { checkToolchains, installRecommended, installToolchain } from "./toolchains";
+import { getSystemStats } from "./systemStats";
 import { runGameCheck } from "./gameCheck";
 import { createGraphic } from "./graphics";
 import { transformVideo } from "./mediaTools";
@@ -270,6 +271,14 @@ app.get("/api/health", async (_req, res) => {
     name: "codebase-intelligence-explorer",
     version: await readAppVersion(),
   });
+});
+
+app.get("/api/system/stats", async (_req, res) => {
+  try {
+    res.json(await getSystemStats());
+  } catch (error) {
+    handleError(res, error, 500);
+  }
 });
 
 app.get("/api/app/version", async (_req, res) => {

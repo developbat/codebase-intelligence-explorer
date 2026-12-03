@@ -32,6 +32,7 @@ import type {
 import type { ContentInventory } from "../../shared/contentInventory";
 import type { ProjectBrainView } from "../../shared/projectBrain";
 import type { ProjectDiagnosisView } from "../../shared/diagnosis";
+import type { SystemStats } from "../../shared/system";
 import type {
   AiAgentEvent,
   AiAgentResult,
@@ -136,6 +137,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  systemStats: () => request<SystemStats>("/api/system/stats"),
+
   appVersion: () =>
     request<{
       version: string;
@@ -1203,6 +1206,9 @@ export const api = {
         baseUrl: string;
         modelsDir: string;
         fromDisk: boolean;
+        modelSizes: Record<string, number>;
+        cacheBytes: number;
+        disk: { path: string; totalBytes: number; freeBytes: number };
         error?: string;
       }>("/api/ai/local/status"),
     discoverLocalModels: () =>
@@ -1218,6 +1224,9 @@ export const api = {
         baseUrl: string;
         modelsDir: string;
         fromDisk: boolean;
+        modelSizes: Record<string, number>;
+        cacheBytes: number;
+        disk: { path: string; totalBytes: number; freeBytes: number };
         error?: string;
       }>("/api/ai/local/start", { method: "POST", body: "{}" }),
     pullLocalModel: (model: string) =>

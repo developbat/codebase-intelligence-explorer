@@ -20,6 +20,12 @@ export interface LocalModelStatus {
   modelsDir: string;
   /** True when models were loaded from the folder instead of the running server. */
   fromDisk: boolean;
+  /** Per-model size reported by Ollama, when available. */
+  modelSizes: Record<string, number>;
+  /** Total bytes used by the model cache. */
+  cacheBytes: number;
+  /** Free/total space of the filesystem holding the model cache. */
+  disk: { path: string; totalBytes: number; freeBytes: number };
   error?: string;
 }
 
@@ -97,24 +103,35 @@ async function scanModelsDir(dir: string): Promise<string[]> {
   return [...models].sort();
 }
 
-async function listModels(): Promise<{ running: boolean; models: string[]; error?: string }> {
+async function listModels(): Promise<{
+  running: boolean;
+  models: string[];
+  sizes: Record<string, number>;
+  error?: string;
+}> {
   try {
     const response = await fetch(TAGS_URL, { signal: AbortSignal.timeout(2_500) });
     if (!response.ok) {
-      return { running: false, models: [], error: `HTTP ${response.status}` };
+      return { running: false, models: [], sizes: {}, error: `HTTP ${response.status}` };
     }
-    const payload = (await response.json()) as { models?: { name?: string; model?: string }[] };
-    return {
-      running: true,
-      models: (payload.models ?? [])
-        .map((model) => model.name ?? model.model ?? "")
-        .filter(Boolean)
-        .sort(),
+    const payload = (await response.json()) as {
+      models?: { name?: string; model?: string; size?: number }[];
     };
+    const sizes: Record<string, number> = {};
+    const models = (payload.models ?? [])
+      .map((model) => {
+        const name = model.name ?? model.model ?? "";
+        if (name && typeof model.size === "number") sizes[name] = model.size;
+        return name;
+      })
+      .filter(Boolean)
+      .sort();
+    return { running: true, models, sizes };
   } catch (error) {
     return {
       running: false,
       models: [],
+      sizes: {},
       error: error instanceof Error ? error.message : "Ollama is not reachable.",
     };
   }
@@ -128,6 +145,10 @@ export async function localModelStatus(): Promise<LocalModelStatus> {
   ]);
   const diskModels = await scanModelsDir(modelsDir);
   const models = list.models.length > 0 ? list.models : diskModels;
+  const [cacheBytes, disk] = await Promise.all([
+    dirSize(path.join(modelsDir, "blobs")),
+    diskStats(modelsDir),
+  ]);
   return {
     installed,
     running: list.running,
@@ -136,6 +157,9 @@ export async function localModelStatus(): Promise<LocalModelStatus> {
     baseUrl: OLLAMA_BASE,
     modelsDir,
     fromDisk: !list.running && diskModels.length > 0,
+    modelSizes: list.sizes,
+    cacheBytes,
+    disk,
     error: list.error,
   };
 }
@@ -216,6 +240,36 @@ export async function discoverLocalModelDirs(): Promise<
     found.push({ dir, models, sizeBytes: await dirSize(path.join(dir, "blobs")) });
   }
   return found.sort((a, b) => b.models.length - a.models.length);
+}
+
+async function diskStats(target: string): Promise<{
+  path: string;
+  totalBytes: number;
+  freeBytes: number;
+}> {
+  try {
+    const stats = await fs.statfs(target);
+    return {
+      path: target,
+      totalBytes: Number(stats.bsize) * Number(stats.blocks),
+      freeBytes: Number(stats.bsize) * Number(stats.bavail),
+    };
+  } catch {
+    // A not-yet-created model folder should not hide the real disk size.
+    if (target !== os.homedir()) {
+      try {
+        const stats = await fs.statfs(os.homedir());
+        return {
+          path: target,
+          totalBytes: Number(stats.bsize) * Number(stats.blocks),
+          freeBytes: Number(stats.bsize) * Number(stats.bavail),
+        };
+      } catch {
+        // fall through
+      }
+    }
+    return { path: target, totalBytes: 0, freeBytes: 0 };
+  }
 }
 
 async function dirSize(dir: string): Promise<number> {
