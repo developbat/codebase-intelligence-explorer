@@ -14,7 +14,7 @@ const ALIASES: Record<string, SkeletonId> = {
   "portal-php": "php-web",
   react: "react-vite",
   "react-app": "react-vite",
-  "portal-react": "react-vite",
+  "portal-react": "portal-react",
   node: "node-express",
   api: "node-express",
   "node-api": "node-express",

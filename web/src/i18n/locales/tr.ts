@@ -6,6 +6,8 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Automatically continue remaining tasks": "Kalan görevlere otomatik devam et",
+  "When a run ends with pending work and no failures, start the next batch without another click. Stops after three no-progress batches.": "Bir çalışma beklemede iş ve hata olmadan bittiğinde, tıklama olmadan sonraki partiyi başlatır. İlerleme olmayan üç partiden sonra durur.",
   "Pre-approves commands in the Ask categories for this project.": "Sor kategorisindeki komutları bu proje için önceden onaylar.",
   "Command permissions": "Komut izinleri",
   "Choose how each command category is handled. Allow runs without asking, Ask uses the permission dialog, Deny blocks the command.": "Her komut kategorisinin nasıl işleneceğini seç. İzin ver soru sormadan çalıştırır, Sor izin penceresini açar, Yasakla komutu engeller.",

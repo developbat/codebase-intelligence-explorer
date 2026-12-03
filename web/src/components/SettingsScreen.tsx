@@ -80,6 +80,8 @@ interface SettingsScreenProps {
   onTestTimeoutChange: (value: number) => void;
   parallelTasks: number;
   onParallelTasksChange: (value: number) => void;
+  autoContinue: boolean;
+  onAutoContinueChange: (value: boolean) => void;
   onRescan?: () => void;
   onClearRecent?: () => Promise<number | void>;
   onClose: () => void;
@@ -165,6 +167,8 @@ export function SettingsScreen({
   onTestTimeoutChange,
   parallelTasks,
   onParallelTasksChange,
+  autoContinue,
+  onAutoContinueChange,
   onRescan,
   onClearRecent,
   onClose,
@@ -881,6 +885,14 @@ export function SettingsScreen({
                       "Independent build tasks can run together. Keep this low on small models or slow machines; file edits still require verification.",
                     )}
                   </p>
+                  <div className="settings-toggle-list">
+                    <SettingsToggle
+                      checked={autoContinue}
+                      onChange={onAutoContinueChange}
+                      title={t("Automatically continue remaining tasks")}
+                      description={t("When a run ends with pending work and no failures, start the next batch without another click. Stops after three no-progress batches.")}
+                    />
+                  </div>
                 </section>
               </div>
             ) : null}

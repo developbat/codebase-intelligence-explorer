@@ -850,6 +850,7 @@ export function CodeStudio({
   const [testGenResult, setTestGenResult] = useState<AiTestGenerationResult | null>(null);
   const agentAbortRef = useRef<AbortController | null>(null);
   const agentStopRequestedRef = useRef(false);
+  const autoContinueRef = useRef({ count: 0, key: "" });
   const [liveBrowser, setLiveBrowser] = useState(
     () => localStorage.getItem("cie:live-browser") === "1",
   );
@@ -3561,6 +3562,45 @@ export function CodeStudio({
         if (visual) setPreviewKey((value) => value + 1);
         keepRightTabRef.current = true;
         // Progress and changed files live in the Progress tab, not the chat.
+      }
+      const queue = result.taskQueue;
+      const pendingTasks =
+        queue?.tasks.filter(
+          (task) => task.status === "pending" || task.status === "in_progress",
+        ) ?? [];
+      const blockedTasks =
+        queue?.tasks.filter(
+          (task) => task.status === "failed" || task.status === "blocked",
+        ) ?? [];
+      const budgetStop = /hard cost cap|not enough lifetime budget|retry refused/i.test(
+        result.summary,
+      );
+      if (
+        !stoppedByUser &&
+        prefs.autoContinue &&
+        pendingTasks.length > 0 &&
+        blockedTasks.length === 0 &&
+        !budgetStop
+      ) {
+        const done = queue!.tasks.filter((task) => task.status === "done").length;
+        const key = `${done}:${pendingTasks.map((task) => task.id).join(",")}`;
+        if (
+          key !== autoContinueRef.current.key &&
+          autoContinueRef.current.count < 3
+        ) {
+          autoContinueRef.current = {
+            count: autoContinueRef.current.count + 1,
+            key,
+          };
+          const goal = queue!.goal;
+          window.setTimeout(() => {
+            void askProject(goal, false, {
+              retryFailed: true,
+              skipClarify: true,
+              workspaceMode: "build",
+            });
+          }, 1_200);
+        }
       }
     }
     setChatLiveSteps([]);

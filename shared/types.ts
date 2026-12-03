@@ -499,6 +499,7 @@ export type ProjectTemplateId =
   | "blank"
   | "static"
   | "react-vite"
+  | "portal-react"
   | "node-express"
   | "python-fastapi"
   | "php-web"

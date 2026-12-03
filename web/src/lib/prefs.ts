@@ -9,6 +9,8 @@ export interface StudioPrefs {
   testTimeout: number;
   /** Maximum number of independent build tasks the loop may run at once. */
   parallelTasks: number;
+  /** Continue remaining queue tasks after a run ends without a user click. */
+  autoContinue: boolean;
 }
 
 const EVENT = "cie:prefs-change";
@@ -25,6 +27,7 @@ function readGlobal(): StudioPrefs {
       1,
       Math.min(3, Number(localStorage.getItem("cie:parallel-tasks")) || 2),
     ),
+    autoContinue: localStorage.getItem("cie:auto-continue") !== "off",
   };
 }
 
@@ -48,6 +51,7 @@ function writeGlobal(next: StudioPrefs): void {
   localStorage.setItem("cie:auto-check", next.autoCheck ? "on" : "off");
   localStorage.setItem("cie:test-timeout", String(next.testTimeout));
   localStorage.setItem("cie:parallel-tasks", String(next.parallelTasks));
+  localStorage.setItem("cie:auto-continue", next.autoContinue ? "on" : "off");
 }
 
 /**

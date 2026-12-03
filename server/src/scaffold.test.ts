@@ -21,6 +21,7 @@ test("lists the built-in project templates", () => {
       "node-express",
       "python-fastapi",
       "php-web",
+      "portal-react",
       "canvas-game",
       "pwa-mobile",
       "expo-mobile",

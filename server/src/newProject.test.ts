@@ -5,7 +5,7 @@ import { resolveSkeleton } from "./newProject";
 
 test("resolves short skeleton aliases", () => {
   assert.equal(resolveSkeleton("react"), "react-vite");
-  assert.equal(resolveSkeleton("portal-react"), "react-vite");
+  assert.equal(resolveSkeleton("portal-react"), "portal-react");
   assert.equal(resolveSkeleton("core-php"), "php-web");
   assert.equal(resolveSkeleton("api"), "node-express");
   assert.equal(resolveSkeleton("laravel"), "laravel");

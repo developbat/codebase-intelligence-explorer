@@ -1596,6 +1596,8 @@ export default function App() {
         onTestTimeoutChange={(value) => updateStudioPrefs({ testTimeout: value })}
         parallelTasks={prefs.parallelTasks}
         onParallelTasksChange={(value) => updateStudioPrefs({ parallelTasks: value })}
+        autoContinue={prefs.autoContinue}
+        onAutoContinueChange={(value) => updateStudioPrefs({ autoContinue: value })}
         onRescan={() => void rescan()}
         onClearRecent={async () => {
           const result = await api.clearRecent();

@@ -1,4 +1,5 @@
 import type { ProjectTemplate } from "../../shared/types";
+import { PORTAL_REACT } from "./portalTemplate";
 
 export interface ScaffoldFile {
   path: string;
@@ -1807,6 +1808,7 @@ func _restart() -> void:
 };
 
 export const EXTRA_TEMPLATES: ExtraTemplateDefinition[] = [
+  PORTAL_REACT,
   CANVAS_GAME,
   PWA_MOBILE,
   EXPO_MOBILE,

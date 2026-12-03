@@ -49,6 +49,7 @@ interface TemplateE2ECase {
 const TEMPLATE_IDS: ProjectTemplateId[] = [
   "static",
   "react-vite",
+  "portal-react",
   "node-express",
   "python-fastapi",
   "php-web",
@@ -78,6 +79,21 @@ const PARTIAL_CASES: Record<
     verify: ["npm run typecheck", "npm run build"],
     buildOutput: "dist",
     browser: { steps: [{ action: "expectVisible", selector: "body" }] },
+  },
+  "portal-react": {
+    category: "node-build",
+    install: "npm install --no-audit --no-fund",
+    verify: ["npm run typecheck", "npm run build"],
+    buildOutput: "dist",
+    browser: {
+      steps: [
+        { action: "expectVisible", selector: ".login-card" },
+        { action: "fill", selector: "input[name=email]", value: "admin@example.com" },
+        { action: "fill", selector: "input[name=password]", value: "admin123" },
+        { action: "click", selector: "button[type=submit]" },
+        { action: "expectText", selector: ".portal-sidebar", text: "Budy Portal" },
+      ],
+    },
   },
   "node-express": {
     category: "node-server",
