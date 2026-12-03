@@ -30492,3 +30492,163 @@ html[data-app-theme="light"] .cm-editor .cm-tooltip {
   border-color: var(--line);
   color: var(--text);
 }
+
+/* Light theme: right preview panel */
+html[data-app-theme="light"] .studio-right-panel {
+  background: var(--panel);
+  border-left-color: var(--line);
+}
+
+html[data-app-theme="light"] .studio-right-tabs {
+  background: var(--panel-2);
+  border-bottom-color: var(--line);
+}
+
+html[data-app-theme="light"] .studio-right-tabs > button {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .studio-right-tabs > button.is-active {
+  border-color: rgba(37, 99, 235, 0.28);
+  background: rgba(37, 99, 235, 0.09);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .studio-right-tabs > button b {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .studio-right-tab-close,
+html[data-app-theme="light"] .studio-right-icon {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .studio-right-save {
+  border-color: rgba(37, 99, 235, 0.26);
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .studio-preview-title,
+html[data-app-theme="light"] .studio-preview-note {
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-preview-note.is-error {
+  color: #be123c;
+}
+
+html[data-app-theme="light"] .studio-preview-select {
+  border-color: var(--line);
+  background: #ffffff;
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-live-preview-tabs > button {
+  border-color: var(--line);
+  background: #ffffff;
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-live-preview-tabs > button.is-active {
+  border-color: rgba(5, 150, 105, 0.35);
+  background: rgba(5, 150, 105, 0.08);
+  color: #047857;
+}
+
+html[data-app-theme="light"] .studio-preview-empty {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+html[data-app-theme="light"] .studio-markdown-preview {
+  background: #ffffff;
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .studio-json-preview {
+  background: #ffffff;
+}
+
+html[data-app-theme="light"] .studio-json-source {
+  background: #ffffff;
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-pdf-preview {
+  background: #f1f5f9;
+}
+
+html[data-app-theme="light"] .studio-file-preview-head {
+  border-bottom-color: var(--line);
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .studio-file-preview-head small {
+  color: var(--muted-2);
+}
+
+html[data-app-theme="light"] .studio-file-preview pre {
+  background: #f8fafc;
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-image-preview {
+  background:
+    linear-gradient(45deg, rgba(15, 23, 42, 0.045) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(15, 23, 42, 0.045) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(15, 23, 42, 0.045) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(15, 23, 42, 0.045) 75%);
+  background-size: 18px 18px;
+  background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+}
+
+html[data-app-theme="light"] .studio-image-preview img {
+  border-color: var(--line);
+  background: #ffffff;
+  box-shadow: 0 16px 50px -28px rgba(15, 23, 42, 0.4);
+}
+
+html[data-app-theme="light"] .studio-image-preview small {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .studio-preview-fullscreen-button {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-soft);
+  box-shadow: 0 6px 18px -12px rgba(15, 23, 42, 0.4);
+}
+
+html[data-app-theme="light"] .studio-running-strip,
+html[data-app-theme="light"] .studio-run-panel {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .studio-run-output {
+  background: #f8fafc;
+  color: var(--text-soft);
+}
+
+/* Light theme: preview panel menus */
+html[data-app-theme="light"] .studio-right-more-menu {
+  border-color: var(--line);
+  background: #ffffff;
+  box-shadow: 0 18px 40px -26px rgba(15, 23, 42, 0.45);
+}
+
+html[data-app-theme="light"] .studio-right-more-menu button {
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .studio-right-more-menu button:hover {
+  background: var(--panel-2);
+  color: var(--accent);
+}
+
+html[data-app-theme="light"] .studio-right-more > summary {
+  color: var(--muted);
+}

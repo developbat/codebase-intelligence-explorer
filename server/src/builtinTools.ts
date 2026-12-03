@@ -17,7 +17,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "Todo ekle",
     description: "Projeye yeni bir yapılacak ekler.",
     input: "json",
-    example: '{"title":"Raporu bitir"}',
+    example: '{"title":"Finish the report"}',
     implemented: true,
   },
   {
@@ -43,7 +43,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "Not ekle",
     description: "Projeye kısa bir not ekler.",
     input: "json",
-    example: '{"text":"Müşteri geri bildirimi: başlık daha büyük olsun"}',
+    example: '{"text":"Customer feedback: make the heading larger"}',
     implemented: true,
   },
   {
@@ -60,7 +60,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "Hatırlatma ekle",
     description: "Tarihli bir hatırlatma ekler.",
     input: "json",
-    example: '{"text":"Sürümü yayınla","at":"2026-12-10T09:00"}',
+    example: '{"text":"Ship the release","at":"2026-12-10T09:00"}',
     implemented: true,
   },
   {
@@ -78,7 +78,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "JSON biçimlendir",
     description: "JSON metnini doğrular ve girintili hale getirir.",
     input: "text",
-    example: '{"ad":"Ada","yas":30}',
+    example: '{"name":"Ada","age":30}',
     implemented: true,
   },
   {
@@ -87,7 +87,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "JSON doğrula",
     description: "JSON metninin geçerli olup olmadığını söyler.",
     input: "text",
-    example: '{"ad":"Ada"}',
+    example: '{"name":"Ada"}',
     implemented: true,
   },
   {
@@ -96,7 +96,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "JSON tablo",
     description: "Nesne dizisini veya {rows:[...]} verisini tabloya çevirir.",
     input: "json",
-    example: '[{"ad":"Ada","yas":30},{"ad":"Ege","yas":24}]',
+    example: '[{"name":"Ada","age":30},{"name":"Ege","age":24}]',
     implemented: true,
   },
   {
@@ -105,7 +105,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "CSV tablo",
     description: "CSV metnini başlıklı bir tabloya çevirir.",
     input: "text",
-    example: "ad,yas\nAda,30\nEge,24",
+    example: "name,age\nAda,30\nEge,24",
     implemented: true,
   },
   {
@@ -114,7 +114,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "Çubuk grafik",
     description: "Etiket ve değerlerden çubuk grafik üretir.",
     input: "json",
-    example: '{"labels":["Ocak","Şubat","Mart"],"values":[12,19,8]}',
+    example: '{"labels":["Jan","Feb","Mar"],"values":[12,19,8]}',
     implemented: true,
   },
   {
@@ -123,7 +123,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "Çizgi grafik",
     description: "Etiket ve değerlerden çizgi grafik üretir.",
     input: "json",
-    example: '{"labels":["Pzt","Sal","Çar"],"values":[4,9,6]}',
+    example: '{"labels":["Mon","Tue","Wed"],"values":[4,9,6]}',
     implemented: true,
   },
   // Text
@@ -133,7 +133,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "Metin istatistiği",
     description: "Karakter, kelime, satır ve cümle sayısını verir.",
     input: "text",
-    example: "Merhaba dünya. Bu bir deneme metnidir.",
+    example: "Hello world. This is a sample text.",
     implemented: true,
   },
   {
@@ -142,7 +142,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "Metin dönüştür",
     description: "Büyük/küçük harf, başlık biçimi veya boşluk temizliği uygular.",
     input: "json",
-    example: '{"text":"  merhaba dünya  ","mode":"title"}',
+    example: '{"text":"  hello world  ","mode":"title"}',
     implemented: true,
   },
   {
@@ -151,7 +151,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "Markdown tablo",
     description: "JSON tablo verisini Markdown tablosuna çevirir.",
     input: "json",
-    example: '[{"ad":"Ada","yas":30}]',
+    example: '[{"name":"Ada","age":30}]',
     implemented: true,
   },
   // Development
@@ -170,7 +170,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "Base64",
     description: "Metni Base64'e çevirir veya Base64'ten çözer.",
     input: "json",
-    example: '{"mode":"encode","text":"merhaba"}',
+    example: '{"mode":"encode","text":"hello"}',
     implemented: true,
   },
   {
@@ -189,7 +189,7 @@ export const BUILTIN_TOOLS: BuiltinToolSpec[] = [
     name: "Checklist",
     description: "JSON checklist verisini tabloya ve ilerlemeye çevirir.",
     input: "json",
-    example: '[{"title":"Tasarım","done":true},{"title":"Kod","done":false}]',
+    example: '[{"title":"Design","done":true},{"title":"Code","done":false}]',
     implemented: true,
   },
   {

@@ -71,7 +71,7 @@ function parseText(text: string): { columns: string[]; rows: string[][] } | null
       if (Array.isArray(list[0])) {
         const rows = list as unknown[][];
         return {
-          columns: rows[0].map((cell, index) => String(cell ?? `Kolon ${index + 1}`)),
+          columns: rows[0].map((cell, index) => String(cell ?? `Column ${index + 1}`)),
           rows: rows.slice(1).map((row) => row.map((cell) => String(cell ?? ""))),
         };
       }
@@ -90,7 +90,7 @@ function parseText(text: string): { columns: string[]; rows: string[][] } | null
   if (rows.length === 0) return null;
   const [header, ...body] = rows;
   return {
-    columns: header.map((cell, index) => cell.trim() || `Kolon ${index + 1}`),
+    columns: header.map((cell, index) => cell.trim() || `Column ${index + 1}`),
     rows: body,
   };
 }
@@ -108,7 +108,7 @@ async function parseFile(file: File): Promise<{ columns: string[]; rows: string[
     if (rows.length === 0) return null;
     const [header, ...body] = rows;
     return {
-      columns: header.map((cell, index) => String(cell ?? "").trim() || `Kolon ${index + 1}`),
+      columns: header.map((cell, index) => String(cell ?? "").trim() || `Column ${index + 1}`),
       rows: body.map((row) => row.map((cell) => String(cell ?? ""))),
     };
   }
@@ -134,10 +134,10 @@ export function DataStudio({ analysis }: { analysis: AnalysisResult | null }) {
   const storageKey = `cie:data-studio:${analysis?.id ?? "global"}`;
   const fileRef = useRef<HTMLInputElement | null>(null);
   const nextIdRef = useRef(1);
-  const [columns, setColumns] = useState<string[]>(["Ad", "Yaş", "Şehir"]);
+  const [columns, setColumns] = useState<string[]>(["Name", "Age", "City"]);
   const [rows, setRows] = useState<DataRow[]>([
-    { id: 1, cells: ["Ada", "30", "İstanbul"] },
-    { id: 2, cells: ["Ege", "24", "İzmir"] },
+    { id: 1, cells: ["Alice", "30", "New York"] },
+    { id: 2, cells: ["Bob", "24", "London"] },
   ]);
   const [view, setView] = useState<DataView>("table");
   const [filter, setFilter] = useState("");
@@ -173,10 +173,10 @@ export function DataStudio({ analysis }: { analysis: AnalysisResult | null }) {
     if (!loaded) {
       // A different project starts from the sample dataset, not the previous
       // project's table.
-      setColumns(["Ad", "Yaş", "Şehir"]);
+      setColumns(["Name", "Age", "City"]);
       setRows([
-        { id: 1, cells: ["Ada", "30", "İstanbul"] },
-        { id: 2, cells: ["Ege", "24", "İzmir"] },
+        { id: 1, cells: ["Alice", "30", "New York"] },
+        { id: 2, cells: ["Bob", "24", "London"] },
       ]);
     }
     setFilter("");
@@ -305,7 +305,7 @@ export function DataStudio({ analysis }: { analysis: AnalysisResult | null }) {
   }
 
   function addColumn() {
-    setColumns((current) => [...current, `Kolon ${current.length + 1}`]);
+    setColumns((current) => [...current, `Column ${current.length + 1}`]);
     setRows((current) => current.map((row) => ({ ...row, cells: [...row.cells, ""] })));
   }
 

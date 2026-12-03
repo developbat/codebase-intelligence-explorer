@@ -59,16 +59,16 @@ test("date and unit utilities", async () => {
 test("todo tools persist in the project .cie/tools store", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "builtin-tools-"));
   try {
-    const added = await runBuiltinTool("todo.add", '{"title":"Raporu bitir"}', root);
+    const added = await runBuiltinTool("todo.add", '{"title":"Finish the report"}', root);
     assert.equal(added.kind, "table");
     const listed = await runBuiltinTool("todo.list", "", root);
     assert.equal(listed.kind, "table");
     if (listed.kind === "table") {
       assert.equal(listed.rows.length, 1);
-      assert.equal(listed.rows[0][1], "Raporu bitir");
+      assert.equal(listed.rows[0][1], "Finish the report");
     }
     const raw = JSON.parse(await readFile(path.join(root, ".cie", "tools", "todo.json"), "utf8"));
-    assert.equal(raw[0].title, "Raporu bitir");
+    assert.equal(raw[0].title, "Finish the report");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
