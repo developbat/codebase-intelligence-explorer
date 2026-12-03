@@ -2175,6 +2175,13 @@ const AGENT_BLOCKED_COMMANDS: RegExp[] = [
   // agent verify a different process than the app manages.
   /\b(?:p?kill|killall)\b/,
   /\bnohup\b/,
+  // Apple Events/automation triggers macOS TCC prompts for other apps and
+  // media libraries. Project commands never need them.
+  /\bosascript\b/i,
+  /\bopen\s+-a\b/i,
+  /\btell\s+application\b/i,
+  /\blaunchctl\b/i,
+  /\btccutil\b/i,
 ];
 
 export function isSecretAgentPath(relative: string): boolean {

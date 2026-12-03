@@ -202,48 +202,13 @@ export async function pullLocalModel(model: string): Promise<LocalModelPullResul
 export async function discoverLocalModelDirs(): Promise<
   { dir: string; models: string[]; sizeBytes: number }[]
 > {
-  const candidates = new Set<string>([await configuredDir(), path.join(os.homedir(), ".ollama", "models")]);
-
-  // Look for `models` folders up to three levels below volume roots. This is
-  // where tools such as Agent Studio keep their managed Ollama downloads.
-  const roots = ["/Volumes", os.homedir()];
-  const stack: { dir: string; depth: number }[] = roots.map((dir) => ({ dir, depth: 0 }));
-  while (stack.length > 0) {
-    const item = stack.pop()!;
-    if (item.depth >= 4) continue;
-    let entries: Dirent[];
-    try {
-      // eslint-disable-next-line no-await-in-loop
-      entries = await fs.readdir(item.dir, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      if (
-        !entry.isDirectory() ||
-        entry.name.startsWith(".") ||
-        entry.name === "node_modules" ||
-        entry.name === "Library" ||
-        entry.name === "Applications" ||
-        entry.name === "System"
-      ) {
-        continue;
-      }
-      const next = path.join(item.dir, entry.name);
-      if (entry.name === "models") {
-        try {
-          // eslint-disable-next-line no-await-in-loop
-          await fs.access(path.join(next, "manifests"));
-          candidates.add(next);
-        } catch {
-          // Not an Ollama model folder.
-        }
-      } else {
-        stack.push({ dir: next, depth: item.depth + 1 });
-      }
-    }
-  }
-
+  // Only inspect the configured folder and the standard Ollama directory.
+  // Walking the home directory or /Volumes triggers macOS TCC prompts for
+  // Documents, Music, iCloud Drive and other apps' data.
+  const candidates = new Set<string>([
+    await configuredDir(),
+    path.join(os.homedir(), ".ollama", "models"),
+  ]);
   const found: { dir: string; models: string[]; sizeBytes: number }[] = [];
   for (const dir of candidates) {
     const models = await scanModelsDir(dir);

@@ -3,6 +3,14 @@ const { spawn } = require("node:child_process");
 const net = require("node:net");
 const path = require("node:path");
 
+// The IDE is not a media app. Disable Chromium media-session and hardware
+// media-key integration so macOS does not ask for Apple Music / media library
+// access on launch.
+app.commandLine.appendSwitch(
+  "disable-features",
+  "MediaSessionService,HardwareMediaKeyHandling,GlobalMediaControls,MediaRouter",
+);
+
 const UPDATE_STATE_CHANNEL = "bad:update-state";
 const RELEASE_URL = "https://github.com/developbat/codebase-intelligence-explorer/releases";
 

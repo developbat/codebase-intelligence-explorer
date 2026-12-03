@@ -21,6 +21,13 @@ test("agent blocks destructive commands", () => {
   assert.equal(isBlockedAgentCommand("kill 1234"), true);
   assert.equal(isBlockedAgentCommand("pkill -f streamlit"), true);
   assert.equal(isBlockedAgentCommand("nohup streamlit run app.py &"), true);
+  assert.equal(
+    isBlockedAgentCommand("osascript -e 'tell application \"Finder\" to activate'"),
+    true,
+  );
+  assert.equal(isBlockedAgentCommand('open -a "Google Chrome" index.html'), true);
+  assert.equal(isBlockedAgentCommand("launchctl list"), true);
+  assert.equal(isBlockedAgentCommand("tccutil reset All com.bad.ide"), true);
 });
 
 test("agent allows normal build and test commands", () => {
@@ -30,6 +37,7 @@ test("agent allows normal build and test commands", () => {
   assert.equal(isBlockedAgentCommand("cargo test"), false);
   assert.equal(isBlockedAgentCommand("python -m pytest"), false);
   assert.equal(isBlockedAgentCommand("git status"), false);
+  assert.equal(isBlockedAgentCommand("open index.html"), false);
 });
 
 test("agent list_items extracts card names from HTML and JSON", () => {
