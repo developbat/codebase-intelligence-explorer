@@ -107,6 +107,7 @@ function knownDirectories(): string[] {
       path.join(home, "AppData", "Roaming", "npm"),
       path.join(home, "AppData", "Local", "pnpm"),
       path.join(home, "AppData", "Local", "Microsoft", "WinGet", "Links"),
+      path.join(home, "AppData", "Local", "Microsoft", "WindowsApps"),
       path.join(home, "go", "bin"),
       path.join(home, ".cargo", "bin"),
       path.join(home, "scoop", "shims"),

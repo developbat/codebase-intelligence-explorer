@@ -99,6 +99,7 @@ const DEFINITIONS: Definition[] = [
     id: "npm",
     name: "npm",
     commands: ["npm"],
+    packageName: "npm",
     args: ["--version"],
     category: "package-manager",
     required: true,
@@ -120,6 +121,7 @@ const DEFINITIONS: Definition[] = [
     id: "yarn",
     name: "Yarn",
     commands: ["yarn"],
+    packageName: "yarn",
     args: ["--version"],
     category: "package-manager",
     managed: true,
@@ -493,6 +495,13 @@ function packageCandidates(
     path: path.join(process.cwd(), "node_modules", packageName, "package.json"),
     label: `${packageName} (app)`,
   });
+  const bundledRoot = bundledNodeRoot();
+  if (bundledRoot) {
+    candidates.push({
+      path: path.join(bundledRoot, "node_modules", packageName, "package.json"),
+      label: `${packageName} (bundled)`,
+    });
+  }
   // npm's default global layout: <prefix>/bin/node -> <prefix>/lib/node_modules/<pkg>
   const nodeDir = path.dirname(process.execPath);
   candidates.push({
@@ -540,7 +549,9 @@ function commandCandidates(
     for (const command of definition.commands) {
       candidates.push(path.join(managedToolsBin(), command));
       if (process.platform === "win32") {
+        candidates.push(path.join(managedToolsBin(), `${command}.exe`));
         candidates.push(path.join(managedToolsBin(), `${command}.cmd`));
+        candidates.push(path.join(managedToolsBin(), `${command}.bat`));
       }
     }
   }
@@ -561,6 +572,26 @@ const WINGET_IDS: Record<string, string> = {
   rustc: "Rustlang.Rustup",
   cargo: "Rustlang.Rustup",
   ffmpeg: "Gyan.FFmpeg",
+  composer: "Composer.Composer",
+  php: "PHP.PHP",
+  flutter: "Flutter.Flutter",
+  dart: "Dart.Dart",
+  tesseract: "Tesseract.Tesseract",
+  poppler: "oschwartz10612.Poppler",
+};
+
+const MANUAL_INSTALL_URLS: Record<string, string> = {
+  node: "https://nodejs.org/en/download",
+  npm: "https://nodejs.org/en/download",
+  composer: "https://getcomposer.org/download/",
+  php: "https://windows.php.net/download/",
+  flutter: "https://docs.flutter.dev/get-started/install/windows",
+  dart: "https://dart.dev/get-dart",
+  tesseract: "https://github.com/UB-Mannheim/tesseract/wiki",
+  poppler: "https://github.com/oschwartz10612/poppler-windows/releases",
+  rustc: "https://rustup.rs/",
+  cargo: "https://rustup.rs/",
+  ffmpeg: "https://www.gyan.dev/ffmpeg/builds/",
 };
 
 const commandAvailability = new Map<string, boolean>();
@@ -582,10 +613,15 @@ async function hasCommand(command: string): Promise<boolean> {
   }
 }
 
-function windowsInstallHint(): string {
-  return process.platform === "win32"
-    ? "Windows: install with winget or Chocolatey, or run the command in an elevated terminal."
-    : "";
+function windowsInstallHint(toolId?: string): string {
+  if (process.platform !== "win32") return "";
+  const url = toolId ? MANUAL_INSTALL_URLS[toolId] : undefined;
+  return [
+    "Windows: run the command in an elevated PowerShell/CMD, or install winget (App Installer) / Chocolatey first.",
+    url ? `Manual install: ${url}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 const npmRootCache = new Map<string, { roots: string[]; at: number }>();
@@ -860,7 +896,7 @@ async function resolveInstallCommand(
     return {
       command:
         process.platform === "win32"
-          ? `set GOBIN=${gobin} && ${command}`
+          ? `set "GOBIN=${gobin}" && ${command}`
           : `GOBIN=${shellQuote(gobin)} ${command}`,
     };
   }
@@ -923,7 +959,7 @@ export async function installToolchain(
           id,
           command,
           ok: false,
-          output: `${tool.name} needs Chocolatey, but choco was not found.${windowsInstallHint()}`,
+          output: `${tool.name} needs Chocolatey, but choco was not found.${windowsInstallHint(id)}`,
         };
       }
     }
