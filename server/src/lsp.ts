@@ -390,8 +390,8 @@ export function lspLocationsFrom(result: unknown, rootPath: string): LspLocation
     if (!uri || !range?.start) continue;
     let filePath = "";
     try {
-      const absolute = fileURLToPath(uri);
-      const relative = path.relative(rootPath, absolute);
+      const absolute = realPath(fileURLToPath(uri));
+      const relative = path.relative(realPath(rootPath), absolute);
       if (!relative.startsWith("..") && !path.isAbsolute(relative)) {
         filePath = relative.split(path.sep).join("/");
       }
@@ -411,8 +411,23 @@ export function lspLocationsFrom(result: unknown, rootPath: string): LspLocation
   return locations;
 }
 
+function realPath(value: string): string {
+  try {
+    let real = fs.realpathSync.native(value);
+    if (process.platform === "win32") {
+      if (real.startsWith("\\\\?\\UNC\\")) real = `\\\\${real.slice(8)}`;
+      else if (real.startsWith("\\\\?\\")) real = real.slice(4);
+    }
+    return real;
+  } catch {
+    return value;
+  }
+}
+
 function uriFor(rootPath: string, filePath: string): string {
-  return pathToFileURL(path.resolve(rootPath, filePath)).toString();
+  // Expand Windows 8.3 temp paths so URIs sent to the server match the
+  // canonical URIs it publishes diagnostics for.
+  return pathToFileURL(realPath(path.resolve(rootPath, filePath))).toString();
 }
 
 class LspClient {
