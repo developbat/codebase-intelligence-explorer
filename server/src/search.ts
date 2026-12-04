@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { AnalysisResult, CodeSearchResponse, CodeSearchResult, GraphNode } from "../../shared/types";
 import { isWithin } from "./scanner";
+import { cosineSimilarity, embedTexts } from "./ai/embeddings";
 
 interface VectorDoc {
   nodeId: string;
@@ -250,7 +251,24 @@ export async function searchCode(
   }
 
   scored.sort((a, b) => b.score - a.score || b.exact - a.exact);
-  const results: CodeSearchResult[] = scored.slice(0, Math.max(1, Math.min(50, limit))).map(({ doc, score }) => ({
+  const candidates = scored.slice(0, 40);
+  if (candidates.length > 0) {
+    const embeddings = await embedTexts([
+      query,
+      ...candidates.map(({ doc }) =>
+        `${doc.label} ${doc.filePath ?? ""} ${doc.snippet ?? ""}`.slice(0, 800),
+      ),
+    ]).catch(() => null);
+    if (embeddings && embeddings.length === candidates.length + 1) {
+      const queryVector = embeddings[0];
+      candidates.forEach((entry, index) => {
+        const semantic = cosineSimilarity(queryVector, embeddings[index + 1]);
+        entry.score = entry.score * 0.45 + ((semantic + 1) / 2) * 0.55;
+      });
+      candidates.sort((a, b) => b.score - a.score || b.exact - a.exact);
+    }
+  }
+  const results: CodeSearchResult[] = candidates.slice(0, Math.max(1, Math.min(50, limit))).map(({ doc, score }) => ({
     nodeId: doc.nodeId,
     label: doc.label,
     kind: doc.kind,
