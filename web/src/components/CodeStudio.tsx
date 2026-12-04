@@ -1666,6 +1666,7 @@ export function CodeStudio({
       skipChatSaveRef.current = false;
       return;
     }
+    chatDirtyRef.current = true;
     const timer = window.setTimeout(() => {
       try {
         localStorage.setItem(
