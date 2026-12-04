@@ -28,6 +28,7 @@ import { formatUsd } from "../../../shared/pricing";
 import { api, type AnalysisResult, type RecentProject } from "../api";
 import { useI18n } from "../i18n";
 import { useOnline } from "../lib/online";
+import { compactConversationHistory } from "../lib/chatContext";
 import { MarkdownText } from "./MarkdownText";
 import { LibraryPicker } from "./LibraryPicker";
 import { StudioLeftPanel } from "./StudioLeftPanel";
@@ -193,10 +194,13 @@ export function ChatStudio({
     const withUser = active
       ? append(active, userEntry)
       : create("New chat", userEntry);
-    const history = [...withUser.entries].slice(-16).map((entry) => ({
-      role: entry.role,
-      content: entry.content,
-    }));
+    const history = compactConversationHistory(
+      [...withUser.entries].map((entry) => ({
+        role: entry.role,
+        content: entry.content,
+      })),
+      16,
+    );
     setInput("");
     setAttachment(null);
     setBusy(true);

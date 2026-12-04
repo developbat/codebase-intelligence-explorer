@@ -161,6 +161,7 @@ import { formatUsd } from "../../../shared/pricing";
 import { modelSupportsStudio } from "../../../shared/modelCapabilities";
 import { updateStudioPrefs, useStudioPrefs } from "../lib/prefs";
 import { useOnline } from "../lib/online";
+import { compactConversationHistory } from "../lib/chatContext";
 import { AgentPermissionDialog } from "./AgentPermissionDialog";
 import type { SettingsTab } from "./SettingsScreen";
 import { ShellTerminalView } from "./ShellTerminalView";
@@ -508,6 +509,26 @@ function StudioTree({
   );
 }
 
+function CopyMessageButton({ value }: { value: string }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1_500);
+    } catch {
+      // Clipboard may be unavailable in a non-secure context.
+    }
+  }
+  return (
+    <button className={`studio-answer-copy${copied ? " is-copied" : ""}`} onClick={() => void copy()}>
+      {copied ? <Check size={10} /> : <Copy size={10} />}
+      {copied ? t("Copied") : t("Copy")}
+    </button>
+  );
+}
+
 function CollapsibleAnswer({
   value,
   onOpenFile,
@@ -522,20 +543,25 @@ function CollapsibleAnswer({
   // The final report should read like a report, not an internal checklist.
   const display = value.replace(/^(\s*)[-*]\s+\[[ xX]\]\s+/gm, "$1- ");
   const long = display.length > 420 || display.split("\n").filter((line) => line.trim()).length > 5;
-  if (!long) return <MarkdownText value={display} files={files} onOpenFile={onOpenFile} />;
   return (
     <>
       <div className={`studio-answer-body ${open ? "is-expanded" : "is-collapsed"}`}>
         <MarkdownText value={display} files={files} onOpenFile={onOpenFile} />
       </div>
-      <button
-        className="studio-answer-toggle"
-        onClick={() => setOpen((current) => !current)}
-        title={open ? t("Show less") : t("Show full result")}
-        aria-label={open ? t("Show less") : t("Show full result")}
-      >
-        {open ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-      </button>
+      <div className="studio-answer-actions">
+        {long ? (
+          <button
+            className="studio-answer-toggle"
+            onClick={() => setOpen((current) => !current)}
+            title={open ? t("Show less") : t("Show full result")}
+            aria-label={open ? t("Show less") : t("Show full result")}
+          >
+            {open ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
+            {open ? t("Show less") : t("Show full result")}
+          </button>
+        ) : null}
+        <CopyMessageButton value={display} />
+      </div>
     </>
   );
 }
@@ -3073,6 +3099,51 @@ export function CodeStudio({
     scheduleServerChatSave();
   }
 
+  function exportChats() {
+    persistChatMessages(activeChatId, chatMessages);
+    const tabs = chatTabs.length
+      ? chatTabs
+      : activeChatId
+        ? [{ id: activeChatId, title: t("Chat"), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }]
+        : [];
+    if (tabs.length === 0) {
+      setError(t("No conversations to export."));
+      return;
+    }
+    const sections: string[] = [
+      `# ${analysis.projectName} — ${t("Conversations")}`,
+      "",
+      `${t("Exported")}: ${new Date().toLocaleString()}`,
+      "",
+    ];
+    for (const tab of tabs) {
+      let messages: Array<{ role?: string; content?: string }> = [];
+      if (tab.id === activeChatId) {
+        messages = serializeChatMessages(chatMessages);
+      } else {
+        try {
+          const raw = localStorage.getItem(`cie:studio-chat:${analysis.id}:${tab.id}`);
+          messages = raw ? (JSON.parse(raw) as Array<{ role?: string; content?: string }>) : [];
+        } catch {
+          messages = [];
+        }
+      }
+      sections.push(`## ${tab.title}`, "");
+      if (messages.length === 0) sections.push(t("No messages."), "");
+      for (const message of messages) {
+        const role = message.role === "user" ? t("You") : t("Assistant");
+        sections.push(`### ${role}`, "", String(message.content ?? ""), "");
+      }
+    }
+    const blob = new Blob([sections.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `ai-budy-chats-${new Date().toISOString().slice(0, 10)}.md`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   function createChatTab() {
     if (chatBusy) return;
     const at = new Date().toISOString();
@@ -3321,9 +3392,12 @@ export function CodeStudio({
       : baseText;
     const userMessage = { role: "user" as const, content: text, status: "running" as const };
     const sentAttachment = attachment;
-    let history = chatMessages
-      .filter((message) => !message.note)
-      .map((message) => ({ role: message.role, content: message.content }));
+    let history = compactConversationHistory(
+      chatMessages
+        .filter((message) => !message.note)
+        .map((message) => ({ role: message.role, content: message.content })),
+      8,
+    );
     if (appendUser) {
       setChatMessages((current) => [...current, userMessage]);
       setChatInput("");
@@ -3331,10 +3405,13 @@ export function CodeStudio({
     } else {
       const last = chatMessages[chatMessages.length - 1];
       if (last?.role === "user" && last.content === text) {
-        history = chatMessages
-          .slice(0, -1)
-          .filter((message) => !message.note)
-          .map((message) => ({ role: message.role, content: message.content }));
+        history = compactConversationHistory(
+          chatMessages
+            .slice(0, -1)
+            .filter((message) => !message.note)
+            .map((message) => ({ role: message.role, content: message.content })),
+          8,
+        );
       }
     }
     setClarification(null);
@@ -4188,6 +4265,9 @@ export function CodeStudio({
           <div className="studio-workflow-actions">
             <button onClick={() => openSettings("reports")} title={t("Open the task report")}>
               <ListChecks size={12} /> {t("Reports")}
+            </button>
+            <button onClick={exportChats} title={t("Download all conversations")}>
+              <Download size={12} /> {t("Export chats")}
             </button>
           </div>
         </div>

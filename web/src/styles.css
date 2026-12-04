@@ -32116,3 +32116,66 @@ html[data-app-theme="light"] .data-summary-cell {
 html[data-app-theme="light"] .data-summary-cell b {
   color: var(--text);
 }
+
+/* Answer actions live in a normal footer, not under the text */
+.studio-answer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.studio-workflow-message.assistant > .studio-workflow-text:has(.studio-answer-actions) {
+  padding-bottom: 12px;
+}
+
+.studio-answer-toggle {
+  position: static;
+  left: auto;
+  bottom: auto;
+  z-index: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: auto;
+  min-width: 0;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 8px;
+}
+
+.studio-answer-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 8px;
+  cursor: pointer;
+}
+
+.studio-answer-copy:hover {
+  border-color: rgba(110, 168, 254, 0.35);
+  color: var(--text-soft);
+}
+
+.studio-answer-copy.is-copied {
+  border-color: rgba(52, 211, 153, 0.28);
+  background: rgba(52, 211, 153, 0.07);
+  color: var(--success-text);
+}
+
+.studio-answer-body.is-collapsed::after {
+  background: linear-gradient(180deg, transparent, var(--panel-2) 85%);
+}
+
+html[data-app-theme="light"] .studio-answer-body.is-collapsed::after {
+  background: linear-gradient(180deg, transparent, #ffffff 85%);
+}

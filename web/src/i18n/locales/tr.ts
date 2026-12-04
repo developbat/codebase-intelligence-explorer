@@ -6,6 +6,11 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Export chats": "Sohbetleri indir",
+  "Download all conversations": "Tüm sohbetleri indir",
+  "No conversations to export.": "Dışa aktarılacak sohbet yok.",
+  "No messages.": "Mesaj yok.",
+  "Exported": "Dışa aktarıldı",
   "Regex operations": "Regex işlemleri",
   "Replace": "Değiştir",
   "Extract matches": "Eşleşmeleri çıkar",
