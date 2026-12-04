@@ -305,6 +305,8 @@ export interface AiSettingsPublic {
   localModelsDir: string;
   reviewEdits: boolean;
   taskBudgetMode: AiTaskBudgetMode;
+  /** Soft token limit override; 0 keeps the per-effort defaults. */
+  softTokenBudget: number;
   commandPermissions: AiCommandPermissions;
   agentMaxOutputTokens: number;
 }
@@ -338,6 +340,7 @@ export interface AiSettingsInput {
   localModelsDir?: string;
   reviewEdits?: boolean;
   taskBudgetMode?: AiTaskBudgetMode;
+  softTokenBudget?: number;
   commandPermissions?: Partial<AiCommandPermissions>;
   agentMaxOutputTokens?: number;
 }

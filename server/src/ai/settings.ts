@@ -56,6 +56,7 @@ interface StoredSettings {
   localModelsDir: string;
   reviewEdits: boolean;
   taskBudgetMode: AiTaskBudgetMode;
+  softTokenBudget: number;
   commandPermissions: AiCommandPermissions;
   agentMaxOutputTokens: number;
 }
@@ -154,6 +155,7 @@ function defaults(): StoredSettings {
     localModelsDir: path.join(getDataDir(), "local-models"),
     reviewEdits: true,
     taskBudgetMode: "off",
+    softTokenBudget: 0,
     commandPermissions: { ...DEFAULT_COMMAND_PERMISSIONS },
     agentMaxOutputTokens: 16_000,
   };
@@ -289,6 +291,11 @@ async function loadStored(): Promise<StoredSettings> {
         parsed.taskBudgetMode === "stop" || parsed.taskBudgetMode === "warn"
           ? parsed.taskBudgetMode
           : "off",
+      softTokenBudget:
+        Number.isFinite(Number(parsed.softTokenBudget)) &&
+        Number(parsed.softTokenBudget) >= 0
+          ? Math.min(2_000_000, Math.round(Number(parsed.softTokenBudget)))
+          : 0,
       commandPermissions: normalizeCommandPermissions(parsed.commandPermissions),
       agentMaxOutputTokens:
         Number.isFinite(Number(parsed.agentMaxOutputTokens)) &&
@@ -376,6 +383,7 @@ export async function getPublicSettings(): Promise<AiSettingsPublic> {
     localModelsDir: stored.localModelsDir,
     reviewEdits: stored.reviewEdits !== false,
     taskBudgetMode: stored.taskBudgetMode ?? "off",
+    softTokenBudget: stored.softTokenBudget ?? 0,
     commandPermissions: stored.commandPermissions ?? { ...DEFAULT_COMMAND_PERMISSIONS },
     agentMaxOutputTokens: stored.agentMaxOutputTokens ?? 16_000,
   };
@@ -560,6 +568,12 @@ export async function updateAiSettings(input: AiSettingsInput): Promise<AiSettin
       input.taskBudgetMode === "stop" || input.taskBudgetMode === "warn"
         ? input.taskBudgetMode
         : "off";
+  }
+
+  if (input.softTokenBudget !== undefined) {
+    stored.softTokenBudget = Number.isFinite(Number(input.softTokenBudget))
+      ? Math.max(0, Math.min(2_000_000, Math.round(Number(input.softTokenBudget))))
+      : 0;
   }
 
   if (input.commandPermissions) {

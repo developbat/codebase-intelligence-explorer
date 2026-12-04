@@ -4713,12 +4713,15 @@ ${collapsed.tasks[0].checklist
         inspection: inspectionRun,
         maxSteps: microEdit ? 4 : current.stepBudget ?? taskStepBudget(budgetEffort),
         tokenBudget,
-        softTokenBudget: current.buildSession
-          ? Math.max(
-              softTaskTokenBudget(budgetEffort),
-              (current.checklist?.length ?? 0) >= 4 ? 300_000 : 240_000,
-            )
-          : softTaskTokenBudget(budgetEffort),
+        softTokenBudget:
+          settings?.softTokenBudget && settings.softTokenBudget > 0
+            ? settings.softTokenBudget
+            : current.buildSession
+              ? Math.max(
+                  softTaskTokenBudget(budgetEffort),
+                  (current.checklist?.length ?? 0) >= 4 ? 300_000 : 240_000,
+                )
+              : softTaskTokenBudget(budgetEffort),
         costBudgetUsd,
         budgetMode: taskBudgetModeFor(settings?.taskBudgetMode),
         maxDurationMs: current.buildSession ? 6 * 60_000 : undefined,

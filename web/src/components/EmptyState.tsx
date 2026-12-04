@@ -229,6 +229,7 @@ export function OpenProjectDialog({
   const [template, setTemplate] = useState<ProjectTemplateId>("blank");
   const [brief, setBrief] = useState("");
   const [useCase, setUseCase] = useState<"coding" | "daily">("coding");
+  const [startIn, setStartIn] = useState<"chat" | "studio">("chat");
   const [templates, setTemplates] = useState<ProjectTemplate[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(false);
   const [templatesError, setTemplatesError] = useState<string | null>(null);
@@ -398,7 +399,7 @@ export function OpenProjectDialog({
                 template: daily ? "blank" : template,
                 brief: brief.trim(),
                 autoRun: Boolean(brief.trim()),
-                workspace: daily ? "chat" : "studio",
+                workspace: daily ? "chat" : startIn,
               });
             }}
           >
@@ -464,6 +465,20 @@ export function OpenProjectDialog({
                     : t("Default location: {path}", { path: FALLBACK_PROJECT_PARENT })}
                 </small>
               </div>
+            </label>
+
+            <label className="create-field">
+              <span>{t("Start in")}</span>
+              <select
+                className="settings-select"
+                value={useCase === "daily" ? "chat" : startIn}
+                onChange={(event) => setStartIn(event.target.value as "chat" | "studio")}
+                disabled={useCase === "daily"}
+              >
+                <option value="chat">{t("Chat Studio")}</option>
+                <option value="studio">{t("Code Studio")}</option>
+              </select>
+              <small>{t("New projects can start in Chat Studio; switch to Code Studio when you want the file editor.")}</small>
             </label>
 
             <label className="create-field">

@@ -188,6 +188,8 @@ export function SettingsScreen({
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null);
   const [clearRecentBusy, setClearRecentBusy] = useState(false);
   const [budgetBusy, setBudgetBusy] = useState(false);
+  const [softBudgetDraft, setSoftBudgetDraft] = useState("0");
+  const [softBudgetBusy, setSoftBudgetBusy] = useState(false);
   const [commandPolicyBusy, setCommandPolicyBusy] = useState<string | null>(null);
   const screenRef = useRef<HTMLDivElement | null>(null);
 
@@ -375,6 +377,26 @@ export function SettingsScreen({
   useEffect(() => {
     if (open) setTab(initialTab);
   }, [open, initialTab]);
+
+  useEffect(() => {
+    setSoftBudgetDraft(String(aiSettings?.softTokenBudget ?? 0));
+  }, [aiSettings?.softTokenBudget]);
+
+  async function saveSoftTokenBudget() {
+    if (!aiSettings || softBudgetBusy) return;
+    const value = Math.max(
+      0,
+      Math.min(2_000_000, Math.round(Number(softBudgetDraft) || 0)),
+    );
+    setSoftBudgetBusy(true);
+    try {
+      const next = await api.ai.updateSettings({ softTokenBudget: value });
+      onSettingsSaved(next);
+      setSoftBudgetDraft(String(value));
+    } finally {
+      setSoftBudgetBusy(false);
+    }
+  }
 
   useEffect(() => {
     localStorage.setItem("cie:settings-tab", tab);
@@ -789,6 +811,56 @@ export function SettingsScreen({
                       <option value="stop">{t("Stop at the limit")}</option>
                     </select>
                   </label>
+                  <div
+                    className={`settings-token-limit ${
+                      (aiSettings?.taskBudgetMode ?? "off") === "off" ? "is-off" : ""
+                    }`}
+                  >
+                    <div className="settings-token-limit-head">
+                      <strong>{t("Soft token limit")}</strong>
+                      <small>
+                        {t(
+                          "Default: simple 100k · standard 200k · hard 400k · build session 240k. 0 = automatic.",
+                        )}
+                      </small>
+                    </div>
+                    {(aiSettings?.taskBudgetMode ?? "off") === "off" ? (
+                      <span className="settings-token-value">
+                        {Number(softBudgetDraft) > 0
+                          ? Number(softBudgetDraft).toLocaleString()
+                          : "240,000"}{" "}
+                        {t("tokens")}
+                      </span>
+                    ) : (
+                      <div className="settings-token-input">
+                        <input
+                          type="number"
+                          min={0}
+                          max={2_000_000}
+                          step={10_000}
+                          value={softBudgetDraft}
+                          onChange={(event) => setSoftBudgetDraft(event.target.value)}
+                          onBlur={() => void saveSoftTokenBudget()}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              void saveSoftTokenBudget();
+                            }
+                          }}
+                          disabled={!aiSettings || softBudgetBusy}
+                          aria-label={t("Soft token limit")}
+                        />
+                        <span>{t("tokens")}</span>
+                        <button
+                          className="ghost-button"
+                          onClick={() => void saveSoftTokenBudget()}
+                          disabled={!aiSettings || softBudgetBusy}
+                        >
+                          {softBudgetBusy ? <Loader2 size={11} className="spin" /> : t("Save")}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </section>
 
                 <section className="settings-section settings-note">

@@ -1,6 +1,21 @@
 import type { Dictionary } from "../types";
 
 export const fr: Dictionary = {
+  "Hide preview": "Masquer l'aperçu",
+  "Save as document": "Enregistrer comme document",
+  "Document": "Document",
+  "Document saved: {path}": "Document enregistré : {path}",
+  "Could not save the document.": "Impossible d'enregistrer le document.",
+  "Could not open this document.": "Impossible d'ouvrir ce document.",
+  "Could not create the document.": "Impossible de créer le document.",
+  "New document": "Nouveau document",
+  "Open document…": "Ouvrir un document…",
+  "Save an answer as a document, or open a project document.": "Enregistrez une réponse comme document ou ouvrez un document du projet.",
+  "Chat document": "Document de chat",
+  "Soft token limit": "Limite souple de tokens",
+  "Default: simple 100k · standard 200k · hard 400k · build session 240k. 0 = automatic.": "Par défaut : simple 100k · standard 200k · difficile 400k · session build 240k. 0 = automatique.",
+  "Start in": "Démarrer dans",
+  "New projects can start in Chat Studio; switch to Code Studio when you want the file editor.": "Les nouveaux projets peuvent démarrer dans Chat Studio ; passez à Code Studio pour l'éditeur de fichiers.",
   "Chat & response": "Chat et réponse",
   "Text size preview": "Aperçu de la taille du texte",
   "Updated the title and styles.": "Le titre et les styles ont été mis à jour.",

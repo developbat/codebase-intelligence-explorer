@@ -1,6 +1,21 @@
 import type { Dictionary } from "../types";
 
 export const ru: Dictionary = {
+  "Hide preview": "Скрыть предпросмотр",
+  "Save as document": "Сохранить как документ",
+  "Document": "Документ",
+  "Document saved: {path}": "Документ сохранён: {path}",
+  "Could not save the document.": "Не удалось сохранить документ.",
+  "Could not open this document.": "Не удалось открыть этот документ.",
+  "Could not create the document.": "Не удалось создать документ.",
+  "New document": "Новый документ",
+  "Open document…": "Открыть документ…",
+  "Save an answer as a document, or open a project document.": "Сохраните ответ как документ или откройте документ проекта.",
+  "Chat document": "Документ чата",
+  "Soft token limit": "Мягкий лимит токенов",
+  "Default: simple 100k · standard 200k · hard 400k · build session 240k. 0 = automatic.": "По умолчанию: простой 100k · стандартный 200k · сложный 400k · сессия сборки 240k. 0 = авто.",
+  "Start in": "Начать в",
+  "New projects can start in Chat Studio; switch to Code Studio when you want the file editor.": "Новые проекты могут начинаться в Chat Studio; переключитесь в Code Studio для редактора файлов.",
   "Chat & response": "Чат и ответ",
   "Text size preview": "Предпросмотр размера текста",
   "Updated the title and styles.": "Заголовок и стили обновлены.",

@@ -1,6 +1,21 @@
 import type { Dictionary } from "../types";
 
 export const ja: Dictionary = {
+  "Hide preview": "プレビューを隠す",
+  "Save as document": "ドキュメントとして保存",
+  "Document": "ドキュメント",
+  "Document saved: {path}": "ドキュメントを保存しました：{path}",
+  "Could not save the document.": "ドキュメントを保存できませんでした。",
+  "Could not open this document.": "このドキュメントを開けませんでした。",
+  "Could not create the document.": "ドキュメントを作成できませんでした。",
+  "New document": "新規ドキュメント",
+  "Open document…": "ドキュメントを開く…",
+  "Save an answer as a document, or open a project document.": "回答をドキュメントとして保存するか、プロジェクトのドキュメントを開きます。",
+  "Chat document": "チャットドキュメント",
+  "Soft token limit": "ソフトトークン上限",
+  "Default: simple 100k · standard 200k · hard 400k · build session 240k. 0 = automatic.": "既定：簡易 100k · 標準 200k · 高難度 400k · ビルドセッション 240k。0 = 自動。",
+  "Start in": "開始先",
+  "New projects can start in Chat Studio; switch to Code Studio when you want the file editor.": "新しいプロジェクトはチャットスタジオで開始できます。ファイル編集にはコードスタジオへ切り替えます。",
   "Chat & response": "チャットと応答",
   "Text size preview": "文字サイズのプレビュー",
   "Updated the title and styles.": "タイトルとスタイルを更新しました。",

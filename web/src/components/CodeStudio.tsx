@@ -4489,8 +4489,10 @@ export function CodeStudio({
                   setNewFileTemplate("empty");
                   setNewFileOpen(true);
                 }}
+                title={t("New file")}
+                aria-label={t("New file")}
               >
-                <Plus size={10} /> {t("New file")}
+                <Plus size={12} />
               </button>
               <button
                 className="studio-tree-icon"
@@ -4518,10 +4520,20 @@ export function CodeStudio({
               >
                 <Library size={11} />
               </button>
-              <button onClick={() => setExpanded(new Set(collectFolderPaths(tree, 50)))}>
-                {t("Expand all")}
+              <button
+                className="studio-tree-icon"
+                onClick={() =>
+                  setExpanded(
+                    expanded.size > 0
+                      ? new Set()
+                      : new Set(collectFolderPaths(tree, 50)),
+                  )
+                }
+                title={expanded.size > 0 ? t("Collapse all") : t("Expand all")}
+                aria-label={expanded.size > 0 ? t("Collapse all") : t("Expand all")}
+              >
+                {expanded.size > 0 ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
               </button>
-              <button onClick={() => setExpanded(new Set())}>{t("Collapse all")}</button>
             </div>
             <div className="studio-file-tree">
               <StudioTree

@@ -6,6 +6,20 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Save as document": "Döküman olarak kaydet",
+  "Document": "Döküman",
+  "Document saved: {path}": "Döküman kaydedildi: {path}",
+  "Could not save the document.": "Döküman kaydedilemedi.",
+  "Could not open this document.": "Bu döküman açılamadı.",
+  "Could not create the document.": "Döküman oluşturulamadı.",
+  "New document": "Yeni döküman",
+  "Open document…": "Döküman aç…",
+  "Save an answer as a document, or open a project document.": "Bir yanıtı döküman olarak kaydedin veya proje dökümanı açın.",
+  "Chat document": "Sohbet dökümanı",
+  "Soft token limit": "Yumuşak token sınırı",
+  "Default: simple 100k · standard 200k · hard 400k · build session 240k. 0 = automatic.": "Varsayılan: basit 100k · standart 200k · zor 400k · build oturumu 240k. 0 = otomatik.",
+  "Start in": "Başlangıç ekranı",
+  "New projects can start in Chat Studio; switch to Code Studio when you want the file editor.": "Yeni projeler Sohbet Stüdyosu'nda başlayabilir; dosya düzenleyici için Kod Stüdyosu'na geçin.",
   "Chat & response": "Sohbet ve yanıt",
   "Text size preview": "Yazı boyutu önizlemesi",
   "Updated the title and styles.": "Başlık ve stiller güncellendi.",

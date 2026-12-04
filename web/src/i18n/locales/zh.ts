@@ -1,6 +1,21 @@
 import type { Dictionary } from "../types";
 
 export const zh: Dictionary = {
+  "Hide preview": "隐藏预览",
+  "Save as document": "保存为文档",
+  "Document": "文档",
+  "Document saved: {path}": "文档已保存：{path}",
+  "Could not save the document.": "无法保存文档。",
+  "Could not open this document.": "无法打开此文档。",
+  "Could not create the document.": "无法创建文档。",
+  "New document": "新建文档",
+  "Open document…": "打开文档…",
+  "Save an answer as a document, or open a project document.": "将回答保存为文档，或打开项目文档。",
+  "Chat document": "聊天文档",
+  "Soft token limit": "软令牌上限",
+  "Default: simple 100k · standard 200k · hard 400k · build session 240k. 0 = automatic.": "默认：简单 100k · 标准 200k · 困难 400k · 构建会话 240k。0 = 自动。",
+  "Start in": "启动于",
+  "New projects can start in Chat Studio; switch to Code Studio when you want the file editor.": "新项目可以从聊天工作室开始；需要文件编辑器时切换到代码工作室。",
   "Chat & response": "聊天与回复",
   "Text size preview": "字号预览",
   "Updated the title and styles.": "标题和样式已更新。",

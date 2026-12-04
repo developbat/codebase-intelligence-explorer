@@ -525,6 +525,10 @@ app.put("/api/ai/settings", async (req, res) => {
         body.taskBudgetMode === "stop" || body.taskBudgetMode === "warn" || body.taskBudgetMode === "off"
           ? body.taskBudgetMode
           : undefined,
+      softTokenBudget:
+        body.softTokenBudget !== undefined && Number.isFinite(Number(body.softTokenBudget))
+          ? Math.max(0, Math.min(2_000_000, Math.round(Number(body.softTokenBudget))))
+          : undefined,
       commandPermissions:
         body.commandPermissions && typeof body.commandPermissions === "object"
           ? (body.commandPermissions as AiSettingsInput["commandPermissions"])
