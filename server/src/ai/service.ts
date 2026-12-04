@@ -8377,45 +8377,70 @@ export async function runAgentTask(
           label: "Spec verification",
         });
       } else if (action === "delegate_research") {
-        const goal = String(args.goal ?? "").trim();
-        if (!goal) throw new Error("A research goal is required.");
+        const primary = String(args.goal ?? "").trim();
+        const goals = [
+          ...new Set(
+            [
+              primary,
+              ...(Array.isArray(args.goals)
+                ? args.goals.filter((value): value is string => typeof value === "string")
+                : []),
+            ]
+              .map((value) => value.trim())
+              .filter(Boolean),
+          ),
+        ].slice(0, 3);
+        if (goals.length === 0) throw new Error("A research goal is required.");
         const alternate = await pickAlternateAgentModel({
           provider: config.id,
           model: config.model,
         }).catch(() => null);
-        const delegated = await runAgentTask(
-          analysis.id,
-          `Read-only research subagent. Investigate and report a compact answer with file:line evidence. Do not modify files or run commands.\n\n${goal}`,
-          {
-            mode: "ask",
-            allowWrite: false,
-            allowCommands: false,
-            interactive: false,
-            language: options.language,
-            provider: alternate?.provider,
-            model: alternate?.model,
-          },
-          () => undefined,
-          signal,
+        const delegated = await Promise.all(
+          goals.map((goal) =>
+            runAgentTask(
+              analysis.id,
+              `Read-only research subagent. Investigate and report a compact answer with file:line evidence. Do not modify files or run commands.\n\n${goal}`,
+              {
+                mode: "ask",
+                allowWrite: false,
+                allowCommands: false,
+                interactive: false,
+                language: options.language,
+                provider: alternate?.provider,
+                model: alternate?.model,
+              },
+              () => undefined,
+              signal,
+            ),
+          ),
         );
-        observation = [
-          `Research subagent · ${delegated.stoppedReason} · ${delegated.provider}/${delegated.model}`,
-          delegated.summary,
-          delegated.usage?.contextFiles?.length
-            ? `Evidence: ${delegated.usage.contextFiles
-                .map((file) => `${file.path}${file.startLine ? `:${file.startLine}` : ""}`)
-                .join(", ")}`
-            : "",
-        ]
-          .filter(Boolean)
-          .join("\n");
-        ok = delegated.stoppedReason === "finished";
-        if (delegated.tokenUsage) {
-          tokenTotal.inputTokens += delegated.tokenUsage.inputTokens;
-          tokenTotal.outputTokens += delegated.tokenUsage.outputTokens;
-          tokenTotal.totalTokens += delegated.tokenUsage.totalTokens;
+        observation = delegated
+          .map((result, index) =>
+            [
+              `Research subagent ${index + 1} · ${result.stoppedReason} · ${result.provider}/${result.model}`,
+              result.summary,
+              result.usage?.contextFiles?.length
+                ? `Evidence: ${result.usage.contextFiles
+                    .map((file) => `${file.path}${file.startLine ? `:${file.startLine}` : ""}`)
+                    .join(", ")}`
+                : "",
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          )
+          .join("\n\n");
+        ok = delegated.every((result) => result.stoppedReason === "finished");
+        for (const result of delegated) {
+          if (!result.tokenUsage) continue;
+          tokenTotal.inputTokens += result.tokenUsage.inputTokens;
+          tokenTotal.outputTokens += result.tokenUsage.outputTokens;
+          tokenTotal.totalTokens += result.tokenUsage.totalTokens;
         }
-        log("info", "Research subagent completed", goal.slice(0, 160));
+        log(
+          "info",
+          "Research subagents completed",
+          `${delegated.length} · ${goals.map((goal) => goal.slice(0, 70)).join(" | ")}`,
+        );
       } else if (action === "search_conversations") {
         const query = String(args.query ?? "").trim();
         if (!query) throw new Error("A conversation search query is required.");

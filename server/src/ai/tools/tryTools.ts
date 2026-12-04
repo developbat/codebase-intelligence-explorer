@@ -787,23 +787,44 @@ const runCommandHandler: AgentToolHandler = async (context): Promise<AgentToolRe
 const delegateResearchHandler: AgentToolHandler = async (
   context,
 ): Promise<AgentToolResult> => {
-  const goal = String(context.args.goal ?? "").trim();
-  if (!goal) throw new Error("A research goal is required.");
+  const primary = String(context.args.goal ?? "").trim();
+  const goals = [
+    ...new Set(
+      [
+        primary,
+        ...(Array.isArray(context.args.goals)
+          ? context.args.goals.filter((value): value is string => typeof value === "string")
+          : []),
+      ]
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ),
+  ].slice(0, 3);
+  if (goals.length === 0) throw new Error("A research goal is required.");
   const { runAgentTask } = await import("../service");
-  const result = await runAgentTask(
-    context.projectId,
-    `Read-only research subagent. Investigate and report a compact answer with file:line evidence. Do not modify files or run commands.\n\n${goal}`,
-    {
-      mode: "ask",
-      allowWrite: false,
-      allowCommands: false,
-      interactive: false,
-      language: "en",
-    },
-    () => undefined,
-    context.signal,
+  const results = await Promise.all(
+    goals.map((goal) =>
+      runAgentTask(
+        context.projectId,
+        `Read-only research subagent. Investigate and report a compact answer with file:line evidence. Do not modify files or run commands.\n\n${goal}`,
+        {
+          mode: "ask",
+          allowWrite: false,
+          allowCommands: false,
+          interactive: false,
+          language: "en",
+        },
+        () => undefined,
+        context.signal,
+      ),
+    ),
   );
-  return { observation: result.summary, ok: result.stoppedReason === "finished" };
+  return {
+    observation: results
+      .map((result, index) => `Research subagent ${index + 1}:\n${result.summary}`)
+      .join("\n\n"),
+    ok: results.every((result) => result.stoppedReason === "finished"),
+  };
 };
 
 export const TRY_TOOL_HANDLERS: Record<string, AgentToolHandler> = {

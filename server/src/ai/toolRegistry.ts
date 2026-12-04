@@ -746,11 +746,11 @@ const TOOL_SPECS: AgentToolSpec[] = [
   {
     action: "delegate_research",
     groups: ["web"],
-    example: '{"action":"delegate_research","args":{"goal":"specific read-only question to investigate"}}',
-    description: "Run a compact read-only research subagent.",
-    whenToUse: "Use for a broad read-only investigation that would otherwise fill this context.",
+    example: '{"action":"delegate_research","args":{"goal":"specific read-only question to investigate","goals":["independent question A","independent question B"]}}',
+    description: "Run up to three compact read-only research subagents in parallel.",
+    whenToUse: "Use for independent read-only investigations that would otherwise fill this context.",
     writeModeOnly: true,
-    args: { required: [["goal"]], types: { goal: "string" } },
+    args: { required: [["goal"]], types: { goal: "string", goals: "array" } },
   },
   {
     action: "placeholder_asset",

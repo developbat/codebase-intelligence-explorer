@@ -513,12 +513,28 @@ function CopyMessageButton({ value }: { value: string }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   async function copy() {
+    let copiedOk = false;
     try {
       await navigator.clipboard.writeText(value);
+      copiedOk = true;
+    } catch {
+      // Fall back for non-secure contexts and embedded browsers.
+      try {
+        const area = document.createElement("textarea");
+        area.value = value;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        copiedOk = document.execCommand("copy");
+        area.remove();
+      } catch {
+        copiedOk = false;
+      }
+    }
+    if (copiedOk) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1_500);
-    } catch {
-      // Clipboard may be unavailable in a non-secure context.
     }
   }
   return (
