@@ -6,6 +6,8 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Text size preview": "Yazı boyutu önizlemesi",
+  "Updated the title and styles.": "Başlık ve stiller güncellendi.",
   "Sidebar": "Sol panel",
   "Menus": "Menüler",
   "Each area keeps its own size. Editor, chat, menus and preview scale independently.": "Her alan kendi boyutunu korur. Editör, sohbet, menüler ve önizleme bağımsız ölçeklenir.",

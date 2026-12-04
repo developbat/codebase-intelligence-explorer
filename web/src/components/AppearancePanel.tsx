@@ -19,6 +19,32 @@ export function AppearancePanel() {
     saveAppearance(next);
   }
 
+  function fontSelect(
+    key: "editorFontSize" | "chatFontSize" | "menuFontSize" | "sidebarFontSize" | "fontSize",
+    min: number,
+    max: number,
+    label: string,
+  ) {
+    const sizes: number[] = [];
+    for (let size = min; size <= max; size += 1) sizes.push(size);
+    return (
+      <select
+        className="settings-select appearance-mock-select"
+        value={appearance[key]}
+        onChange={(event) =>
+          choose({ ...appearance, [key]: Number(event.target.value) })
+        }
+        aria-label={t(label)}
+      >
+        {sizes.map((size) => (
+          <option key={size} value={size}>
+            {size} px
+          </option>
+        ))}
+      </select>
+    );
+  }
+
   return (
     <div className="appearance-panel">
       <div className="appearance-head">
@@ -94,35 +120,71 @@ export function AppearancePanel() {
         <p className="appearance-font-hint">
           {t("Each area keeps its own size. Editor, chat, menus and preview scale independently.")}
         </p>
-        <div className="appearance-font-grid">
-          {([
-            { key: "editorFontSize", label: "Editor", min: 11, max: 24 },
-            { key: "chatFontSize", label: "Chat", min: 12, max: 24 },
-            { key: "menuFontSize", label: "Menus", min: 9, max: 18 },
-            { key: "sidebarFontSize", label: "Sidebar", min: 9, max: 18 },
-            { key: "fontSize", label: "Preview", min: 14, max: 30 },
-          ] as const).map((field) => {
-            const sizes: number[] = [];
-            for (let size = field.min; size <= field.max; size += 1) sizes.push(size);
-            return (
-              <label key={field.key} className="appearance-font-field">
-                <span>{t(field.label)}</span>
-                <select
-                  className="settings-select"
-                  value={appearance[field.key]}
-                  onChange={(event) =>
-                    choose({ ...appearance, [field.key]: Number(event.target.value) })
-                  }
-                >
-                  {sizes.map((size) => (
-                    <option key={size} value={size}>
-                      {size} px
-                    </option>
-                  ))}
-                </select>
-              </label>
-            );
-          })}
+        <div className="appearance-mock" aria-label={t("Text size preview")}>
+          <div className="appearance-mock-top">
+            <div className="appearance-mock-menu">
+              <strong>AI Budy</strong>
+              <span>{t("Files")}</span>
+              <span>{t("Chats")}</span>
+              <span>{t("Preview")}</span>
+            </div>
+            <label className="appearance-mock-control">
+              <span>{t("Menus")}</span>
+              {fontSelect("menuFontSize", 9, 18, "Menus")}
+            </label>
+          </div>
+
+          <div className="appearance-mock-body">
+            <div className="appearance-mock-pane appearance-mock-left">
+              <div className="appearance-mock-pane-head">
+                <span>{t("Sidebar")}</span>
+                {fontSelect("sidebarFontSize", 9, 18, "Sidebar")}
+              </div>
+              <strong>{t("Chats")}</strong>
+              <div className="appearance-mock-list">
+                <span className="is-active">{t("Review")}</span>
+                <span>{t("New chat")}</span>
+              </div>
+              <strong>{t("Files")}</strong>
+              <div className="appearance-mock-list">
+                <span>src/app.tsx</span>
+                <span>styles.css</span>
+              </div>
+            </div>
+
+            <div className="appearance-mock-pane appearance-mock-center">
+              <div className="appearance-mock-pane-head">
+                <span>{t("Editor")}</span>
+                {fontSelect("editorFontSize", 11, 24, "Editor")}
+              </div>
+              <div className="appearance-mock-code" aria-hidden="true">
+                <div><i>1</i><code><b>const</b> title = <em>"AI Budy"</em>;</code></div>
+                <div><i>2</i><code><b>function</b> save() {"{"}</code></div>
+                <div><i>3</i><code>  <span>return</span> title;</code></div>
+                <div><i>4</i><code>{"}"}</code></div>
+              </div>
+              <div className="appearance-mock-chat">
+                <div className="appearance-mock-pane-head">
+                  <span>{t("Chat")}</span>
+                  {fontSelect("chatFontSize", 12, 24, "Chat")}
+                </div>
+                <p>{t("Updated the title and styles.")}</p>
+              </div>
+            </div>
+
+            <div className="appearance-mock-pane appearance-mock-right">
+              <div className="appearance-mock-pane-head">
+                <span>{t("Preview")}</span>
+                {fontSelect("fontSize", 14, 30, "Preview")}
+              </div>
+              <div className="appearance-mock-preview">
+                <span className="appearance-mock-card">
+                  <b>Aa</b>
+                  <small>{t("Preview")}</small>
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

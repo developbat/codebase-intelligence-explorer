@@ -1,6 +1,8 @@
 import type { Dictionary } from "../types";
 
 export const ja: Dictionary = {
+  "Text size preview": "文字サイズのプレビュー",
+  "Updated the title and styles.": "タイトルとスタイルを更新しました。",
   "Sidebar": "サイドバー",
   "Menus": "メニュー",
   "Each area keeps its own size. Editor, chat, menus and preview scale independently.": "各領域は個別のサイズを保ちます。エディター、チャット、メニュー、プレビューは独立して拡大縮小します。",

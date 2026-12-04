@@ -1,6 +1,8 @@
 import type { Dictionary } from "../types";
 
 export const zh: Dictionary = {
+  "Text size preview": "字号预览",
+  "Updated the title and styles.": "标题和样式已更新。",
   "Sidebar": "侧边栏",
   "Menus": "菜单",
   "Each area keeps its own size. Editor, chat, menus and preview scale independently.": "每个区域保留自己的字号。编辑器、聊天、菜单和预览独立缩放。",

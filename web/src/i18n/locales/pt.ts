@@ -1,6 +1,8 @@
 import type { Dictionary } from "../types";
 
 export const pt: Dictionary = {
+  "Text size preview": "Prévia do tamanho do texto",
+  "Updated the title and styles.": "O título e os estilos foram atualizados.",
   "Sidebar": "Painel lateral",
   "Menus": "Menus",
   "Each area keeps its own size. Editor, chat, menus and preview scale independently.": "Cada área mantém o próprio tamanho. Editor, chat, menus e prévia escalam separadamente.",
