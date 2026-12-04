@@ -5,6 +5,8 @@ import {
   Download,
   FileSpreadsheet,
   Plus,
+  Regex,
+  Replace,
   Rows3,
   Sparkles,
   Trash2,
@@ -149,6 +151,12 @@ export function DataStudio({ analysis }: { analysis: AnalysisResult | null }) {
   const [paste, setPaste] = useState("");
   const [status, setStatus] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [regexOpen, setRegexOpen] = useState(false);
+  const [regexColumn, setRegexColumn] = useState(0);
+  const [regexPattern, setRegexPattern] = useState("");
+  const [regexFlags, setRegexFlags] = useState("gi");
+  const [regexReplacement, setRegexReplacement] = useState("");
+  const [regexMode, setRegexMode] = useState<"replace" | "extract" | "remove">("replace");
 
   useEffect(() => {
     nextIdRef.current = 3;
@@ -247,6 +255,46 @@ export function DataStudio({ analysis }: { analysis: AnalysisResult | null }) {
     }
     return list;
   }, [rows, filter, sort]);
+
+  function applyRegex() {
+    const pattern = regexPattern.trim();
+    if (!pattern) {
+      setStatus(t("Enter a regex pattern first."));
+      return;
+    }
+    let expression: RegExp;
+    try {
+      expression = new RegExp(pattern, regexFlags);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : t("Invalid regex."));
+      return;
+    }
+    let changed = 0;
+    setRows((current) =>
+      current.map((row) => {
+        const value = row.cells[regexColumn] ?? "";
+        let next = value;
+        if (regexMode === "replace") {
+          next = value.replace(expression, regexReplacement);
+        } else if (regexMode === "remove") {
+          next = value.replace(expression, "");
+        } else {
+          next = value.match(expression)?.join(", ") ?? "";
+        }
+        if (next !== value) changed += 1;
+        return {
+          ...row,
+          cells: row.cells.map((cell, index) => (index === regexColumn ? next : cell)),
+        };
+      }),
+    );
+    setStatus(
+      t("{changed} cell(s) updated in {column}.", {
+        changed,
+        column: columns[regexColumn] ?? "",
+      }),
+    );
+  }
 
   const stats = useMemo(
     () =>
@@ -428,6 +476,52 @@ export function DataStudio({ analysis }: { analysis: AnalysisResult | null }) {
         </div>
       </div>
 
+      {view === "table" ? (
+        <div className="data-regex-wrap">
+          <button className="data-regex-toggle" onClick={() => setRegexOpen((value) => !value)}>
+            <Regex size={11} /> {t("Regex operations")} {regexOpen ? "−" : "+"}
+          </button>
+          {regexOpen ? (
+            <div className="data-regex-panel">
+              <select value={regexColumn} onChange={(event) => setRegexColumn(Number(event.target.value))}>
+                {columns.map((column, index) => (
+                  <option key={index} value={index}>{column}</option>
+                ))}
+              </select>
+              <select value={regexMode} onChange={(event) => setRegexMode(event.target.value as typeof regexMode)}>
+                <option value="replace">{t("Replace")}</option>
+                <option value="extract">{t("Extract matches")}</option>
+                <option value="remove">{t("Remove matches")}</option>
+              </select>
+              <input
+                value={regexPattern}
+                onChange={(event) => setRegexPattern(event.target.value)}
+                placeholder={t("Pattern, e.g. \\d+ or [A-Z]+")}
+                spellCheck={false}
+              />
+              <input
+                className="data-regex-flags"
+                value={regexFlags}
+                onChange={(event) => setRegexFlags(event.target.value)}
+                placeholder="gi"
+                spellCheck={false}
+              />
+              {regexMode === "replace" ? (
+                <input
+                  value={regexReplacement}
+                  onChange={(event) => setRegexReplacement(event.target.value)}
+                  placeholder={t("Replacement")}
+                  spellCheck={false}
+                />
+              ) : null}
+              <button onClick={applyRegex}>
+                <Replace size={11} /> {t("Apply to column")}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {status ? <div className="data-status">{status}</div> : null}
 
       {view === "table" ? (
@@ -524,6 +618,24 @@ export function DataStudio({ analysis }: { analysis: AnalysisResult | null }) {
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr>
+                  <td className="data-row-index" />
+                  {stats.map((item) => (
+                    <td key={item.column} className="data-summary-cell">
+                      {item.numeric ? (
+                        <>
+                          <b>Σ {item.sum}</b>
+                          <small>Ø {item.mean.toFixed(2)}</small>
+                        </>
+                      ) : (
+                        <small>{item.missing} {t("empty")}</small>
+                      )}
+                    </td>
+                  ))}
+                  <td />
+                </tr>
+              </tfoot>
             </table>
           </div>
         </>
@@ -543,8 +655,9 @@ export function DataStudio({ analysis }: { analysis: AnalysisResult | null }) {
                 <>
                   <strong>{item.mean.toFixed(2)}</strong>
                   <span>
-                    min {item.min} · max {item.max} · Σ {item.sum}
+                    {t("Sum")} {item.sum} · {t("Average")} {item.mean.toFixed(2)}
                   </span>
+                  <span>min {item.min} · max {item.max}</span>
                   <span>{item.count} {t("numeric")} · {item.missing} {t("missing")}</span>
                 </>
               ) : (

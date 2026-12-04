@@ -31907,3 +31907,212 @@ html[data-app-font-scale="compact"] .studio-composer-input-wrap textarea {
 html[data-app-font-scale="compact"] .studio-workflow-text {
   font-size: 11.5px;
 }
+
+/* Content font point size (16–30 px) */
+:root {
+  --content-font-size: 16px;
+  --menu-font-size: 10.5px;
+}
+
+.studio-workflow-text,
+.chat-studio-message-body,
+.md-body,
+.studio-markdown-preview,
+.project-note textarea,
+.project-item-text {
+  font-size: var(--content-font-size);
+}
+
+.product-switcher button,
+.sidebar .view-tabs button,
+.studio-side-tabs button,
+.tools-nav-item,
+.settings-tabs > button,
+.studio-open-project,
+.studio-side-chat-head strong,
+.studio-side-chat-new,
+.studio-side-chat-item > button:first-child span,
+.tools-nav-head,
+.settings-section p,
+.project-tool-head p {
+  font-size: var(--menu-font-size);
+}
+
+.appearance-font-size-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.appearance-font-size-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.appearance-font-number {
+  width: 62px;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.appearance-font-size-row > span {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.appearance-font-note {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 8.5px;
+}
+
+/* Collapsible tool groups and date help */
+.tools-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tools-nav-group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  height: 24px;
+  margin-top: 4px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted-2);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.tools-nav-group-toggle:hover {
+  background: var(--panel-2);
+  color: var(--text-soft);
+}
+
+.tool-help {
+  display: block;
+  margin-top: 5px;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+/* Data Studio regex and Excel-style summary */
+.data-regex-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.data-regex-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 25px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text-soft);
+  font-size: 8.5px;
+  cursor: pointer;
+}
+
+.data-regex-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.data-regex-panel select,
+.data-regex-panel input {
+  height: 27px;
+  min-width: 0;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #ffffff;
+  color: var(--text);
+  font-size: 8.5px;
+}
+
+.data-regex-panel input:nth-of-type(1) {
+  flex: 1 1 150px;
+}
+
+.data-regex-flags {
+  width: 44px;
+  flex: none;
+}
+
+.data-regex-panel button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 27px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 8.5px;
+  cursor: pointer;
+}
+
+.data-summary-cell {
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.data-summary-cell b {
+  display: block;
+  color: var(--text-soft);
+  font-weight: 600;
+}
+
+.data-summary-cell small {
+  color: var(--muted);
+  font-size: 7.5px;
+}
+
+html[data-app-theme="light"] .data-regex-panel select,
+html[data-app-theme="light"] .data-regex-panel input {
+  background: #ffffff;
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .data-summary-cell {
+  background: var(--panel-3);
+}
+
+html[data-app-theme="light"] .data-summary-cell b {
+  color: var(--text);
+}

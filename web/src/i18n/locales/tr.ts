@@ -6,6 +6,21 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Regex operations": "Regex işlemleri",
+  "Replace": "Değiştir",
+  "Extract matches": "Eşleşmeleri çıkar",
+  "Remove matches": "Eşleşmeleri kaldır",
+  "Pattern, e.g. \\d+ or [A-Z]+": "Desen, örn. \\d+ veya [A-Z]+",
+  "Replacement": "Yeni değer",
+  "Apply to column": "Kolone uygula",
+  "{changed} cell(s) updated in {column}.": "{column} kolonunda {changed} hücre güncellendi.",
+  "Sum": "Toplam",
+  "Average": "Ortalama",
+  "Enter a regex pattern first.": "Önce bir regex deseni gir.",
+  "Invalid regex.": "Geçersiz regex.",
+  "JSON: {\"date\":\"2026-12-03\",\"days\":10}. Positive days add, negative days subtract.": "JSON: {\"date\":\"2026-12-03\",\"days\":10}. Pozitif gün ekler, negatif gün çıkarır.",
+  "JSON: {\"from\":\"2026-12-03\",\"to\":\"2026-12-20\"}. Returns the day difference.": "JSON: {\"from\":\"2026-12-03\",\"to\":\"2026-12-20\"}. İki tarih arasındaki gün farkını verir.",
+  "16–30 px. Chat, preview, notes and menus scale together.": "16–30 px. Sohbet, önizleme, notlar ve menüler birlikte ölçeklenir.",
   "Skill catalog is offline. {count} installed skill(s) match; use the installed list below.": "Skill kataloğu çevrimdışı. {count} kurulu skill eşleşiyor; aşağıdaki kurulu listeyi kullan.",
   "Text size": "Yazı boyutu",
   "Small": "Küçük",

@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Check, Globe2, Moon, Palette, Sparkles } from "lucide-react";
 import { useI18n } from "../i18n";
 import {
-  APPEARANCE_FONT_SCALES,
   APPEARANCE_PATTERNS,
   APPEARANCE_THEMES,
   DEFAULT_APPEARANCE,
@@ -92,19 +91,40 @@ export function AppearancePanel() {
 
       <section className="appearance-section">
         <h3><Palette size={12} /> {t("Text size")}</h3>
-        <div className="appearance-font-scales">
-          {APPEARANCE_FONT_SCALES.map((scale) => (
-            <button
-              key={scale.id}
-              className={`appearance-font-scale${appearance.fontScale === scale.id ? " is-active" : ""}`}
-              onClick={() => choose({ ...appearance, fontScale: scale.id })}
-              title={scale.description}
-            >
-              <strong>{scale.label}</strong>
-              <small>{scale.description}</small>
-            </button>
-          ))}
+        <div className="appearance-font-size-row">
+          <input
+            type="range"
+            min={16}
+            max={30}
+            step={1}
+            value={appearance.fontSize}
+            onChange={(event) =>
+              choose({ ...appearance, fontSize: Number(event.target.value) })
+            }
+            aria-label={t("Text size")}
+          />
+          <input
+            className="appearance-font-number"
+            type="number"
+            min={16}
+            max={30}
+            step={1}
+            value={appearance.fontSize}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              if (Number.isFinite(value)) {
+                choose({
+                  ...appearance,
+                  fontSize: Math.max(16, Math.min(30, Math.round(value))),
+                });
+              }
+            }}
+          />
+          <span>px</span>
         </div>
+        <small className="appearance-font-note">
+          {t("16–30 px. Chat, preview, notes and menus scale together.")}
+        </small>
       </section>
 
       <button

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Bell,
+  ChevronDown,
+  ChevronRight,
   Copy,
   FileJson,
   ListChecks,
@@ -70,6 +72,9 @@ export function ToolsStudio({ analysis }: { analysis: AnalysisResult | null }) {
   const [result, setResult] = useState<BuiltinResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<BuiltinToolGroup>>(
+    () => new Set(GROUPS),
+  );
 
   useEffect(() => {
     let active = true;
@@ -183,22 +188,39 @@ export function ToolsStudio({ analysis }: { analysis: AnalysisResult | null }) {
                 </button>
               );
             })}
-            {visibleGroups.map((entry) => (
-              <div key={entry.group}>
-                <div className="tools-nav-head">{GROUP_LABEL[entry.group]}</div>
-                {entry.tools.map((tool) => (
+            {visibleGroups.map((entry) => {
+              const expanded = search.trim().length > 0 || !collapsedGroups.has(entry.group);
+              return (
+                <div key={entry.group} className="tools-nav-group">
                   <button
-                    key={tool.id}
-                    className={`tools-nav-item${selected === tool.id ? " is-active" : ""}`}
-                    onClick={() => selectCatalog(tool)}
-                    title={tool.description}
+                    className="tools-nav-group-toggle"
+                    onClick={() =>
+                      setCollapsedGroups((current) => {
+                        const next = new Set(current);
+                        if (next.has(entry.group)) next.delete(entry.group);
+                        else next.add(entry.group);
+                        return next;
+                      })
+                    }
                   >
-                    <span>{tool.name}</span>
-                    <code>{tool.id}</code>
+                    <span>{GROUP_LABEL[entry.group]}</span>
+                    {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
                   </button>
-                ))}
-              </div>
-            ))}
+                  {expanded
+                    ? entry.tools.map((tool) => (
+                        <button
+                          key={tool.id}
+                          className={`tools-nav-item${selected === tool.id ? " is-active" : ""}`}
+                          onClick={() => selectCatalog(tool)}
+                          title={tool.description}
+                        >
+                          <span>{tool.name}</span>
+                        </button>
+                      ))
+                    : null}
+                </div>
+              );
+            })}
           </nav>
         </aside>
 
@@ -219,6 +241,13 @@ export function ToolsStudio({ analysis }: { analysis: AnalysisResult | null }) {
                 <div>
                   <strong>{active.name}</strong>
                   <p>{active.description}</p>
+                  {active.id.startsWith("date.") ? (
+                    <small className="tool-help">
+                      {active.id === "date.add"
+                        ? t("JSON: {\"date\":\"2026-12-03\",\"days\":10}. Positive days add, negative days subtract.")
+                        : t("JSON: {\"from\":\"2026-12-03\",\"to\":\"2026-12-20\"}. Returns the day difference.")}
+                    </small>
+                  ) : null}
                 </div>
                 <code>{active.id}</code>
               </div>

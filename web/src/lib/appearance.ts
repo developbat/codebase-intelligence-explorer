@@ -7,7 +7,10 @@ export type AppearancePattern = "aurora" | "grid" | "dots" | "waves" | "none";
 export interface Appearance {
   theme: AppearanceTheme;
   pattern: AppearancePattern;
+  /** Legacy menu density setting; retained when reading old saves. */
   fontScale: AppearanceFontScale;
+  /** Content font size in CSS pixels, 16–30. */
+  fontSize: number;
 }
 
 const STORAGE_KEY = "cie:appearance";
@@ -82,6 +85,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   theme: "midnight",
   pattern: "aurora",
   fontScale: "normal",
+  fontSize: 16,
 };
 
 export function readAppearance(): Appearance {
@@ -99,7 +103,10 @@ export function readAppearance(): Appearance {
     const fontScale = ["compact", "normal", "large"].includes(parsed.fontScale ?? "")
       ? (parsed.fontScale as AppearanceFontScale)
       : DEFAULT_APPEARANCE.fontScale;
-    return { theme, pattern, fontScale };
+    const fontSize = Number.isFinite(Number(parsed.fontSize))
+      ? Math.max(16, Math.min(30, Math.round(Number(parsed.fontSize))))
+      : DEFAULT_APPEARANCE.fontSize;
+    return { theme, pattern, fontScale, fontSize };
   } catch {
     return DEFAULT_APPEARANCE;
   }
@@ -112,7 +119,15 @@ export function applyAppearance(appearance: Appearance): void {
   root.dataset.appTheme = lightLike ? "light" : appearance.theme;
   root.dataset.appPalette = appearance.theme;
   root.dataset.appPattern = appearance.pattern;
-  root.dataset.appFontScale = appearance.fontScale ?? "normal";
+  const fontSize = Math.max(16, Math.min(30, Math.round(appearance.fontSize || 16)));
+  root.dataset.appFontSize = String(fontSize);
+  root.dataset.appFontScale =
+    fontSize >= 24 ? "large" : fontSize <= 17 ? "compact" : "normal";
+  root.style.setProperty("--content-font-size", `${fontSize}px`);
+  root.style.setProperty(
+    "--menu-font-size",
+    `${Math.max(10, Math.min(16, Math.round(fontSize * 0.65)))}px`,
+  );
 }
 
 export function saveAppearance(appearance: Appearance): void {
