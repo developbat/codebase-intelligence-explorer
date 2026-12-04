@@ -187,8 +187,9 @@ export function applyAppearance(appearance: Appearance): void {
     Math.min(18, Math.round(appearance.sidebarFontSize || 11)),
   );
   root.dataset.appFontSize = String(fontSize);
-  root.dataset.appFontScale =
-    chatFontSize >= 22 ? "large" : chatFontSize <= 13 ? "compact" : "normal";
+  // Per-area sizes replace the legacy compact/large presets; keeping "normal"
+  // prevents old selector overrides from winning over the custom sizes.
+  root.dataset.appFontScale = "normal";
   root.style.setProperty("--content-font-size", `${fontSize}px`);
   root.style.setProperty("--editor-font-size", `${editorFontSize}px`);
   root.style.setProperty("--chat-font-size", `${chatFontSize}px`);
