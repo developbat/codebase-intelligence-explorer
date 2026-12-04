@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { getDataDir } from "./store";
@@ -106,8 +107,18 @@ function parseSource(source: string): { kind: "local" | "github"; path?: string;
   if (trimmed.startsWith("file://")) {
     return { kind: "local", path: decodeURIComponent(trimmed.slice(7)) };
   }
-  if (trimmed.startsWith("/") || trimmed.startsWith("~") || trimmed.startsWith("./") || trimmed.startsWith("../")) {
-    return { kind: "local", path: trimmed.startsWith("~") ? path.join(process.env.HOME || "", trimmed.slice(1)) : trimmed };
+  if (
+    path.isAbsolute(trimmed) ||
+    trimmed.startsWith("~") ||
+    trimmed.startsWith("./") ||
+    trimmed.startsWith("../")
+  ) {
+    return {
+      kind: "local",
+      path: trimmed.startsWith("~")
+        ? path.join(os.homedir(), trimmed.slice(1))
+        : trimmed,
+    };
   }
   let value = trimmed.replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/\/+$/, "");
   let ref: string | undefined;
@@ -577,7 +588,10 @@ export async function createSkill(
     key,
     name,
     directory,
-    path: path.relative(projectRoot, path.join(target, "SKILL.md")),
+    path: path
+      .relative(projectRoot, path.join(target, "SKILL.md"))
+      .split(path.sep)
+      .join("/"),
     enabled: input.enable !== false,
   };
 }

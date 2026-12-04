@@ -62,10 +62,11 @@ test("project commands do not inherit the IDE port or CIE variables", async () =
     assert.equal(result.exitCode, 0);
     assert.deepEqual(JSON.parse(result.stdout), { port: null, base: null });
 
-    const explicit = await runProjectCommand(
-      root,
-      'PORT=3123 node -e "process.stdout.write(String(process.env.PORT))"',
-    );
+    const explicitCommand =
+      process.platform === "win32"
+        ? 'set "PORT=3123" && node -e "process.stdout.write(String(process.env.PORT))"'
+        : 'PORT=3123 node -e "process.stdout.write(String(process.env.PORT))"';
+    const explicit = await runProjectCommand(root, explicitCommand);
     assert.equal(explicit.stdout.trim(), "3123");
   } finally {
     if (previousPort === undefined) delete process.env.PORT;

@@ -16,7 +16,7 @@ import {
 
 const hasPython = spawnSync("python3", ["--version"], { stdio: "ignore" }).status === 0;
 
-test("interactive PTY terminal accepts input and streams output", { skip: !hasPython }, async () => {
+test("interactive PTY terminal accepts input and streams output", { skip: !hasPython || process.platform === "win32" }, async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "cie-pty-"));
   let session: TerminalSessionInfo | null = null;
   let unsubscribe: (() => void) | null = null;
@@ -65,6 +65,28 @@ test("interactive PTY terminal accepts input and streams output", { skip: !hasPy
         // The session may already have exited.
       }
     }
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("windows pipe terminal accepts echo input", { skip: process.platform !== "win32" }, async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "cie-win-pty-"));
+  let unsubscribe: (() => void) | null = null;
+  try {
+    const session = await createTerminalSession(root, "win-terminal-project");
+    let output = "";
+    unsubscribe = subscribeTerminal("win-terminal-project", session.id, (event) => {
+      if (event.type === "start") output += event.buffer;
+      else if (event.type === "output") output += event.chunk;
+    });
+    writeTerminalInput("win-terminal-project", session.id, "echo terminal-win-ok\r\n");
+    for (let attempt = 0; attempt < 40 && !output.includes("terminal-win-ok"); attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(output.includes("terminal-win-ok"), `terminal output missing: ${output}`);
+    closeTerminalSession("win-terminal-project", session.id);
+  } finally {
+    unsubscribe?.();
     await fs.rm(root, { recursive: true, force: true });
   }
 });

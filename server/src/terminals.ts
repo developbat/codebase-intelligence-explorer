@@ -201,9 +201,6 @@ export async function createTerminalSession(
   projectId: string,
   size?: { cols?: number; rows?: number },
 ): Promise<TerminalSessionInfo> {
-  if (process.platform === "win32") {
-    throw new Error("Interactive PTY terminals require macOS or Linux with python3.");
-  }
   registerCleanup();
   const map = projectSessions(projectId);
   if (map.size >= MAX_TERMINALS_PER_PROJECT) {
@@ -212,20 +209,34 @@ export async function createTerminalSession(
   const realRoot = await fs.realpath(rootPath);
   const stat = await fs.stat(realRoot);
   if (!stat.isDirectory()) throw new Error("The project root is not a folder.");
-  const shell = process.env.SHELL || "/bin/bash";
+  const isWindows = process.platform === "win32";
+  const shell = isWindows
+    ? process.env.ComSpec || "cmd.exe"
+    : process.env.SHELL || "/bin/bash";
   const cols = Math.max(20, Math.min(400, Math.round(size?.cols ?? DEFAULT_COLS)));
   const rows = Math.max(4, Math.min(200, Math.round(size?.rows ?? DEFAULT_ROWS)));
   const id = crypto.randomUUID();
-  const child = spawn("python3", ["-u", "-c", PTY_BRIDGE, shell, String(cols), String(rows)], {
-    cwd: realRoot,
-    env: projectProcessEnv({
-      TERM: "xterm-256color",
-      COLORTERM: "truecolor",
-      FORCE_COLOR: "1",
-    }),
-    detached: true,
-    stdio: ["pipe", "pipe", "pipe", "pipe"],
-  });
+  const child = isWindows
+    ? spawn(shell, [], {
+        cwd: realRoot,
+        env: projectProcessEnv({
+          TERM: "xterm-256color",
+          COLORTERM: "truecolor",
+          FORCE_COLOR: "1",
+        }),
+        windowsHide: true,
+        stdio: ["pipe", "pipe", "pipe"],
+      })
+    : spawn("python3", ["-u", "-c", PTY_BRIDGE, shell, String(cols), String(rows)], {
+        cwd: realRoot,
+        env: projectProcessEnv({
+          TERM: "xterm-256color",
+          COLORTERM: "truecolor",
+          FORCE_COLOR: "1",
+        }),
+        detached: true,
+        stdio: ["pipe", "pipe", "pipe", "pipe"],
+      });
 
   const session: InternalSession = {
     id,
@@ -298,6 +309,7 @@ export function resizeTerminal(
   if (session.status !== "running") return;
   const safeCols = Math.max(20, Math.min(400, Math.round(cols)));
   const safeRows = Math.max(4, Math.min(200, Math.round(rows)));
+  if (process.platform === "win32") return;
   const control = session.child.stdio[3];
   if (!control || !("write" in control) || !control.writable) return;
   control.write(`resize ${safeCols} ${safeRows}\n`);

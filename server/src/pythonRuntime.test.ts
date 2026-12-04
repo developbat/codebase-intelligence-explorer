@@ -44,9 +44,10 @@ test("pythonMinorPreferred rejects unstable new interpreters", () => {
 
 test("pythonVenvInfo finds .venv and exposes a root-relative command", async () => {
   await withTempProject(async (root) => {
-    const bin = path.join(root, ".venv", "bin");
+    const isWindows = process.platform === "win32";
+    const bin = path.join(root, ".venv", isWindows ? "Scripts" : "bin");
     await fs.mkdir(bin, { recursive: true });
-    await fs.writeFile(path.join(bin, "python"), "", { mode: 0o755 });
+    await fs.writeFile(path.join(bin, isWindows ? "python.exe" : "python"), "", { mode: 0o755 });
     await fs.writeFile(
       path.join(root, ".venv", ".cie-python.json"),
       JSON.stringify({ version: "3.13.2" }),
@@ -54,16 +55,20 @@ test("pythonVenvInfo finds .venv and exposes a root-relative command", async () 
     const venv = await pythonVenvInfo(root);
     assert.ok(venv);
     assert.equal(venv.dir, ".venv");
-    assert.match(venv.relativePython, /\.venv[/\\]bin[/\\]python$/u);
+    assert.match(
+      venv.relativePython,
+      isWindows ? /\.venv\\Scripts\\python\.exe$/u : /\.venv\/bin\/python$/u,
+    );
     assert.equal(venv.version, "3.13.2");
   });
 });
 
 test("projectPythonEnv puts the venv first on PATH", async () => {
   await withTempProject(async (root) => {
-    const bin = path.join(root, ".venv", "bin");
+    const isWindows = process.platform === "win32";
+    const bin = path.join(root, ".venv", isWindows ? "Scripts" : "bin");
     await fs.mkdir(bin, { recursive: true });
-    await fs.writeFile(path.join(bin, "python"), "", { mode: 0o755 });
+    await fs.writeFile(path.join(bin, isWindows ? "python.exe" : "python"), "", { mode: 0o755 });
 
     const env = await projectPythonEnv(root);
     assert.equal(env.VIRTUAL_ENV, path.join(root, ".venv"));
@@ -114,9 +119,10 @@ test("planPythonEnvironment ignores projects without requirements", async () => 
 
 test("pythonEnvironmentStatus reports a broken venv as unhealthy", async () => {
   await withTempProject(async (root) => {
-    const bin = path.join(root, ".venv", "bin");
+    const isWindows = process.platform === "win32";
+    const bin = path.join(root, ".venv", isWindows ? "Scripts" : "bin");
     await fs.mkdir(bin, { recursive: true });
-    await fs.writeFile(path.join(bin, "python"), "not an interpreter\n");
+    await fs.writeFile(path.join(bin, isWindows ? "python.exe" : "python"), "not an interpreter\n");
     await fs.writeFile(path.join(root, "requirements.txt"), "pandas>=2.1,<3\n");
 
     const status = await pythonEnvironmentStatus(root);

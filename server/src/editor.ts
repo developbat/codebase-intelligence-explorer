@@ -272,10 +272,11 @@ export async function writeProjectAsset(
 }
 
 export function safeProcessEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
-  const allowed = new Set([
+  const allowed = [
     "PATH",
     "HOME",
     "USER",
+    "USERNAME",
     "LOGNAME",
     "SHELL",
     "TMPDIR",
@@ -288,15 +289,31 @@ export function safeProcessEnv(extra: Record<string, string> = {}): NodeJS.Proce
     "NODE_PATH",
     "PWD",
     "SYSTEMROOT",
+    "WINDIR",
     "COMSPEC",
     "PATHEXT",
     "APPDATA",
     "LOCALAPPDATA",
-  ]);
+    "USERPROFILE",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "PROGRAMDATA",
+    "PROGRAMFILES",
+    "PROGRAMFILES(X86)",
+    "NUMBER_OF_PROCESSORS",
+    "PROCESSOR_ARCHITECTURE",
+    "OS",
+  ];
+  const allowedKeys = new Set(allowed.map((key) => key.toLowerCase()));
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value === undefined) continue;
-    if (allowed.has(key) || key.startsWith("LC_") || key.startsWith("npm_")) {
+    const lower = key.toLowerCase();
+    if (allowedKeys.has(lower)) {
+      // Windows exposes PATH as "Path"; normalise allowed keys so tools that
+      // read process.env.PATH keep working after the env is rebuilt.
+      env[key.toUpperCase()] = value;
+    } else if (lower.startsWith("lc_") || lower.startsWith("npm_")) {
       env[key] = value;
     }
   }

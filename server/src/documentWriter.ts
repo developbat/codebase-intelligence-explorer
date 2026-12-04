@@ -1,15 +1,13 @@
-import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
 import XLSX from "xlsx";
+import { zipSync } from "fflate";
 import { chromium } from "playwright-core";
 import { browserExecutable } from "./browserCheck";
 import { isWithin } from "./scanner";
 import { readDocument } from "./documentTools";
 
-const execFileAsync = promisify(execFile);
 const MAX_OUTPUT_BYTES = 100 * 1024 * 1024;
 
 export type DocumentFormat =
@@ -118,6 +116,52 @@ function htmlDocument(title: string, content: string): string {
   )}</pre></body></html>`;
 }
 
+
+async function collectZipEntries(directory: string): Promise<Record<string, Uint8Array>> {
+  const entries: Record<string, Uint8Array> = {};
+  const walk = async (current: string, prefix: string): Promise<void> => {
+    const items = await fs.readdir(current, { withFileTypes: true });
+    for (const item of items) {
+      if (item.name === ".DS_Store") continue;
+      const absolute = path.join(current, item.name);
+      const relative = prefix ? `${prefix}/${item.name}` : item.name;
+      if (item.isDirectory()) {
+        await walk(absolute, relative);
+      } else if (item.isFile()) {
+        entries[relative] = new Uint8Array(await fs.readFile(absolute));
+      }
+    }
+  };
+  await walk(directory, "");
+  return entries;
+}
+
+async function writeZip(directory: string, absolute: string): Promise<void> {
+  const entries = await collectZipEntries(directory);
+  await fs.writeFile(absolute, zipSync(entries, { level: 6 }));
+}
+
+async function writeArchiveEntries(
+  rootPath: string,
+  files: string[],
+  absolute: string,
+): Promise<void> {
+  const entries: Record<string, Uint8Array> = {};
+  for (const file of files) {
+    const source = path.resolve(rootPath, file);
+    const stat = await fs.stat(source);
+    if (stat.isDirectory()) {
+      const nested = await collectZipEntries(source);
+      for (const [name, data] of Object.entries(nested)) {
+        entries[`${file}/${name}`] = data;
+      }
+    } else if (stat.isFile()) {
+      entries[file.split(path.sep).join("/")] = new Uint8Array(await fs.readFile(source));
+    }
+  }
+  await fs.writeFile(absolute, zipSync(entries, { level: 6 }));
+}
+
 async function writeDocx(content: string, absolute: string): Promise<void> {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "cie-docx-"));
   try {
@@ -152,10 +196,7 @@ async function writeDocx(content: string, absolute: string): Promise<void> {
 <w:body>${paragraphs.join("")}<w:sectPr/></w:body></w:document>`,
       "utf8",
     );
-    await execFileAsync("zip", ["-q", "-r", absolute, ".", "-x", "*.DS_Store"], {
-      cwd: temporary,
-      maxBuffer: 10 * 1024 * 1024,
-    });
+    await writeZip(temporary, absolute);
   } finally {
     await fs.rm(temporary, { recursive: true, force: true });
   }
@@ -251,10 +292,7 @@ export async function createArchive(
     if (!stat) throw new Error(`Archive entry does not exist: ${file}`);
   }
   await fs.rm(target.absolute, { force: true });
-  await execFileAsync("zip", ["-q", "-r", target.absolute, ...files, "-x", "*.DS_Store"], {
-    cwd: rootPath,
-    maxBuffer: 10 * 1024 * 1024,
-  });
+  await writeArchiveEntries(rootPath, files, target.absolute);
   const stat = await fs.stat(target.absolute);
   if (stat.size > MAX_OUTPUT_BYTES) {
     await fs.rm(target.absolute, { force: true });

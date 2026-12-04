@@ -746,14 +746,29 @@ class LspClient {
 
   async shutdown(): Promise<void> {
     if (this.closed) return;
-    this.closed = true;
+    const exited = new Promise<void>((resolve) => {
+      if (this.process.exitCode !== null) {
+        resolve();
+        return;
+      }
+      const timer = setTimeout(() => {
+        this.process.kill("SIGKILL");
+        resolve();
+      }, 1_500);
+      this.process.once("exit", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
     try {
       await this.request("shutdown", null);
       this.notify("exit", null);
     } catch {
       // The process is killed below.
     }
+    this.closed = true;
     this.process.kill();
+    await exited;
   }
 }
 

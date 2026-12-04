@@ -363,7 +363,7 @@ export async function saveResearchNote(
   const document = `---\ntitle: ${title}\ntags: [${tags.join(", ")}]\nsources: [${sources.join(", ")}]\nupdated: ${now}\n---\n\n${body}\n`;
   await fs.writeFile(absolute, document, "utf8");
   return {
-    path: path.relative(rootPath, absolute),
+    path: path.relative(rootPath, absolute).split(path.sep).join("/"),
     title,
     bytes: Buffer.byteLength(document, "utf8"),
   };
@@ -382,7 +382,7 @@ export async function listResearchNotes(rootPath: string): Promise<ResearchNoteI
     ]);
     const parsed = parseFrontmatter(content);
     notes.push({
-      path: path.relative(rootPath, absolute),
+      path: path.relative(rootPath, absolute).split(path.sep).join("/"),
       title: parsed.title ?? entry.name.replace(/\.md$/, ""),
       tags: parsed.tags,
       sources: parsed.sources,
@@ -404,7 +404,7 @@ export async function readResearchNote(
   if (Buffer.byteLength(content, "utf8") > 500_000) throw new Error("Note is too large to read.");
   const parsed = parseFrontmatter(content);
   return {
-    path: path.relative(rootPath, absolute),
+    path: path.relative(rootPath, absolute).split(path.sep).join("/"),
     title: parsed.title ?? path.basename(relativePath, ".md"),
     tags: parsed.tags,
     sources: parsed.sources,

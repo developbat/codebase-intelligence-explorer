@@ -100,7 +100,7 @@ test("analiz node_modules ve secret dosyalarını okumaz", async () => {
     assert.ok(!file.path.endsWith(".key"));
   }
 
-  assert.ok(result.rootPath.startsWith("/"));
+  assert.ok(path.isAbsolute(result.rootPath));
   assert.ok(result.stats.sourceBytes > 0);
   assert.ok(result.stats.durationMs >= 0);
 });

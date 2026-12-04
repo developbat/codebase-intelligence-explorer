@@ -142,19 +142,25 @@ test("detectDevCommands runs Streamlit through the project virtual environment",
       "streamlit>=1.41,<2\npandas>=2.1,<3\n",
     );
     await fs.writeFile(path.join(root, "app.py"), "import streamlit as st\nst.title('ok')\n");
-    await fs.mkdir(path.join(root, ".venv", "bin"), { recursive: true });
+    const isWindows = process.platform === "win32";
+    const bin = path.join(root, ".venv", isWindows ? "Scripts" : "bin");
+    const python = path.join(bin, isWindows ? "python.exe" : "python");
+    await fs.mkdir(bin, { recursive: true });
     await fs.writeFile(
-      path.join(root, ".venv", "bin", "python"),
-      `#!/bin/sh\nprintf '%s\\n' '{"v":"3.13.2","exe":"${path.join(root, ".venv", "bin", "python")}"}'\n`,
+      python,
+      isWindows
+        ? ""
+        : `#!/bin/sh\nprintf '%s\\n' '{"v":"3.13.2","exe":"${python}"}'\n`,
       { mode: 0o755 },
     );
+    const relative = isWindows ? ".\\.venv\\Scripts\\python.exe" : "./.venv/bin/python";
 
     const commands = await detectDevCommands(root);
     assert.deepEqual(
       commands.map((item) => item.command),
       [
-        "./.venv/bin/python -m pip install -r requirements.txt",
-        "./.venv/bin/python -m streamlit run app.py --server.headless true --server.address 127.0.0.1",
+        `${relative} -m pip install -r requirements.txt`,
+        `${relative} -m streamlit run app.py --server.headless true --server.address 127.0.0.1`,
       ],
     );
   } finally {
