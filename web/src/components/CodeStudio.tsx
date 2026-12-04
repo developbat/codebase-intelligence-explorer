@@ -163,6 +163,7 @@ import { updateStudioPrefs, useStudioPrefs } from "../lib/prefs";
 import { useOnline } from "../lib/online";
 import { compactConversationHistory } from "../lib/chatContext";
 import { AgentPermissionDialog } from "./AgentPermissionDialog";
+import { AiReviewDialog } from "./AiReviewDialog";
 import type { SettingsTab } from "./SettingsScreen";
 import { ShellTerminalView } from "./ShellTerminalView";
 import { LibraryPicker } from "./LibraryPicker";
@@ -1000,6 +1001,7 @@ export function CodeStudio({
   });
   const [chatExpanded, setChatExpanded] = useState(false);
   const [previewFullscreen, setPreviewFullscreen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [rightTab, setRightTab] = useState<"preview" | string>("preview");
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [footerTab, setFooterTab] = useState<"chat" | "console" | "git">("chat");
@@ -4285,6 +4287,9 @@ export function CodeStudio({
             <button onClick={exportChats} title={t("Download all conversations")}>
               <Download size={12} /> {t("Export chats")}
             </button>
+            <button onClick={() => setReviewOpen(true)} title={t("Review pending changes")}>
+              <ShieldCheck size={12} /> {t("Review")}
+            </button>
           </div>
         </div>
 
@@ -7281,6 +7286,15 @@ export function CodeStudio({
           setMessage(t("Copied {path} into the project.", { path }));
           void openFile(path);
         }}
+      />
+      <AiReviewDialog
+        open={reviewOpen}
+        projectId={analysis.id}
+        changeReport={agentChangeReport}
+        settings={aiSettings}
+        onClose={() => setReviewOpen(false)}
+        onOpenSettings={() => openSettings("models")}
+        onOpenFile={(path) => void openFile(path)}
       />
       <AgentPermissionDialog
         request={permissionRequest}

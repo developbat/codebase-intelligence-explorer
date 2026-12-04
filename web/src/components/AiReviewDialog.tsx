@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BrainCircuit,
   CheckCircle2,
+  Copy,
   FileCode2,
   Loader2,
   RefreshCw,
@@ -41,11 +42,13 @@ export function AiReviewDialog({
   const [result, setResult] = useState<AiReviewResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setResult(null);
     setError(null);
+    setCopied(false);
     const handler = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -83,6 +86,35 @@ export function AiReviewDialog({
   const findings = [...(result?.findings ?? [])].sort(
     (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
   );
+
+  async function copyPrBrief() {
+    if (!result) return;
+    const lines = [
+      "## Summary",
+      result.summary,
+      "",
+      `## Risk: ${result.riskLevel}`,
+      "",
+      "## Findings",
+      ...(findings.length === 0
+        ? ["No material issues found."]
+        : findings.map(
+            (finding) =>
+              `- [${finding.severity}] ${finding.file}${finding.line ? `:${finding.line}` : ""} — ${finding.title}\n  ${finding.description}${
+                finding.suggestion ? `\n  Suggestion: ${finding.suggestion}` : ""
+              }`,
+          )),
+      "",
+      `Reviewed files: ${result.filesReviewed.join(", ")}`,
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1_500);
+    } catch {
+      setError(t("Could not copy the PR description."));
+    }
+  }
 
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
@@ -126,6 +158,12 @@ export function AiReviewDialog({
                 {loading ? <Loader2 size={13} className="spin" /> : result ? <RefreshCw size={13} /> : <Sparkles size={13} />}
                 {loading ? t("Reviewing diff…") : result ? t("Run review again") : t("Review pending changes")}
               </button>
+              {result ? (
+                <button className="ghost-button" onClick={() => void copyPrBrief()}>
+                  {copied ? <CheckCircle2 size={12} /> : <Copy size={12} />}
+                  {copied ? t("Copied") : t("Copy PR description")}
+                </button>
+              ) : null}
             </div>
 
             {error ? (
