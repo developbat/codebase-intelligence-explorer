@@ -243,7 +243,7 @@ const SERVERS: LspServerDefinition[] = [
 ];
 
 const REQUEST_TIMEOUT_MS = 8_000;
-const DIAGNOSTICS_TIMEOUT_MS = 4_000;
+const DIAGNOSTICS_TIMEOUT_MS = 12_000;
 
 export function lspServerFor(filePath: string): LspServerDefinition | null {
   const extension = path.extname(filePath).toLowerCase();

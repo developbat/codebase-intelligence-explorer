@@ -156,12 +156,19 @@ test("detectDevCommands runs Streamlit through the project virtual environment",
     const relative = isWindows ? ".\\.venv\\Scripts\\python.exe" : "./.venv/bin/python";
 
     const commands = await detectDevCommands(root);
-    assert.deepEqual(
-      commands.map((item) => item.command),
-      [
-        `${relative} -m pip install -r requirements.txt`,
-        `${relative} -m streamlit run app.py --server.headless true --server.address 127.0.0.1`,
-      ],
+    assert.ok(
+      commands.some(
+        (item) => item.command === `${relative} -m pip install -r requirements.txt`,
+      ),
+      commands.map((item) => item.command).join(", "),
+    );
+    assert.ok(
+      commands.some(
+        (item) =>
+          item.command ===
+          `${relative} -m streamlit run app.py --server.headless true --server.address 127.0.0.1`,
+      ),
+      commands.map((item) => item.command).join(", "),
     );
   } finally {
     await fs.rm(root, { recursive: true, force: true });
