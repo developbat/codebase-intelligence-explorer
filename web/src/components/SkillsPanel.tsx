@@ -72,6 +72,7 @@ export function SkillsPanel({ projectId }: SkillsPanelProps) {
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalogResults, setCatalogResults] = useState<SkillCatalogItem[] | null>(null);
   const [catalogBusy, setCatalogBusy] = useState(false);
+  const [projectSkillBusy, setProjectSkillBusy] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogAudits, setCatalogAudits] = useState<Record<string, SkillAuditStatus[]>>({});
   const [installBusy, setInstallBusy] = useState(false);
@@ -439,6 +440,22 @@ export function SkillsPanel({ projectId }: SkillsPanelProps) {
           </span>
         </div>
         <div className="skills-head-actions">
+          <button
+            className="ghost-button"
+            onClick={() => {
+              setProjectSkillBusy(true);
+              void api.skills
+                .generateProject(projectId)
+                .then(() => load())
+                .catch(() => undefined)
+                .finally(() => setProjectSkillBusy(false));
+            }}
+            disabled={projectSkillBusy}
+            title={t("Create a project-specific conventions skill")}
+          >
+            {projectSkillBusy ? <Loader2 size={12} className="spin" /> : <Sparkles size={12} />}
+            {t("Generate project skill")}
+          </button>
           <button className="ghost-button" onClick={() => setAddOpen((value) => !value)}>
             <Plus size={12} /> {t("Add from GitHub")}
           </button>

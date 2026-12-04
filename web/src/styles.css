@@ -32179,3 +32179,21 @@ html[data-app-theme="light"] .data-summary-cell b {
 html[data-app-theme="light"] .studio-answer-body.is-collapsed::after {
   background: linear-gradient(180deg, transparent, #ffffff 85%);
 }
+
+/* Agent profile selector */
+.studio-agent-profile {
+  flex: none;
+  height: 30px;
+  max-width: 120px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #ffffff;
+  color: var(--text-soft);
+  font-size: 8.5px;
+}
+
+html[data-app-theme="light"] .studio-agent-profile {
+  background: #ffffff;
+  color: var(--text);
+}

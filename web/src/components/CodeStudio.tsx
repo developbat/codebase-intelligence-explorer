@@ -162,6 +162,7 @@ import { modelSupportsStudio } from "../../../shared/modelCapabilities";
 import { updateStudioPrefs, useStudioPrefs } from "../lib/prefs";
 import { useOnline } from "../lib/online";
 import { compactConversationHistory } from "../lib/chatContext";
+import { AGENT_PROFILES } from "../../../shared/agentProfiles";
 import { AgentPermissionDialog } from "./AgentPermissionDialog";
 import { AiReviewDialog } from "./AiReviewDialog";
 import type { SettingsTab } from "./SettingsScreen";
@@ -917,6 +918,10 @@ export function CodeStudio({
   const [chatInput, setChatInput] = useState("");
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const chatTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [agentProfile, setAgentProfile] = useState<string>(() => {
+    const stored = localStorage.getItem(`cie:agent-profile:${analysis.id}`);
+    return stored && AGENT_PROFILES.some((profile) => profile.id === stored) ? stored : "auto";
+  });
   const [studioMode, setStudioMode] = useState<AiWorkspaceMode>(() => {
     const stored = localStorage.getItem(`cie:studio-mode:${analysis.id}`);
     return stored === "plan" ? "plan" : "build";
@@ -1316,6 +1321,9 @@ export function CodeStudio({
   const readOnlyMode = studioMode !== "build";
   const effectiveAllowWrite = readOnlyMode ? false : agentAllowWrite;
   const effectiveAllowCommands = readOnlyMode ? false : agentAllowCommands;
+  useEffect(() => {
+    localStorage.setItem(`cie:agent-profile:${analysis.id}`, agentProfile);
+  }, [analysis.id, agentProfile]);
   const modePlaceholder =
     studioMode === "plan"
       ? t("Add a goal or criterion; AI will integrate it into the project plan…")
@@ -3539,6 +3547,7 @@ export function CodeStudio({
             specVerify: modeForRun === "build" && agentAllowWrite,
             retryFailed: runOptions.retryFailed === true,
             resetBudgets: runOptions.resetBudgets === true,
+            agentProfile,
             clarified: runOptions.skipClarify === true,
             confirmed: runOptions.confirmed === true,
             intent: runOptions.intent,
@@ -5206,6 +5215,21 @@ export function CodeStudio({
                 >
                   <option value="plan">{t("Plan")}</option>
                   <option value="build">{t("Build")}</option>
+                </select>
+              </label>
+              <label className="studio-inline-mode" title={t("Agent profile")}>
+                <select
+                  className="studio-agent-profile"
+                  value={agentProfile}
+                  onChange={(event) => setAgentProfile(event.target.value)}
+                  disabled={chatBusy}
+                  aria-label={t("Agent profile")}
+                >
+                  {AGENT_PROFILES.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {t(profile.label)}
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>

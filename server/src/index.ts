@@ -42,6 +42,7 @@ import {
   recordProjectToolRun,
   validateProjectToolInput,
 } from "./projectTools";
+import { generateProjectSkill } from "./projectSkill";
 import {
   bootMobileDevice,
   captureMobileScreenshot,
@@ -1662,6 +1663,14 @@ app.get("/api/projects/:id/skills", async (req, res) => {
   }
 });
 
+app.post("/api/projects/:id/skills/generate-project", async (req, res) => {
+  try {
+    res.json(await generateProjectSkill(req.params.id));
+  } catch (error) {
+    handleError(res, error, 400);
+  }
+});
+
 app.get("/api/projects/:id/skills/search", async (req, res) => {
   try {
     const query = typeof req.query.q === "string" ? req.query.q : "";
@@ -3133,6 +3142,8 @@ app.post("/api/projects/:id/ai/loop/stream", async (req, res) => {
         replan: req.body?.replan === true,
         retryFailed,
         resetBudgets: req.body?.resetBudgets === true,
+        agentProfile:
+          typeof req.body?.agentProfile === "string" ? req.body.agentProfile : undefined,
         clarified,
         confirmed: req.body?.confirmed === true,
         specVerify,

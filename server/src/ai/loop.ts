@@ -11,6 +11,7 @@ import type {
   IntentEvidenceKind,
   IntentPreserve,
 } from "../../../shared/intent";
+import { profileSkills } from "../../../shared/agentProfiles";
 import type { ProjectDiagnosis } from "../../../shared/diagnosis";
 import type {
   ProjectTask,
@@ -761,6 +762,8 @@ export async function planProjectTasks(
     dryRun?: boolean;
     /** Ask the planner for a structured verification spec. */
     specVerify?: boolean;
+    /** Skill slugs selected by an agent profile. */
+    skillSlugs?: string[];
   } = {},
 ): Promise<ProjectTaskQueue> {
   const analysis = await loadAnalysis(projectId);
@@ -775,7 +778,9 @@ export async function planProjectTasks(
     ensureProjectMap(analysis).catch(() => ""),
     featurePreflightHints(analysis, goal).catch(() => []),
     loadSkillsForPrompt(analysis.rootPath, projectId, goal, {
-      requested: options.intent?.skills,
+      requested: [
+        ...new Set([...(options.intent?.skills ?? []), ...(options.skillSlugs ?? [])]),
+      ],
     }).catch(() => ({
       relevant: [] as string[],
       selected: [] as string[],
@@ -3453,6 +3458,24 @@ export async function runProjectLoop(
 ): Promise<ProjectTaskLoopResult> {
   if (!goal.trim()) throw new Error("A task goal is required.");
   const analysis = await loadAnalysis(projectId);
+  const profile = profileSkills(options.agentProfile, {
+    frameworks: analysis.frameworks ?? [],
+    files: analysis.files.map((file) => file.path),
+    instruction: `${goal} ${options.intent?.normalizedRequest ?? ""}`,
+  });
+  const profileSkillSlugs = options.skillSlugs?.length
+    ? [...new Set(options.skillSlugs)]
+    : profile.skills;
+  emit({
+    type: "log",
+    entry: {
+      id: `log-${Date.now()}-profile`,
+      at: nowIso(),
+      level: "info",
+      label: "Agent profile",
+      detail: `${profile.id} · skills: ${profileSkillSlugs.join(", ") || "none"}`,
+    },
+  });
   const settings = await getPublicSettings().catch(() => null);
   const autoSwitchModels = settings?.autoSwitchModels !== false;
   let main = await resolveAgentRole("main", {
@@ -3796,6 +3819,7 @@ export async function runProjectLoop(
         history: options.history,
         diagnosis: diagnosis ?? undefined,
         specVerify: options.specVerify === true,
+        skillSlugs: profileSkillSlugs,
       });
     }
   }
@@ -4686,6 +4710,7 @@ ${collapsed.tasks[0].checklist
         maxOutputTokens: settings?.agentMaxOutputTokens ?? 16_000,
         startingUsage: current.tokenUsage,
         intent: options.intent,
+        skillSlugs: profileSkillSlugs,
         acceptance: current.acceptance,
         goalText: queue.goal,
         workBriefText: cleanTaskDetail(current.detail) || current.title,

@@ -6,6 +6,23 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Generate project skill": "Proje skilli üret",
+  "Create a project-specific conventions skill": "Projeye özel kurallar skilli oluştur",
+  "Agent profile": "Ajan profili",
+  "Frontend": "Ön yüz",
+  "Backend / API": "Arka uç / API",
+  "Fullstack / Portal": "Tam yığın / Portal",
+  "Security": "Güvenlik",
+  "Test writer": "Test yazarı",
+  "Game / Canvas": "Oyun / Canvas",
+  "Detect the stack and task type, then load matching skills.": "Yığını ve görev türünü algılar, uygun skilleri yükler.",
+  "UI, accessibility, browser behavior and frontend tests.": "UI, erişilebilirlik, tarayıcı davranışı ve ön yüz testleri.",
+  "API contracts, security, safe edits and tests.": "API sözleşmeleri, güvenlik, güvenli düzenlemeler ve testler.",
+  "Requirements, end-to-end wiring and review.": "Gereksinimler, uçtan uca bağlantı ve inceleme.",
+  "Threat-focused review and safe changes.": "Tehdit odaklı inceleme ve güvenli değişiklikler.",
+  "Read-only diff and regression review.": "Salt okunur diff ve regresyon incelemesi.",
+  "Behavior coverage and reproducible checks.": "Davranış kapsamı ve tekrarlanabilir kontroller.",
+  "Canvas behavior, input loops and game checks.": "Canvas davranışı, girdi döngüleri ve oyun kontrolleri.",
   "Copy PR description": "PR açıklamasını kopyala",
   "Could not copy the PR description.": "PR açıklaması kopyalanamadı.",
   "Review": "İncele",

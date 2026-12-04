@@ -4317,6 +4317,8 @@ export async function runAgentTask(
     interactive?: boolean;
     forceFast?: boolean;
     forceWrite?: boolean;
+    /** Skill slugs selected by an agent profile or caller. */
+    skillSlugs?: string[];
     /** The task's explicit acceptance criteria, if the loop has them. */
     acceptance?: string;
     /** Original user goal for short-prompt heuristics. */
@@ -5013,7 +5015,9 @@ export async function runAgentTask(
     workspaceMode === "ask"
       ? "\n\nInspection profile: this task is read-only. Read at most 6 files, never re-read the same range, and finish with a compact report. Do not propose a large next-step list."
       : "";
-  const requestedSkills = [...(options.intent?.skills ?? [])];
+  const requestedSkills = [
+    ...new Set([...(options.skillSlugs ?? []), ...(options.intent?.skills ?? [])]),
+  ];
   const goalText = (options.goalText || instruction).trim();
   const checkpoint = readOnlyMode
     ? null

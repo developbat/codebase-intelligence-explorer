@@ -466,6 +466,12 @@ export const api = {
   skills: {
     list: (id: string) => request<SkillListResponse>(`/api/projects/${id}/skills`),
 
+    generateProject: (id: string) =>
+      request<{ name: string; key: string; path: string; content: string }>(
+        `/api/projects/${id}/skills/generate-project`,
+        { method: "POST", body: JSON.stringify({}) },
+      ),
+
     search: (id: string, query: string, owner?: string) =>
       request<SkillCatalogResponse>(
         `/api/projects/${id}/skills/search?q=${encodeURIComponent(query)}${
@@ -1097,6 +1103,7 @@ export const api = {
         replan?: boolean;
         retryFailed?: boolean;
         resetBudgets?: boolean;
+        agentProfile?: string;
         clarified?: boolean;
         confirmed?: boolean;
         intent?: IntentAnalysis;

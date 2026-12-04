@@ -213,6 +213,10 @@ export interface ProjectTaskLoopOptions {
   retryFailed?: boolean;
   /** The user already answered a plan/intent clarification. */
   clarified?: boolean;
+  /** Explicit specialist profile, or auto-detect when omitted. */
+  agentProfile?: string;
+  /** Extra skill slugs selected by a profile or caller. */
+  skillSlugs?: string[];
   /** User explicitly chose to continue after a lifetime budget stop. */
   resetBudgets?: boolean;
   /** The user confirmed the intent, so a small single-behavior edit may skip diagnosis/planning. */
