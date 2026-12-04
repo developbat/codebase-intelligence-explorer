@@ -25,9 +25,14 @@ test("auto-registers reusable scripts under .cie/agent/tools", async () => {
     assert.equal(list.tools.length, 2);
     const uiCheck = list.tools.find((tool) => tool.name === "ui-check");
     assert.ok(uiCheck);
-    assert.equal(uiCheck.command, "node '.cie/agent/tools/ui-check.js'");
+    const quote = (value: string) =>
+      process.platform === "win32" ? `"${value}"` : `'${value}'`;
+    assert.equal(uiCheck.command, `node ${quote(".cie/agent/tools/ui-check.js")}`);
     assert.equal(uiCheck.source, "auto");
-    assert.equal(list.tools.find((tool) => tool.name === "smoke")?.command, "python3 '.cie/agent/tools/smoke.py'");
+    assert.equal(
+      list.tools.find((tool) => tool.name === "smoke")?.command,
+      `python3 ${quote(".cie/agent/tools/smoke.py")}`,
+    );
 
     await recordProjectToolRun(root, "ui-check", true);
     await recordProjectToolRun(root, "ui-check", false);

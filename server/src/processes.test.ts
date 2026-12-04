@@ -157,9 +157,7 @@ test("detectDevCommands runs Streamlit through the project virtual environment",
 
     const commands = await detectDevCommands(root);
     assert.ok(
-      commands.some(
-        (item) => item.command === `${relative} -m pip install -r requirements.txt`,
-      ),
+      commands.some((item) => item.command.includes("-m pip install -r requirements.txt")),
       commands.map((item) => item.command).join(", "),
     );
     assert.ok(

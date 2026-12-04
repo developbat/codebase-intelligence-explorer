@@ -421,6 +421,7 @@ class LspClient {
   private nextId = 1;
   private pending = new Map<number, PendingRequest>();
   private diagnostics = new Map<string, LspDiagnostic[]>();
+  private diagnosticSeq = new Map<string, number>();
   private diagnosticsWaiters = new Map<string, DiagnosticsWaiter[]>();
   private versions = new Map<string, number>();
   private texts = new Map<string, string>();
@@ -529,6 +530,7 @@ class LspClient {
         code: diagnostic.code,
       }));
       this.diagnostics.set(params.uri, items);
+      this.diagnosticSeq.set(params.uri, (this.diagnosticSeq.get(params.uri) ?? 0) + 1);
       const waiters = this.diagnosticsWaiters.get(params.uri) ?? [];
       this.diagnosticsWaiters.delete(params.uri);
       for (const waiter of waiters) {
@@ -621,26 +623,41 @@ class LspClient {
   ): Promise<LspDiagnostic[]> {
     const uri = uriFor(rootPath, filePath);
     const previous = this.texts.get(uri);
-    await this.openOrUpdate(rootPath, filePath, text);
-    const cached = this.diagnostics.get(uri);
-    if (cached && this.texts.get(uri) === previous) {
-      // The buffer has not changed since the last publish, so the cache is current.
-      return cached;
-    }
-    this.diagnostics.delete(uri);
-    return new Promise<LspDiagnostic[]>((resolve) => {
+    const previousSeq = this.diagnosticSeq.get(uri) ?? 0;
+    let waiter: DiagnosticsWaiter | null = null;
+    // Register the waiter before didOpen/didChange: a fast server may publish
+    // diagnostics while the open request is still in flight.
+    const pending = new Promise<LspDiagnostic[]>((resolve) => {
       const timer = setTimeout(() => {
         const waiters = this.diagnosticsWaiters.get(uri) ?? [];
         this.diagnosticsWaiters.set(
           uri,
-          waiters.filter((waiter) => waiter.timer !== timer),
+          waiters.filter((item) => item.timer !== timer),
         );
-        resolve(this.diagnostics.get(uri) ?? []);
+        const fresh = (this.diagnosticSeq.get(uri) ?? 0) !== previousSeq;
+        resolve(fresh ? this.diagnostics.get(uri) ?? [] : []);
       }, DIAGNOSTICS_TIMEOUT_MS);
+      waiter = { resolve, timer };
       const waiters = this.diagnosticsWaiters.get(uri) ?? [];
-      waiters.push({ resolve, timer });
+      waiters.push(waiter);
       this.diagnosticsWaiters.set(uri, waiters);
     });
+    await this.openOrUpdate(rootPath, filePath, text);
+    const unchanged = this.texts.get(uri) === previous;
+    const cached = this.diagnostics.get(uri);
+    if (unchanged && cached && waiter) {
+      // No didOpen/didChange was sent, so the cached publish is still current.
+      const registered = waiter as DiagnosticsWaiter;
+      clearTimeout(registered.timer);
+      const waiters = this.diagnosticsWaiters.get(uri) ?? [];
+      this.diagnosticsWaiters.set(
+        uri,
+        waiters.filter((item) => item !== registered),
+      );
+      registered.resolve(cached);
+      return cached;
+    }
+    return pending;
   }
 
   async hover(
