@@ -3,6 +3,7 @@ import type {
   AiAgentEvent,
   AiAgentResult,
   AiAgentStep,
+  AiTaskBudgetMode,
   AiTokenUsage,
   AiWorkspaceMode,
 } from "../../../shared/ai";
@@ -2164,6 +2165,13 @@ export function taskStepBudget(effort: ProjectTaskEffort): number {
  * Soft safety cap: a task may go a little over its normal budget to finish, but
  * not 2x. When hit, the loop continues with a focused retry instead of blocking.
  */
+/** Settings decide whether a build session may stop at the soft token limit. */
+export function taskBudgetModeFor(
+  settingsMode?: AiTaskBudgetMode,
+): AiTaskBudgetMode {
+  return settingsMode ?? "off";
+}
+
 export function softTaskTokenBudget(effort: ProjectTaskEffort): number {
   return Math.round(taskBudgetForEffort(effort).tokens * 1.25);
 }
@@ -4712,9 +4720,7 @@ ${collapsed.tasks[0].checklist
             )
           : softTaskTokenBudget(budgetEffort),
         costBudgetUsd,
-        budgetMode: current.buildSession
-          ? "stop"
-          : settings?.taskBudgetMode ?? "off",
+        budgetMode: taskBudgetModeFor(settings?.taskBudgetMode),
         maxDurationMs: current.buildSession ? 6 * 60_000 : undefined,
         changeContract: current.changeContract,
         maxOutputTokens: settings?.agentMaxOutputTokens ?? 16_000,

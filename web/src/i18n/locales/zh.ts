@@ -1,6 +1,7 @@
 import type { Dictionary } from "../types";
 
 export const zh: Dictionary = {
+  "Chat & response": "聊天与回复",
   "Text size preview": "字号预览",
   "Updated the title and styles.": "标题和样式已更新。",
   "Sidebar": "侧边栏",

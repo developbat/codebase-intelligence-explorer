@@ -5501,20 +5501,18 @@ export async function runAgentTask(
       options.softTokenBudget,
     );
     if (softAction !== "none") {
-      const message = `Soft task budget reached: ${softUsage.toLocaleString()} of ${options.softTokenBudget?.toLocaleString() ?? "?"} tokens in this attempt${
-        startingUsage.totalTokens > 0
-          ? ` (${cumulativeUsage.totalTokens.toLocaleString()} total across attempts)`
-          : ""
-      }.`;
+      const message = `Token safety limit reached: ${softUsage.toLocaleString()} / ${
+        options.softTokenBudget?.toLocaleString() ?? "?"
+      } tokens.`;
       if (softAction === "stop") {
         stoppedReason = "budget";
-        summary = `${message} Stopped before the next model call because task budgets are set to stop.`;
-        log("warn", "Soft task budget reached", summary.slice(0, 180));
+        summary = `${message} Stopped before the next model call.`;
+        log("warn", "Token safety limit reached", summary);
         break;
       }
       if (!softBudgetWarned) {
         softBudgetWarned = true;
-        log("warn", "Soft task budget reached · continuing", message);
+        log("warn", "Token safety limit reached · continuing", message);
       }
     }
     if (
@@ -9729,7 +9727,7 @@ export async function runAgentTask(
   }
 
   if (budgetWarning && summary.trim()) {
-    summary = `${summary}\n\n**Budget warning:** ${budgetWarning} The task continued because task budget enforcement is set to warn.`;
+    summary = `${summary}\n\n**Budget warning:** ${budgetWarning}`;
   }
 
   if (stoppedReason === "finished" && summary.trim()) {

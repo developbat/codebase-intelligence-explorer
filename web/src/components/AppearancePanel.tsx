@@ -165,8 +165,8 @@ export function AppearancePanel() {
               </div>
               <div className="appearance-mock-chat">
                 <div className="appearance-mock-pane-head">
-                  <span>{t("Chat")}</span>
-                  {fontSelect("chatFontSize", 12, 24, "Chat")}
+                  <span>{t("Chat & response")}</span>
+                  {fontSelect("chatFontSize", 12, 24, "Chat & response")}
                 </div>
                 <p>{t("Updated the title and styles.")}</p>
               </div>

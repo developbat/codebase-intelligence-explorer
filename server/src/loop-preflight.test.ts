@@ -10,6 +10,7 @@ import {
   featurePreflightHints,
   isInteractiveUiCheck,
   softTaskTokenBudget,
+  taskBudgetModeFor,
   hardTaskTokenCap,
   retryBudgetExhausted,
   summarizeToolIssues,
@@ -136,6 +137,10 @@ test("soft task budgets leave room for a focused retry", () => {
   assert.equal(softTaskTokenBudget("simple"), 100_000);
   assert.equal(softTaskTokenBudget("standard"), 200_000);
   assert.equal(softTaskTokenBudget("hard"), 400_000);
+  assert.equal(taskBudgetModeFor(undefined), "off");
+  assert.equal(taskBudgetModeFor("off"), "off");
+  assert.equal(taskBudgetModeFor("warn"), "warn");
+  assert.equal(taskBudgetModeFor("stop"), "stop");
 });
 
 test("summarizeToolIssues groups failed tools for the task card", () => {

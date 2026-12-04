@@ -1,6 +1,7 @@
 import type { Dictionary } from "../types";
 
 export const ru: Dictionary = {
+  "Chat & response": "Чат и ответ",
   "Text size preview": "Предпросмотр размера текста",
   "Updated the title and styles.": "Заголовок и стили обновлены.",
   "Sidebar": "Боковая панель",

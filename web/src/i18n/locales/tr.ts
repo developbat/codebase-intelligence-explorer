@@ -6,6 +6,7 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Chat & response": "Sohbet ve yanıt",
   "Text size preview": "Yazı boyutu önizlemesi",
   "Updated the title and styles.": "Başlık ve stiller güncellendi.",
   "Sidebar": "Sol panel",

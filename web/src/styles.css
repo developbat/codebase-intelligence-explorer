@@ -33302,3 +33302,24 @@ html[data-app-theme="light"] .guide-server-link {
 html[data-app-theme="light"] .guide-shortcut {
   color: var(--text-soft);
 }
+
+/* Assistant responses follow the chat size, including Markdown headings. */
+:is(.studio-workflow-text, .studio-live-answer) .md-body {
+  font-size: var(--chat-font-size);
+}
+
+:is(.studio-workflow-text, .studio-live-answer) .md-body h1 {
+  font-size: 1.35em;
+}
+
+:is(.studio-workflow-text, .studio-live-answer) .md-body h2 {
+  font-size: 1.2em;
+}
+
+:is(.studio-workflow-text, .studio-live-answer) .md-body h3 {
+  font-size: 1.1em;
+}
+
+:is(.studio-workflow-text, .studio-live-answer) .md-body h4 {
+  font-size: 1em;
+}

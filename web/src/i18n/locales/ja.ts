@@ -1,6 +1,7 @@
 import type { Dictionary } from "../types";
 
 export const ja: Dictionary = {
+  "Chat & response": "チャットと応答",
   "Text size preview": "文字サイズのプレビュー",
   "Updated the title and styles.": "タイトルとスタイルを更新しました。",
   "Sidebar": "サイドバー",
