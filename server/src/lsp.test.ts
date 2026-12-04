@@ -16,6 +16,7 @@ test(
   "LSP reports TypeScript diagnostics and hover information",
   { timeout: 20_000 },
   async () => {
+    process.env.CIE_LSP_DEBUG = "1";
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "cie-lsp-"));
     try {
       await fs.mkdir(path.join(root, "src"), { recursive: true });
@@ -32,6 +33,7 @@ test(
       assert.match(hover?.contents ?? "", /greet/);
     } finally {
       await shutdownLspSessions();
+      delete process.env.CIE_LSP_DEBUG;
       await fs.rm(root, { recursive: true, force: true });
     }
   },

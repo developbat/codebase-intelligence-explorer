@@ -424,6 +424,15 @@ function realPath(value: string): string {
   }
 }
 
+function uriKey(uri: string): string {
+  // Windows drive letters are case-insensitive and some language servers
+  // normalize them to lower case in publishDiagnostics.
+  if (process.platform !== "win32") return uri;
+  // Windows paths are case-insensitive; the server may change drive or path
+  // casing between didOpen and publishDiagnostics.
+  return uri.toLowerCase();
+}
+
 function uriFor(rootPath: string, filePath: string): string {
   // Expand Windows 8.3 temp paths so URIs sent to the server match the
   // canonical URIs it publishes diagnostics for.
@@ -526,6 +535,12 @@ class LspClient {
         }[];
       };
       if (!params?.uri) return;
+      const key = uriKey(params.uri);
+      if (process.env.CIE_LSP_DEBUG) {
+        console.error(
+          `[lsp] publish ${params.uri} (${params.diagnostics?.length ?? 0}) key=${key}`,
+        );
+      }
       const items = (params.diagnostics ?? []).map((diagnostic) => ({
         filePath: fileURLToPath(params.uri!),
         line: diagnostic.range.start.line + 1,
@@ -544,10 +559,10 @@ class LspClient {
         source: diagnostic.source,
         code: diagnostic.code,
       }));
-      this.diagnostics.set(params.uri, items);
-      this.diagnosticSeq.set(params.uri, (this.diagnosticSeq.get(params.uri) ?? 0) + 1);
-      const waiters = this.diagnosticsWaiters.get(params.uri) ?? [];
-      this.diagnosticsWaiters.delete(params.uri);
+      this.diagnostics.set(key, items);
+      this.diagnosticSeq.set(key, (this.diagnosticSeq.get(key) ?? 0) + 1);
+      const waiters = this.diagnosticsWaiters.get(key) ?? [];
+      this.diagnosticsWaiters.delete(key);
       for (const waiter of waiters) {
         clearTimeout(waiter.timer);
         waiter.resolve(items);
@@ -607,12 +622,13 @@ class LspClient {
     const uri = uriFor(rootPath, filePath);
     const absolute = path.resolve(rootPath, filePath);
     const fs = await import("node:fs/promises");
+    const key = uriKey(uri);
     const nextText = text ?? (await fs.readFile(absolute, "utf8"));
-    if (this.texts.get(uri) === nextText) return uri;
-    const firstOpen = !this.versions.has(uri);
-    const version = (this.versions.get(uri) ?? 0) + 1;
-    this.versions.set(uri, version);
-    this.texts.set(uri, nextText);
+    if (this.texts.get(key) === nextText) return uri;
+    const firstOpen = !this.versions.has(key);
+    const version = (this.versions.get(key) ?? 0) + 1;
+    this.versions.set(key, version);
+    this.texts.set(key, nextText);
     if (firstOpen) {
       this.notify("textDocument/didOpen", {
         textDocument: {
@@ -636,7 +652,7 @@ class LspClient {
     filePath: string,
     text?: string,
   ): Promise<LspDiagnostic[]> {
-    const uri = uriFor(rootPath, filePath);
+    const uri = uriKey(uriFor(rootPath, filePath));
     const previous = this.texts.get(uri);
     const previousSeq = this.diagnosticSeq.get(uri) ?? 0;
     let waiter: DiagnosticsWaiter | null = null;
@@ -650,6 +666,11 @@ class LspClient {
           waiters.filter((item) => item.timer !== timer),
         );
         const fresh = (this.diagnosticSeq.get(uri) ?? 0) !== previousSeq;
+        if (!fresh && process.env.CIE_LSP_DEBUG) {
+          console.error(
+            `[lsp] diagnostics timeout for ${uri}; published=${[...this.diagnostics.keys()].join(",") || "none"}`,
+          );
+        }
         resolve(fresh ? this.diagnostics.get(uri) ?? [] : []);
       }, DIAGNOSTICS_TIMEOUT_MS);
       waiter = { resolve, timer };
