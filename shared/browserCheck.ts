@@ -90,6 +90,16 @@ export interface BrowserCheckMetrics {
   canvasHeight?: number;
   fps?: number;
   viewport: { width: number; height: number };
+  /** Performance metrics captured after the page settles. */
+  domNodes?: number;
+  domContentLoadedMs?: number;
+  loadMs?: number;
+  firstContentfulPaintMs?: number;
+  resourceCount?: number;
+  resourceTransferBytes?: number;
+  usedJsHeapBytes?: number;
+  /** Stable hash of the screenshot for visual regression comparisons. */
+  screenshotHash?: string;
 }
 
 export interface BrowserCheckResult {

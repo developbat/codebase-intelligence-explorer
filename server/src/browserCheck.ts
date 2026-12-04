@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
@@ -512,6 +513,14 @@ async function runStep(page: Page, step: BrowserCheckStep): Promise<string> {
 async function collectMetrics(page: Page, viewport: { width: number; height: number }): Promise<BrowserCheckMetrics> {
   const metrics = await page.evaluate(() => {
     const images = [...document.querySelectorAll("img")] as HTMLImageElement[];
+    const navigation = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    const paints = performance.getEntriesByType("paint") as PerformanceEntry[];
+    const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+    const memory = (performance as Performance & {
+      memory?: { usedJSHeapSize?: number };
+    }).memory;
     return {
       title: document.title,
       bodyLength: document.body?.innerText.length ?? 0,
@@ -525,6 +534,20 @@ async function collectMetrics(page: Page, viewport: { width: number; height: num
       canvases: document.querySelectorAll("canvas").length,
       canvasWidth: document.querySelector("canvas")?.width,
       canvasHeight: document.querySelector("canvas")?.height,
+      domNodes: document.querySelectorAll("*").length,
+      domContentLoadedMs: navigation
+        ? Math.round(navigation.domContentLoadedEventEnd)
+        : undefined,
+      loadMs: navigation ? Math.round(navigation.loadEventEnd) : undefined,
+      firstContentfulPaintMs: Math.round(
+        paints.find((entry) => entry.name === "first-contentful-paint")?.startTime ?? 0,
+      ) || undefined,
+      resourceCount: resources.length,
+      resourceTransferBytes: resources.reduce(
+        (total, entry) => total + (entry.transferSize || 0),
+        0,
+      ),
+      usedJsHeapBytes: memory?.usedJSHeapSize,
     };
   });
   return {
@@ -717,11 +740,14 @@ export async function runBrowserCheck(
       })`)) as number;
     }
     let screenshotPath: string | undefined;
+    let screenshotHash: string | undefined;
     if (options.screenshot) {
       const relative = `.cie/agent/screenshots/check-${Date.now()}.png`;
       const absolute = path.join(rootPath, relative);
       await fs.mkdir(path.dirname(absolute), { recursive: true });
-      await page.screenshot({ path: absolute, fullPage: true });
+      const screenshot = await page.screenshot({ fullPage: true });
+      await fs.writeFile(absolute, screenshot);
+      screenshotHash = crypto.createHash("sha1").update(screenshot).digest("hex").slice(0, 16);
       screenshotPath = relative;
     }
     // A full retry for a case-only text mismatch wastes a whole task budget.
@@ -768,7 +794,9 @@ export async function runBrowserCheck(
         : "",
       metrics.brokenImages > 0 ? `Broken images: ${metrics.brokenImages}` : "",
       metrics.horizontalOverflow ? "Horizontal overflow detected." : "",
+      metrics.loadMs !== undefined ? `Load: ${metrics.loadMs} ms · FCP: ${metrics.firstContentfulPaintMs ?? "—"} ms · DOM: ${metrics.domNodes ?? "—"} nodes` : "",
       screenshotPath ? `Screenshot: ${screenshotPath}` : "",
+      screenshotHash ? `Screenshot hash: ${screenshotHash}` : "",
     ]
       .filter(Boolean)
       .join("\n");
@@ -780,7 +808,7 @@ export async function runBrowserCheck(
       consoleErrors,
       pageErrors,
       resourceErrors: meaningfulResourceErrors,
-      metrics,
+      metrics: { ...metrics, screenshotHash },
       screenshotPath,
     };
   } finally {
