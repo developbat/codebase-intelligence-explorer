@@ -425,12 +425,16 @@ function realPath(value: string): string {
 }
 
 function uriKey(uri: string): string {
-  // Windows drive letters are case-insensitive and some language servers
-  // normalize them to lower case in publishDiagnostics.
-  if (process.platform !== "win32") return uri;
-  // Windows paths are case-insensitive; the server may change drive or path
-  // casing between didOpen and publishDiagnostics.
-  return uri.toLowerCase();
+  try {
+    // fileURLToPath also decodes `%3A`; some Windows servers publish
+    // `file:///c%3A/...` while we send `file:///c:/...`.
+    const filePath = fileURLToPath(uri);
+    const normalized =
+      process.platform === "win32" ? filePath.toLowerCase() : filePath;
+    return normalized.split(path.sep).join("/");
+  } catch {
+    return process.platform === "win32" ? uri.toLowerCase() : uri;
+  }
 }
 
 function uriFor(rootPath: string, filePath: string): string {
