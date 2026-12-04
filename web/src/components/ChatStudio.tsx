@@ -186,6 +186,8 @@ export function ChatStudio({
     const prompt = currentAttachment
       ? `${text}${text ? "\n\n" : ""}Attached file: ${currentAttachment.name}\n\n${currentAttachment.content}`
       : text;
+    const previousSession = active;
+    const draft = textOverride ?? input;
     const userEntry = makeEntry("user", "text", prompt, {
       provider: model.provider,
       model: model.model,
@@ -233,6 +235,15 @@ export function ChatStudio({
       if (controller.signal.aborted) {
         setError(t("Stopped."));
       } else {
+        // No answer was produced. Roll back the optimistic user entry and put
+        // the text back so a retry does not create a duplicate conversation.
+        if (previousSession) {
+          update(previousSession);
+        } else {
+          remove(withUser.id);
+        }
+        setInput((current) => (current.trim() ? current : draft));
+        setAttachment((current) => current ?? currentAttachment);
         setError(
           requestError instanceof Error ? requestError.message : t("Chat request failed."),
         );

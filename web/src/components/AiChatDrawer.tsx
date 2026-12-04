@@ -94,6 +94,7 @@ export function AiChatDrawer({
   async function send() {
     const text = question.trim();
     if (!text || loading || !active) return;
+    const draft = question;
     setQuestion("");
     setError(null);
     const history = messages.map((message) => ({ role: message.role, content: message.content }));
@@ -113,6 +114,15 @@ export function AiChatDrawer({
         },
       ]);
     } catch (requestError) {
+      // The request never produced an answer: remove the optimistic bubble and
+      // keep the draft so the user can retry unchanged.
+      setMessages((current) => {
+        const last = current[current.length - 1];
+        return last?.role === "user" && last.content === text
+          ? current.slice(0, -1)
+          : current;
+      });
+      setQuestion((current) => (current.trim() ? current : draft));
       setError(requestError instanceof Error ? requestError.message : t("The model request failed."));
     } finally {
       setLoading(false);

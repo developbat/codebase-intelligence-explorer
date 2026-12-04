@@ -164,6 +164,7 @@ import { updateStudioPrefs, useStudioPrefs } from "../lib/prefs";
 import { useOnline } from "../lib/online";
 import { compactConversationHistory } from "../lib/chatContext";
 import { lspErrorLens } from "../lib/lspLens";
+import { isProviderDeliveryFailure } from "../lib/chatErrors";
 import { AGENT_PROFILES } from "../../../shared/agentProfiles";
 import { QuickOpen, type QuickOpenCommand, type QuickOpenMode } from "./QuickOpen";
 import { ProblemsPanel } from "./ProblemsPanel";
@@ -587,6 +588,7 @@ function CollapsibleAnswer({
     </>
   );
 }
+
 
 function isLspEditorPath(filePath: string): boolean {
   return isLspFile(filePath);
@@ -3774,14 +3776,17 @@ export function CodeStudio({
     const liveSteps: AiAgentStep[] = [];
     let runStarted = false;
     let failedBeforeStart = false;
+    let deliveryFailed = false;
+    let sawStep = false;
+    let sawModelOutput = false;
     const restoreUnsentMessage = () => {
       if (appendUser) {
         setChatMessages((current) => {
           const last = current[current.length - 1];
           return last?.role === "user" && last.content === text ? current.slice(0, -1) : current;
         });
-        setChatInput(baseText);
-        if (sentAttachment) setAttachment(sentAttachment);
+        setChatInput((current) => (current.trim() ? current : baseText));
+        if (sentAttachment) setAttachment((current) => current ?? sentAttachment);
       }
       setChatRetryQuestion(null);
     };
@@ -3797,6 +3802,7 @@ export function CodeStudio({
       }
       if (event.type === "step") {
         runStarted = true;
+        sawStep = true;
         liveSteps.push(event.step);
         setChatLiveSteps([...liveSteps]);
         appendAgentTerminal(event.step);
@@ -3830,12 +3836,16 @@ export function CodeStudio({
         setTaskQueue(event.queue);
       } else if (event.type === "token") {
         runStarted = true;
+        sawModelOutput = true;
         setChatLiveAnswer((current) => current + event.text);
       } else if (event.type === "done") {
         holder.result = event.result;
         if (event.result.taskQueue) setTaskQueue(event.result.taskQueue);
       } else if (event.type === "error") {
         if (!runStarted) failedBeforeStart = true;
+        if (isProviderDeliveryFailure(event.message)) {
+          deliveryFailed = true;
+        }
         setChatError(event.message);
       }
     };
@@ -3918,7 +3928,8 @@ export function CodeStudio({
         } else {
           setLastUserStatus("failed");
           setChatError(message);
-          if (!runStarted) {
+          if (!runStarted || (isProviderDeliveryFailure(message) && !sawStep && !sawModelOutput)) {
+            deliveryFailed = true;
             restoreUnsentMessage();
           } else {
             setChatRetryQuestion(text);
@@ -3929,7 +3940,11 @@ export function CodeStudio({
       agentAbortRef.current = null;
     }
 
-    if (!holder.result && failedBeforeStart) {
+    if (
+      !sawStep &&
+      !sawModelOutput &&
+      (failedBeforeStart || deliveryFailed)
+    ) {
       restoreUnsentMessage();
     }
 
