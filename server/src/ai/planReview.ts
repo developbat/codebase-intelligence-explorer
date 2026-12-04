@@ -76,6 +76,8 @@ export interface PlanReviewOptions {
   history?: { role: "user" | "assistant"; content: string }[];
   provider?: string;
   model?: string;
+  /** Profile/skill checks the reviewer must cover. */
+  skillGuidance?: string;
 }
 
 export function goalHash(goal: string): string {
@@ -399,6 +401,7 @@ export async function reviewProjectPlan(
             }`
           : "",
         options.intent?.skills?.length ? `Intent-selected skills: ${options.intent.skills.join(", ")}` : "",
+        options.skillGuidance ? `Skill checklist (treat as required guidance):\n${options.skillGuidance}` : "",
         changed.length > 0 ? `Already changed files: ${changed.join(", ")}` : "",
         `Current queue (${queue.tasks.length} tasks, plan version ${queue.planMeta?.version ?? "none"}):\n${tasks}`,
         options.history?.length

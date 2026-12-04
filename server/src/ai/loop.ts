@@ -26,7 +26,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { getDataDir, loadAnalysis } from "../store";
 import { readSourceFile } from "../editor";
-import { loadSkillsForPrompt, recordSkillOutcomes } from "../skills";
+import { loadSkillsForPrompt, recordSkillOutcomes, renderSkillsForPrompt } from "../skills";
 import {
   createPlanMeta,
   isLowImpactPlanQuestion,
@@ -784,6 +784,7 @@ export async function planProjectTasks(
     }).catch(() => ({
       relevant: [] as string[],
       selected: [] as string[],
+      skills: [] as never[],
     })),
     ensureProjectBrain(analysis)
       .then((brain) => compactProjectBrainBrief(brain))
@@ -838,10 +839,10 @@ export async function planProjectTasks(
         preflightHints.length > 0
           ? `Existing-code preflight (the requested behavior may already exist; verify before planning and never create an edit task that re-adds it):\n${preflightHints.join("\n")}`
           : "",
-        [...new Set([...(skillLoad.selected ?? []), ...skillLoad.relevant])].length > 0
-          ? `Relevant skills (reference only; fold their guidance into task details/acceptance when useful): ${[
-              ...new Set([...(skillLoad.selected ?? []), ...skillLoad.relevant]),
-            ].join(", ")}`
+        (skillLoad.selected?.length ?? 0) + (skillLoad.relevant?.length ?? 0) > 0
+          ? `Relevant skill guidance (reference only; fold these checks into task details and acceptance):\n${renderSkillsForPrompt(
+              skillLoad.skills ?? [],
+            ).slice(0, 6_000)}`
           : "",
         projectMap ? `Project map (use it for file and symbol ownership):\n${projectMap.slice(0, 14_000)}` : "",
         `Output language: ${options.language ?? options.intent?.language ?? "the user's request language"}. Write task titles, details and acceptance in this language. Keep quoted user text, file paths, code identifiers and commands unchanged.`,
@@ -3850,6 +3851,12 @@ export async function runProjectLoop(
       workspaceMode,
     })
   ) {
+    const planReviewSkills =
+      profileSkillSlugs.length > 0
+        ? await loadSkillsForPrompt(analysis.rootPath, projectId, goal, {
+            requested: profileSkillSlugs,
+          }).catch(() => null)
+        : null;
     const review = await reviewProjectPlan(goal, queue, {
       projectId,
       signal,
@@ -3857,6 +3864,9 @@ export async function runProjectLoop(
       history: options.history,
       provider: options.provider,
       model: options.model,
+      skillGuidance: planReviewSkills
+        ? renderSkillsForPrompt(planReviewSkills.skills).slice(0, 4_000)
+        : undefined,
     }).catch(() => null);
     if (review) {
       const priorStages = queue.stageUsage ?? {};
@@ -5686,6 +5696,18 @@ ${collapsed.tasks[0].checklist
         }
         if (files.length > 0) {
           try {
+            const reviewSkillLoad =
+              profileSkillSlugs.length > 0
+                ? await loadSkillsForPrompt(
+                    analysis.rootPath,
+                    projectId,
+                    current.detail || current.title,
+                    { requested: profileSkillSlugs },
+                  ).catch(() => null)
+                : null;
+            const reviewSkillGuidance = reviewSkillLoad
+              ? renderSkillsForPrompt(reviewSkillLoad.skills).slice(0, 4_000)
+              : "";
             const reviewMessages = [
               {
                 role: "system" as const,
@@ -5694,7 +5716,7 @@ ${collapsed.tasks[0].checklist
               },
               {
                 role: "user" as const,
-                content: `Task: ${current.title}\n${current.detail}\n\nAcceptance: ${current.acceptance ?? ""}\n\nAgent result:\n${(result.summary ?? "").slice(0, 2_000)}\n\nVerification: ${
+                content: `Task: ${current.title}\n${current.detail}\n\nAcceptance: ${current.acceptance ?? ""}${reviewSkillGuidance ? `\n\nProfile checklist:\n${reviewSkillGuidance}` : ""}\n\nAgent result:\n${(result.summary ?? "").slice(0, 2_000)}\n\nVerification: ${
                   effectiveVerification ? `${effectiveVerification.command ?? ""} ok=${effectiveVerification.ok}` : "none"
                 }${result.specCoverage?.complete ? "\nSpec coverage: verify_spec passed for every checklist item (deterministic runtime check; browser_check not required)." : ""}\n\nChanged files:\n${files
                   .map((file) => `--- ${file.path} ---\n${file.content}`)
