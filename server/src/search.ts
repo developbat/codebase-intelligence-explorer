@@ -41,6 +41,31 @@ function tokenize(text: string): string[] {
     .slice(0, 800);
 }
 
+const SEARCH_ALIASES: Record<string, string[]> = {
+  auth: ["login", "session", "token", "permission"],
+  login: ["auth", "session", "signin"],
+  database: ["db", "sql", "schema", "table", "query"],
+  db: ["database", "sql", "schema", "query"],
+  api: ["route", "endpoint", "controller", "handler"],
+  route: ["api", "endpoint", "controller", "handler"],
+  ui: ["component", "view", "page", "style"],
+  component: ["ui", "view", "page"],
+  test: ["spec", "assert", "check", "verification"],
+  config: ["settings", "env", "option", "environment"],
+  error: ["exception", "failure", "fallback", "retry"],
+  authToken: ["auth", "token", "session"],
+};
+
+/** Expand common product terms without sending the query to a model. */
+export function expandSearchTokens(query: string): string[] {
+  const base = tokenize(query);
+  const expanded = new Set(base);
+  for (const token of base) {
+    for (const alias of SEARCH_ALIASES[token] ?? []) expanded.add(alias);
+  }
+  return [...expanded];
+}
+
 function fingerprintOf(analysis: AnalysisResult): string {
   return crypto
     .createHash("sha1")
@@ -180,8 +205,13 @@ export async function searchCode(
     return { query, results: [], indexSize: index.docs.length, tookMs: Date.now() - startedAt };
   }
 
+  const primaryTokens = new Set(tokens);
+  const expandedTokens = expandSearchTokens(query);
   const counts = new Map<string, number>();
-  for (const token of tokens) counts.set(token, (counts.get(token) ?? 0) + 1);
+  for (const token of tokens) counts.set(token, 1);
+  for (const token of expandedTokens) {
+    if (!primaryTokens.has(token)) counts.set(token, Math.max(counts.get(token) ?? 0, 0.45));
+  }
   let queryNorm = 0;
   for (const [token, count] of counts) {
     const weighted = count * (index.idf.get(token) ?? 1);
@@ -200,8 +230,23 @@ export async function searchCode(
       if (value) dot += weight * value;
     }
     if (dot === 0) continue;
-    const exact = doc.label.toLowerCase().includes(needle) ? 1 : 0;
-    scored.push({ doc, score: dot / (queryNorm * doc.norm) + exact * 0.25, exact });
+    const label = doc.label.toLowerCase();
+    const filePath = doc.filePath?.toLowerCase() ?? "";
+    const exact = label.includes(needle) ? 1 : 0;
+    let fieldBonus = 0;
+    for (const token of expandedTokens) {
+      if (label.includes(token)) fieldBonus += 0.08;
+      if (filePath.includes(token)) fieldBonus += 0.04;
+      if (label.startsWith(token)) fieldBonus += 0.06;
+    }
+    scored.push({
+      doc,
+      score:
+        dot / (queryNorm * doc.norm) +
+        exact * 0.25 +
+        Math.min(0.5, fieldBonus),
+      exact,
+    });
   }
 
   scored.sort((a, b) => b.score - a.score || b.exact - a.exact);
