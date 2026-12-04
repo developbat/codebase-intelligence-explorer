@@ -1096,6 +1096,9 @@ export function CodeStudio({
   const chatHydratedRef = useRef(false);
   const skipChatSaveRef = useRef(false);
   const chatServerSaveRef = useRef<number | null>(null);
+  const chatServerUpdatedAtRef = useRef("");
+  const chatDirtyRef = useRef(false);
+  const chatSaveVersionRef = useRef(0);
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<"files" | "chat">("chat");
   const [leftWidth, setLeftWidth] = useState(() => {
@@ -1296,6 +1299,7 @@ export function CodeStudio({
       .load(analysis.id)
       .then((server) => {
         if (cancelled) return;
+        chatServerUpdatedAtRef.current = server?.updatedAt ?? "";
         const tabs = Array.isArray(server?.tabs) ? (server.tabs as StudioChatTab[]) : [];
         if (tabs.length === 0) {
           void api.projectChats
@@ -1304,6 +1308,9 @@ export function CodeStudio({
               tabs: local.tabs,
               activeId: local.activeId,
               messages: local.messages,
+            })
+            .then((result) => {
+              if (!cancelled) chatServerUpdatedAtRef.current = result.updatedAt ?? "";
             })
             .catch(() => undefined);
           return;
@@ -1331,6 +1338,64 @@ export function CodeStudio({
       cancelled = true;
     };
   }, [analysis.id]);
+
+  // The packaged app and the dev UI share .cie/agent/chats.json. Poll it so a
+  // conversation written by one window appears in the other without a reload.
+  useEffect(() => {
+    let cancelled = false;
+    async function syncFromServer() {
+      if (cancelled || !chatHydratedRef.current || chatBusy || chatDirtyRef.current) return;
+      const server = await api.projectChats.load(analysis.id).catch(() => null);
+      if (cancelled || !server?.updatedAt) return;
+      if (server.updatedAt === chatServerUpdatedAtRef.current) return;
+      const tabs = Array.isArray(server.tabs) ? (server.tabs as StudioChatTab[]) : [];
+      if (tabs.length === 0) return;
+      const messages: Record<string, StudioChatMessage[]> = {};
+      for (const tab of tabs) {
+        const stored = server.messages?.[tab.id];
+        messages[tab.id] = Array.isArray(stored)
+          ? (stored as StudioChatMessage[]).slice(-40)
+          : [];
+      }
+      const activeId = tabs.some((tab) => tab.id === server.activeId)
+        ? server.activeId
+        : tabs[0].id;
+      chatServerUpdatedAtRef.current = server.updatedAt;
+      skipChatSaveRef.current = true;
+      try {
+        localStorage.setItem(`cie:studio-chat-tabs:${analysis.id}`, JSON.stringify(tabs));
+        localStorage.setItem(`cie:studio-active-chat:${analysis.id}`, activeId);
+        for (const tab of tabs) {
+          localStorage.setItem(
+            `cie:studio-chat:${analysis.id}:${tab.id}`,
+            JSON.stringify(messages[tab.id] ?? []),
+          );
+        }
+      } catch {
+        // storage may be unavailable
+      }
+      setChatTabs(tabs);
+      setActiveChatId(activeId);
+      setChatMessages(messages[activeId] ?? []);
+      window.setTimeout(() => {
+        skipChatSaveRef.current = false;
+      }, 0);
+    }
+    const timer = window.setInterval(() => void syncFromServer(), 8_000);
+    const onFocus = () => void syncFromServer();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void syncFromServer();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    void syncFromServer();
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [analysis.id, chatBusy]);
 
   useEffect(() => {
     if (!initialPrompt) return;
@@ -3319,9 +3384,13 @@ export function CodeStudio({
   }
 
   function scheduleServerChatSave() {
-    if (!chatHydratedRef.current) return;
+    if (!chatHydratedRef.current || skipChatSaveRef.current) return;
+    chatDirtyRef.current = true;
+    const version = chatSaveVersionRef.current + 1;
+    chatSaveVersionRef.current = version;
     if (chatServerSaveRef.current) window.clearTimeout(chatServerSaveRef.current);
     chatServerSaveRef.current = window.setTimeout(() => {
+      chatServerSaveRef.current = null;
       try {
         const tabs = JSON.parse(
           localStorage.getItem(`cie:studio-chat-tabs:${analysis.id}`) ?? "[]",
@@ -3341,6 +3410,11 @@ export function CodeStudio({
         }
         void api.projectChats
           .save(analysis.id, { version: 1, tabs, activeId, messages })
+          .then((result) => {
+            if (version !== chatSaveVersionRef.current) return;
+            chatServerUpdatedAtRef.current = result.updatedAt ?? "";
+            chatDirtyRef.current = false;
+          })
           .catch(() => undefined);
       } catch {
         // storage may be unavailable

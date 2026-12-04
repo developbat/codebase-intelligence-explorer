@@ -1,6 +1,9 @@
 import type { Dictionary } from "../types";
 
 export const ja: Dictionary = {
+  "Sidebar": "サイドバー",
+  "Menus": "メニュー",
+  "Each area keeps its own size. Editor, chat, menus and preview scale independently.": "各領域は個別のサイズを保ちます。エディター、チャット、メニュー、プレビューは独立して拡大縮小します。",
   "Permissions & safety": "権限と安全性",
   "Control what the agent may read, run and change.": "エージェントが読み取り、実行、変更できる範囲を制御します。",
   "Command permissions are grouped as read, build, install, network, git, destructive and other.": "コマンド権限は読み取り、ビルド、インストール、ネットワーク、Git、破壊的、その他に分類されます。",

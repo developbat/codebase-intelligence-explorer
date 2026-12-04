@@ -31908,14 +31908,15 @@ html[data-app-font-scale="compact"] .studio-workflow-text {
   font-size: 11.5px;
 }
 
-/* Content font point size (16–30 px) */
+/* Per-area font sizes: editor, chat, menus, content/preview */
 :root {
   --content-font-size: 16px;
-  --menu-font-size: 10.5px;
+  --editor-font-size: 14px;
+  --chat-font-size: 16px;
+  --menu-font-size: 11px;
+  --sidebar-font-size: 11px;
 }
 
-.studio-workflow-text,
-.chat-studio-message-body,
 .md-body,
 .studio-markdown-preview,
 .project-note textarea,
@@ -31923,19 +31924,71 @@ html[data-app-font-scale="compact"] .studio-workflow-text {
   font-size: var(--content-font-size);
 }
 
+.studio-workflow-text,
+.chat-studio-message-body,
+.studio-chat-message-body,
+.studio-composer textarea,
+.studio-composer-input-wrap textarea,
+.chat-studio-composer textarea {
+  font-size: var(--chat-font-size);
+}
+
+.studio-editor .cm-editor,
+.studio-editor .cm-scroller,
+.studio-editor .cm-content,
+.studio-editor .cm-gutters {
+  font-size: var(--editor-font-size);
+}
+
+.appearance-font-hint {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.appearance-font-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.appearance-font-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.appearance-font-field > span {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.appearance-font-field .settings-select {
+  width: 100%;
+}
+
 .product-switcher button,
 .sidebar .view-tabs button,
-.studio-side-tabs button,
 .tools-nav-item,
 .settings-tabs > button,
-.studio-open-project,
-.studio-side-chat-head strong,
-.studio-side-chat-new,
-.studio-side-chat-item > button:first-child span,
 .tools-nav-head,
 .settings-section p,
 .project-tool-head p {
   font-size: var(--menu-font-size);
+}
+
+.studio-side-tabs button,
+.studio-open-project,
+.studio-side-chat-head strong,
+.studio-side-chat-new,
+.studio-side-chat-item > button:first-child span,
+.project-switcher-name,
+.project-switcher-path,
+.studio-left-body small {
+  font-size: var(--sidebar-font-size);
 }
 
 .appearance-font-size-row {
@@ -32057,9 +32110,15 @@ html[data-app-font-scale="compact"] .studio-workflow-text {
   padding: 0 7px;
   border: 1px solid var(--line);
   border-radius: 5px;
-  background: #ffffff;
+  background: var(--panel-3);
   color: var(--text);
   font-size: 8.5px;
+  color-scheme: dark;
+}
+
+.data-regex-panel select option {
+  background: var(--panel-3);
+  color: var(--text);
 }
 
 .data-regex-panel input:nth-of-type(1) {
@@ -32105,6 +32164,12 @@ html[data-app-font-scale="compact"] .studio-workflow-text {
 
 html[data-app-theme="light"] .data-regex-panel select,
 html[data-app-theme="light"] .data-regex-panel input {
+  background: #ffffff;
+  color: var(--text);
+  color-scheme: light;
+}
+
+html[data-app-theme="light"] .data-regex-panel select option {
   background: #ffffff;
   color: var(--text);
 }

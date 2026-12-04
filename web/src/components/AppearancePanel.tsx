@@ -91,40 +91,39 @@ export function AppearancePanel() {
 
       <section className="appearance-section">
         <h3><Palette size={12} /> {t("Text size")}</h3>
-        <div className="appearance-font-size-row">
-          <input
-            type="range"
-            min={16}
-            max={30}
-            step={1}
-            value={appearance.fontSize}
-            onChange={(event) =>
-              choose({ ...appearance, fontSize: Number(event.target.value) })
-            }
-            aria-label={t("Text size")}
-          />
-          <input
-            className="appearance-font-number"
-            type="number"
-            min={16}
-            max={30}
-            step={1}
-            value={appearance.fontSize}
-            onChange={(event) => {
-              const value = Number(event.target.value);
-              if (Number.isFinite(value)) {
-                choose({
-                  ...appearance,
-                  fontSize: Math.max(16, Math.min(30, Math.round(value))),
-                });
-              }
-            }}
-          />
-          <span>px</span>
+        <p className="appearance-font-hint">
+          {t("Each area keeps its own size. Editor, chat, menus and preview scale independently.")}
+        </p>
+        <div className="appearance-font-grid">
+          {([
+            { key: "editorFontSize", label: "Editor", min: 11, max: 24 },
+            { key: "chatFontSize", label: "Chat", min: 12, max: 24 },
+            { key: "menuFontSize", label: "Menus", min: 9, max: 18 },
+            { key: "sidebarFontSize", label: "Sidebar", min: 9, max: 18 },
+            { key: "fontSize", label: "Preview", min: 14, max: 30 },
+          ] as const).map((field) => {
+            const sizes: number[] = [];
+            for (let size = field.min; size <= field.max; size += 1) sizes.push(size);
+            return (
+              <label key={field.key} className="appearance-font-field">
+                <span>{t(field.label)}</span>
+                <select
+                  className="settings-select"
+                  value={appearance[field.key]}
+                  onChange={(event) =>
+                    choose({ ...appearance, [field.key]: Number(event.target.value) })
+                  }
+                >
+                  {sizes.map((size) => (
+                    <option key={size} value={size}>
+                      {size} px
+                    </option>
+                  ))}
+                </select>
+              </label>
+            );
+          })}
         </div>
-        <small className="appearance-font-note">
-          {t("16–30 px. Chat, preview, notes and menus scale together.")}
-        </small>
       </section>
 
       <button

@@ -1,6 +1,9 @@
 import type { Dictionary } from "../types";
 
 export const de: Dictionary = {
+  "Sidebar": "Seitenleiste",
+  "Menus": "Menüs",
+  "Each area keeps its own size. Editor, chat, menus and preview scale independently.": "Jeder Bereich behält seine Größe. Editor, Chat, Menüs und Vorschau skalieren unabhängig.",
   "Permissions & safety": "Berechtigungen & Sicherheit",
   "Control what the agent may read, run and change.": "Steuere, was der Agent lesen, ausführen und ändern darf.",
   "Command permissions are grouped as read, build, install, network, git, destructive and other.": "Befehlsrechte sind in Lesen, Bauen, Installieren, Netzwerk, Git, Destruktiv und Sonstiges gruppiert.",

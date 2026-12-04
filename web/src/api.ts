@@ -122,6 +122,8 @@ export interface ProjectChatStore {
   tabs: Array<{ id: string; title: string; createdAt: string; updatedAt: string }>;
   activeId: string;
   messages: Record<string, unknown[]>;
+  /** File mtime used to detect changes from another window or the packaged app. */
+  updatedAt?: string;
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -225,7 +227,7 @@ export const api = {
   projectChats: {
     load: (id: string) => request<ProjectChatStore>(`/api/projects/${id}/chats`),
     save: (id: string, payload: ProjectChatStore) =>
-      request<{ ok: boolean }>(`/api/projects/${id}/chats`, {
+      request<{ ok: boolean; updatedAt?: string }>(`/api/projects/${id}/chats`, {
         method: "PUT",
         body: JSON.stringify(payload),
       }),

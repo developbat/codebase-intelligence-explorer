@@ -6,6 +6,9 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Sidebar": "Sol panel",
+  "Menus": "Menüler",
+  "Each area keeps its own size. Editor, chat, menus and preview scale independently.": "Her alan kendi boyutunu korur. Editör, sohbet, menüler ve önizleme bağımsız ölçeklenir.",
   "Permissions & safety": "İzinler ve güvenlik",
   "Control what the agent may read, run and change.": "Ajanın neleri okuyabileceğini, çalıştırabileceğini ve değiştirebileceğini kontrol edin.",
   "Command permissions are grouped as read, build, install, network, git, destructive and other.": "Komut izinleri okuma, geliştirme, kurulum, ağ, git, yıkıcı ve diğer olarak gruplanır.",

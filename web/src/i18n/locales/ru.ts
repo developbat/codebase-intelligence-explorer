@@ -1,6 +1,9 @@
 import type { Dictionary } from "../types";
 
 export const ru: Dictionary = {
+  "Sidebar": "Боковая панель",
+  "Menus": "Меню",
+  "Each area keeps its own size. Editor, chat, menus and preview scale independently.": "Каждая область сохраняет свой размер. Редактор, чат, меню и предпросмотр масштабируются независимо.",
   "Permissions & safety": "Разрешения и безопасность",
   "Control what the agent may read, run and change.": "Управляйте тем, что агент может читать, запускать и менять.",
   "Command permissions are grouped as read, build, install, network, git, destructive and other.": "Разрешения команд сгруппированы: чтение, сборка, установка, сеть, git, разрушительные и прочие.",

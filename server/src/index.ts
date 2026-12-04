@@ -4384,11 +4384,13 @@ app.get("/api/projects/:id/chats", async (req, res) => {
     const analysis = await loadAnalysis(req.params.id);
     const file = path.join(analysis.rootPath, ".cie", "agent", "chats.json");
     const raw = await fs.readFile(file, "utf8").catch(() => null);
-    if (!raw) {
-      res.json({ version: 1, tabs: [], activeId: "", messages: {} });
-      return;
-    }
-    res.json(JSON.parse(raw));
+    const stat = await fs.stat(file).catch(() => null);
+    const parsed = raw ? JSON.parse(raw) : { version: 1, tabs: [], activeId: "", messages: {} };
+    const updatedAt =
+      typeof parsed.updatedAt === "string"
+        ? parsed.updatedAt
+        : stat?.mtime.toISOString() ?? "";
+    res.json({ ...parsed, updatedAt });
   } catch (error) {
     handleError(res, error, 400);
   }
@@ -4402,7 +4404,8 @@ app.put("/api/projects/:id/chats", async (req, res) => {
       res.status(400).json({ error: "A chat payload object is required." });
       return;
     }
-    const text = JSON.stringify(body, null, 2);
+    const updatedAt = new Date().toISOString();
+    const text = JSON.stringify({ ...body, updatedAt }, null, 2);
     if (Buffer.byteLength(text) > 5_000_000) {
       res.status(413).json({ error: "Chat history is too large." });
       return;
@@ -4410,7 +4413,7 @@ app.put("/api/projects/:id/chats", async (req, res) => {
     const file = path.join(analysis.rootPath, ".cie", "agent", "chats.json");
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, text, { encoding: "utf8", mode: 0o600 });
-    res.json({ ok: true });
+    res.json({ ok: true, updatedAt });
   } catch (error) {
     handleError(res, error, 400);
   }

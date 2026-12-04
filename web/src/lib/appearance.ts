@@ -9,8 +9,16 @@ export interface Appearance {
   pattern: AppearancePattern;
   /** Legacy menu density setting; retained when reading old saves. */
   fontScale: AppearanceFontScale;
-  /** Content font size in CSS pixels, 16–30. */
+  /** Content / preview font size in CSS pixels, 14–30. */
   fontSize: number;
+  /** Code editor font size in CSS pixels, 11–24. */
+  editorFontSize: number;
+  /** Chat message and composer font size, 12–24. */
+  chatFontSize: number;
+  /** Top navigation, menu and settings label size, 9–18. */
+  menuFontSize: number;
+  /** Left project/chat sidebar size, 9–18. */
+  sidebarFontSize: number;
 }
 
 const STORAGE_KEY = "cie:appearance";
@@ -86,6 +94,10 @@ export const DEFAULT_APPEARANCE: Appearance = {
   pattern: "aurora",
   fontScale: "normal",
   fontSize: 16,
+  editorFontSize: 14,
+  chatFontSize: 16,
+  menuFontSize: 11,
+  sidebarFontSize: 11,
 };
 
 export function readAppearance(): Appearance {
@@ -104,9 +116,47 @@ export function readAppearance(): Appearance {
       ? (parsed.fontScale as AppearanceFontScale)
       : DEFAULT_APPEARANCE.fontScale;
     const fontSize = Number.isFinite(Number(parsed.fontSize))
-      ? Math.max(16, Math.min(30, Math.round(Number(parsed.fontSize))))
+      ? Math.max(14, Math.min(30, Math.round(Number(parsed.fontSize))))
       : DEFAULT_APPEARANCE.fontSize;
-    return { theme, pattern, fontScale, fontSize };
+    const clamp = (value: unknown, min: number, max: number, fallback: number) =>
+      Number.isFinite(Number(value))
+        ? Math.max(min, Math.min(max, Math.round(Number(value))))
+        : fallback;
+    // Old saves only had `fontSize`; derive the per-area defaults from it.
+    const editorFontSize = clamp(
+      parsed.editorFontSize,
+      11,
+      24,
+      clamp(fontSize - 2, 11, 24, DEFAULT_APPEARANCE.editorFontSize),
+    );
+    const chatFontSize = clamp(
+      parsed.chatFontSize,
+      12,
+      24,
+      clamp(fontSize, 12, 24, DEFAULT_APPEARANCE.chatFontSize),
+    );
+    const menuFontSize = clamp(
+      parsed.menuFontSize,
+      9,
+      18,
+      clamp(Math.round(fontSize * 0.68), 9, 18, DEFAULT_APPEARANCE.menuFontSize),
+    );
+    const sidebarFontSize = clamp(
+      parsed.sidebarFontSize,
+      9,
+      18,
+      clamp(Math.round(fontSize * 0.68), 9, 18, DEFAULT_APPEARANCE.sidebarFontSize),
+    );
+    return {
+      theme,
+      pattern,
+      fontScale,
+      fontSize,
+      editorFontSize,
+      chatFontSize,
+      menuFontSize,
+      sidebarFontSize,
+    };
   } catch {
     return DEFAULT_APPEARANCE;
   }
@@ -119,15 +169,31 @@ export function applyAppearance(appearance: Appearance): void {
   root.dataset.appTheme = lightLike ? "light" : appearance.theme;
   root.dataset.appPalette = appearance.theme;
   root.dataset.appPattern = appearance.pattern;
-  const fontSize = Math.max(16, Math.min(30, Math.round(appearance.fontSize || 16)));
+  const fontSize = Math.max(14, Math.min(30, Math.round(appearance.fontSize || 16)));
+  const editorFontSize = Math.max(
+    11,
+    Math.min(24, Math.round(appearance.editorFontSize || 14)),
+  );
+  const chatFontSize = Math.max(
+    12,
+    Math.min(24, Math.round(appearance.chatFontSize || 16)),
+  );
+  const menuFontSize = Math.max(
+    9,
+    Math.min(18, Math.round(appearance.menuFontSize || 11)),
+  );
+  const sidebarFontSize = Math.max(
+    9,
+    Math.min(18, Math.round(appearance.sidebarFontSize || 11)),
+  );
   root.dataset.appFontSize = String(fontSize);
   root.dataset.appFontScale =
-    fontSize >= 24 ? "large" : fontSize <= 17 ? "compact" : "normal";
+    chatFontSize >= 22 ? "large" : chatFontSize <= 13 ? "compact" : "normal";
   root.style.setProperty("--content-font-size", `${fontSize}px`);
-  root.style.setProperty(
-    "--menu-font-size",
-    `${Math.max(10, Math.min(16, Math.round(fontSize * 0.65)))}px`,
-  );
+  root.style.setProperty("--editor-font-size", `${editorFontSize}px`);
+  root.style.setProperty("--chat-font-size", `${chatFontSize}px`);
+  root.style.setProperty("--menu-font-size", `${menuFontSize}px`);
+  root.style.setProperty("--sidebar-font-size", `${sidebarFontSize}px`);
 }
 
 export function saveAppearance(appearance: Appearance): void {

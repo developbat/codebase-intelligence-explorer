@@ -1,6 +1,9 @@
 import type { Dictionary } from "../types";
 
 export const zh: Dictionary = {
+  "Sidebar": "侧边栏",
+  "Menus": "菜单",
+  "Each area keeps its own size. Editor, chat, menus and preview scale independently.": "每个区域保留自己的字号。编辑器、聊天、菜单和预览独立缩放。",
   "Permissions & safety": "权限与安全",
   "Control what the agent may read, run and change.": "控制代理可以读取、运行和更改的内容。",
   "Command permissions are grouped as read, build, install, network, git, destructive and other.": "命令权限分为读取、构建、安装、网络、Git、破坏性和其他。",
