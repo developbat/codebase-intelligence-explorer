@@ -32197,3 +32197,312 @@ html[data-app-theme="light"] .studio-agent-profile {
   background: #ffffff;
   color: var(--text);
 }
+
+/* ── Quick open, command palette and project search ───────────── */
+.quick-open-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 11vh;
+  background: rgba(2, 6, 14, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.quick-open {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, calc(100vw - 40px));
+  max-height: 62vh;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+.quick-open-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.quick-open-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.quick-open-mode {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted-2);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.quick-open-close {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.quick-open-close:hover {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.quick-open-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 5px;
+}
+
+.quick-open-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-soft);
+  text-align: left;
+}
+
+.quick-open-row.is-active,
+.quick-open-row:hover {
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.quick-open-icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.quick-open-label {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.quick-open-detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-2);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.quick-open-hint {
+  flex: 0 1 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.quick-open-enter {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted-2);
+  opacity: 0;
+}
+
+.quick-open-row.is-active .quick-open-enter {
+  opacity: 1;
+}
+
+.quick-open-empty {
+  padding: 18px 12px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 11px;
+}
+
+.quick-open-foot {
+  display: flex;
+  gap: 14px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted-2);
+  font-size: 9px;
+}
+
+/* ── Problems panel ───────────────────────────────────────────── */
+.studio-problems-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.studio-problems-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.studio-problems-head > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.studio-problems-head strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-soft);
+  font-size: 11px;
+}
+
+.studio-problems-head span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.studio-problems-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 6px;
+}
+
+.studio-problem-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-soft);
+  text-align: left;
+  font-size: 11px;
+}
+
+.studio-problem-row:hover {
+  background: var(--panel-3);
+}
+
+.studio-problem-severity {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.studio-problem-row.is-error .studio-problem-severity {
+  color: #f87171;
+}
+
+.studio-problem-row.is-warning .studio-problem-severity {
+  color: var(--amber);
+}
+
+.studio-problem-message {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-problem-file {
+  flex: none;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
+}
+
+.studio-problem-source {
+  flex: none;
+  color: var(--muted-2);
+  font-size: 9px;
+}
+
+.studio-problems-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 22px 16px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.studio-problems-empty svg {
+  color: var(--green);
+}
+
+/* ── Inline error lens ────────────────────────────────────────── */
+.cm-error-lens {
+  margin-left: 14px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  opacity: 0.82;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.cm-error-lens.is-error {
+  color: #fca5a5;
+  background: rgba(248, 113, 113, 0.12);
+}
+
+.cm-error-lens.is-warning {
+  color: #fcd34d;
+  background: rgba(245, 184, 75, 0.12);
+}
+
+html[data-app-theme="light"] .quick-open-backdrop {
+  background: rgba(15, 23, 42, 0.28);
+}
+
+html[data-app-theme="light"] .quick-open-row.is-active,
+html[data-app-theme="light"] .quick-open-row:hover {
+  background: #eef2f7;
+}
+
+html[data-app-theme="light"] .studio-problem-row:hover {
+  background: #eef2f7;
+}

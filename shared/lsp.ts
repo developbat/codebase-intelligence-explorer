@@ -25,3 +25,11 @@ export interface LspCompletionItem {
   documentation?: string;
   insertText?: string;
 }
+
+export interface LspLocation {
+  filePath: string;
+  line: number;
+  character: number;
+  endLine: number;
+  endCharacter: number;
+}

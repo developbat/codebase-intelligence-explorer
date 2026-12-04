@@ -2,7 +2,12 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { LspCompletionItem, LspDiagnostic, LspHover } from "../../shared/lsp";
+import type {
+  LspCompletionItem,
+  LspDiagnostic,
+  LspHover,
+  LspLocation,
+} from "../../shared/lsp";
 
 interface PendingRequest {
   resolve: (value: unknown) => void;
@@ -160,6 +165,58 @@ export function lspServersStatus(): LspServerStatus[] {
   });
 }
 
+/**
+ * Convert LSP Location / LocationLink payloads to project-relative 1-based
+ * positions and drop anything outside the workspace.
+ */
+export function lspLocationsFrom(result: unknown, rootPath: string): LspLocation[] {
+  if (!result) return [];
+  const entries = Array.isArray(result) ? result : [result];
+  const locations: LspLocation[] = [];
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+    const value = entry as {
+      uri?: string;
+      range?: {
+        start?: { line?: number; character?: number };
+        end?: { line?: number; character?: number };
+      };
+      targetUri?: string;
+      targetSelectionRange?: {
+        start?: { line?: number; character?: number };
+        end?: { line?: number; character?: number };
+      };
+      targetRange?: {
+        start?: { line?: number; character?: number };
+        end?: { line?: number; character?: number };
+      };
+    };
+    const uri = value.uri ?? value.targetUri;
+    const range = value.range ?? value.targetSelectionRange ?? value.targetRange;
+    if (!uri || !range?.start) continue;
+    let filePath = "";
+    try {
+      const absolute = fileURLToPath(uri);
+      const relative = path.relative(rootPath, absolute);
+      if (!relative.startsWith("..") && !path.isAbsolute(relative)) {
+        filePath = relative.split(path.sep).join("/");
+      }
+    } catch {
+      continue;
+    }
+    if (!filePath) continue;
+    locations.push({
+      filePath,
+      line: (range.start.line ?? 0) + 1,
+      character: (range.start.character ?? 0) + 1,
+      endLine: (range.end?.line ?? range.start.line ?? 0) + 1,
+      endCharacter: (range.end?.character ?? range.start.character ?? 0) + 1,
+    });
+    if (locations.length >= 100) break;
+  }
+  return locations;
+}
+
 function uriFor(rootPath: string, filePath: string): string {
   return pathToFileURL(path.resolve(rootPath, filePath)).toString();
 }
@@ -172,6 +229,7 @@ class LspClient {
   private diagnostics = new Map<string, LspDiagnostic[]>();
   private diagnosticsWaiters = new Map<string, DiagnosticsWaiter[]>();
   private versions = new Map<string, number>();
+  private texts = new Map<string, string>();
   private closed = false;
 
   constructor(
@@ -323,6 +381,8 @@ class LspClient {
           publishDiagnostics: {},
           hover: { contentFormat: ["markdown", "plaintext"] },
           completion: { completionItem: { snippetSupport: true, documentationFormat: ["markdown", "plaintext"] } },
+          definition: {},
+          references: {},
         },
         workspace: { workspaceFolders: true },
       },
@@ -330,38 +390,48 @@ class LspClient {
     this.notify("initialized", {});
   }
 
-  async openOrUpdate(rootPath: string, filePath: string): Promise<string> {
+  async openOrUpdate(rootPath: string, filePath: string, text?: string): Promise<string> {
     const uri = uriFor(rootPath, filePath);
     const absolute = path.resolve(rootPath, filePath);
     const fs = await import("node:fs/promises");
-    const text = await fs.readFile(absolute, "utf8");
+    const nextText = text ?? (await fs.readFile(absolute, "utf8"));
+    if (this.texts.get(uri) === nextText) return uri;
+    const firstOpen = !this.versions.has(uri);
     const version = (this.versions.get(uri) ?? 0) + 1;
     this.versions.set(uri, version);
-    if (version === 1) {
+    this.texts.set(uri, nextText);
+    if (firstOpen) {
       this.notify("textDocument/didOpen", {
         textDocument: {
           uri,
           languageId: this.definition.languageId(filePath),
           version,
-          text,
+          text: nextText,
         },
       });
     } else {
       this.notify("textDocument/didChange", {
         textDocument: { uri, version },
-        contentChanges: [{ text }],
+        contentChanges: [{ text: nextText }],
       });
     }
     return uri;
   }
 
-  async diagnosticsFor(rootPath: string, filePath: string): Promise<LspDiagnostic[]> {
-    const uri = await this.openOrUpdate(rootPath, filePath);
+  async diagnosticsFor(
+    rootPath: string,
+    filePath: string,
+    text?: string,
+  ): Promise<LspDiagnostic[]> {
+    const uri = uriFor(rootPath, filePath);
+    const previous = this.texts.get(uri);
+    await this.openOrUpdate(rootPath, filePath, text);
     const cached = this.diagnostics.get(uri);
-    if (cached) {
-      // A publishDiagnostics notification may already be waiting from a previous edit.
+    if (cached && this.texts.get(uri) === previous) {
+      // The buffer has not changed since the last publish, so the cache is current.
       return cached;
     }
+    this.diagnostics.delete(uri);
     return new Promise<LspDiagnostic[]>((resolve) => {
       const timer = setTimeout(() => {
         const waiters = this.diagnosticsWaiters.get(uri) ?? [];
@@ -369,7 +439,7 @@ class LspClient {
           uri,
           waiters.filter((waiter) => waiter.timer !== timer),
         );
-        resolve([]);
+        resolve(this.diagnostics.get(uri) ?? []);
       }, DIAGNOSTICS_TIMEOUT_MS);
       const waiters = this.diagnosticsWaiters.get(uri) ?? [];
       waiters.push({ resolve, timer });
@@ -377,8 +447,14 @@ class LspClient {
     });
   }
 
-  async hover(rootPath: string, filePath: string, line: number, character: number): Promise<LspHover | null> {
-    const uri = await this.openOrUpdate(rootPath, filePath);
+  async hover(
+    rootPath: string,
+    filePath: string,
+    line: number,
+    character: number,
+    text?: string,
+  ): Promise<LspHover | null> {
+    const uri = await this.openOrUpdate(rootPath, filePath, text);
     const result = await this.request<{
       contents?: string | { kind?: string; value?: string } | (string | { language?: string; value?: string })[];
       range?: LspHover["range"];
@@ -402,8 +478,9 @@ class LspClient {
     filePath: string,
     line: number,
     character: number,
+    text?: string,
   ): Promise<LspCompletionItem[]> {
-    const uri = await this.openOrUpdate(rootPath, filePath);
+    const uri = await this.openOrUpdate(rootPath, filePath, text);
     const result = await this.request<{
       items?: {
         label?: string;
@@ -434,6 +511,41 @@ class LspClient {
           : item.documentation?.value,
       insertText: item.insertText,
     }));
+  }
+
+  private locationsFrom(result: unknown, rootPath: string): LspLocation[] {
+    return lspLocationsFrom(result, rootPath);
+  }
+
+  async goToDefinition(
+    rootPath: string,
+    filePath: string,
+    line: number,
+    character: number,
+    text?: string,
+  ): Promise<LspLocation[]> {
+    const uri = await this.openOrUpdate(rootPath, filePath, text);
+    const result = await this.request<unknown>("textDocument/definition", {
+      textDocument: { uri },
+      position: { line: Math.max(0, line - 1), character: Math.max(0, character - 1) },
+    });
+    return this.locationsFrom(result, rootPath);
+  }
+
+  async findReferences(
+    rootPath: string,
+    filePath: string,
+    line: number,
+    character: number,
+    text?: string,
+  ): Promise<LspLocation[]> {
+    const uri = await this.openOrUpdate(rootPath, filePath, text);
+    const result = await this.request<unknown>("textDocument/references", {
+      textDocument: { uri },
+      position: { line: Math.max(0, line - 1), character: Math.max(0, character - 1) },
+      context: { includeDeclaration: true },
+    });
+    return this.locationsFrom(result, rootPath);
   }
 
   async shutdown(): Promise<void> {
@@ -499,6 +611,7 @@ export function supportsLsp(filePath: string): boolean {
 export async function lspDiagnostics(
   rootPath: string,
   filePath: string,
+  content?: string,
 ): Promise<{ supported: boolean; diagnostics: LspDiagnostic[]; reason?: string }> {
   const definition = lspServerFor(filePath);
   if (!definition) {
@@ -510,7 +623,7 @@ export async function lspDiagnostics(
   }
   try {
     const client = await getLspClient(rootPath, definition);
-    const diagnostics = await client.diagnosticsFor(rootPath, filePath);
+    const diagnostics = await client.diagnosticsFor(rootPath, filePath, content);
     return { supported: true, diagnostics };
   } catch (error) {
     return {
@@ -528,12 +641,13 @@ export async function lspHover(
   filePath: string,
   line: number,
   character: number,
+  content?: string,
 ): Promise<LspHover | null> {
   const definition = lspServerFor(filePath);
   if (!definition) return null;
   try {
     const client = await getLspClient(rootPath, definition);
-    return await client.hover(rootPath, filePath, line, character);
+    return await client.hover(rootPath, filePath, line, character, content);
   } catch {
     return null;
   }
@@ -544,12 +658,47 @@ export async function lspCompletion(
   filePath: string,
   line: number,
   character: number,
+  content?: string,
 ): Promise<LspCompletionItem[]> {
   const definition = lspServerFor(filePath);
   if (!definition) return [];
   try {
     const client = await getLspClient(rootPath, definition);
-    return await client.completion(rootPath, filePath, line, character);
+    return await client.completion(rootPath, filePath, line, character, content);
+  } catch {
+    return [];
+  }
+}
+
+export async function lspDefinition(
+  rootPath: string,
+  filePath: string,
+  line: number,
+  character: number,
+  content?: string,
+): Promise<LspLocation[]> {
+  const definition = lspServerFor(filePath);
+  if (!definition) return [];
+  try {
+    const client = await getLspClient(rootPath, definition);
+    return await client.goToDefinition(rootPath, filePath, line, character, content);
+  } catch {
+    return [];
+  }
+}
+
+export async function lspReferences(
+  rootPath: string,
+  filePath: string,
+  line: number,
+  character: number,
+  content?: string,
+): Promise<LspLocation[]> {
+  const definition = lspServerFor(filePath);
+  if (!definition) return [];
+  try {
+    const client = await getLspClient(rootPath, definition);
+    return await client.findReferences(rootPath, filePath, line, character, content);
   } catch {
     return [];
   }

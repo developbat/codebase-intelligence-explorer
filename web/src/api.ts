@@ -61,7 +61,12 @@ import type {
   ProjectTaskQueue,
 } from "../../shared/tasks";
 import type { IntentAnalysis } from "../../shared/intent";
-import type { LspCompletionItem, LspDiagnostic, LspHover } from "../../shared/lsp";
+import type {
+  LspCompletionItem,
+  LspDiagnostic,
+  LspHover,
+  LspLocation,
+} from "../../shared/lsp";
 import type {
   CatalogImportResult,
   ModelCatalog,
@@ -1160,20 +1165,54 @@ export const api = {
         languages: string[];
         servers: { id: string; name: string; available: boolean; extensions: string[] }[];
       }>("/api/lsp/status"),
-    diagnostics: (projectId: string, path: string) =>
+    diagnostics: (projectId: string, path: string, content?: string) =>
       request<{ supported: boolean; diagnostics: LspDiagnostic[]; reason?: string }>(
         `/api/projects/${projectId}/lsp/diagnostics`,
-        { method: "POST", body: JSON.stringify({ path }) },
+        { method: "POST", body: JSON.stringify({ path, content }) },
       ),
-    hover: (projectId: string, path: string, line: number, character: number) =>
+    hover: (
+      projectId: string,
+      path: string,
+      line: number,
+      character: number,
+      content?: string,
+    ) =>
       request<{ hover: LspHover | null }>(`/api/projects/${projectId}/lsp/hover`, {
         method: "POST",
-        body: JSON.stringify({ path, line, character }),
+        body: JSON.stringify({ path, line, character, content }),
       }),
-    completion: (projectId: string, path: string, line: number, character: number) =>
+    completion: (
+      projectId: string,
+      path: string,
+      line: number,
+      character: number,
+      content?: string,
+    ) =>
       request<{ items: LspCompletionItem[] }>(
         `/api/projects/${projectId}/lsp/completion`,
-        { method: "POST", body: JSON.stringify({ path, line, character }) },
+        { method: "POST", body: JSON.stringify({ path, line, character, content }) },
+      ),
+    definition: (
+      projectId: string,
+      path: string,
+      line: number,
+      character: number,
+      content?: string,
+    ) =>
+      request<{ locations: LspLocation[] }>(
+        `/api/projects/${projectId}/lsp/definition`,
+        { method: "POST", body: JSON.stringify({ path, line, character, content }) },
+      ),
+    references: (
+      projectId: string,
+      path: string,
+      line: number,
+      character: number,
+      content?: string,
+    ) =>
+      request<{ locations: LspLocation[] }>(
+        `/api/projects/${projectId}/lsp/references`,
+        { method: "POST", body: JSON.stringify({ path, line, character, content }) },
       ),
   },
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
@@ -68,7 +68,7 @@ import { webIDL } from "@codemirror/legacy-modes/mode/webidl";
 import { xQuery } from "@codemirror/legacy-modes/mode/xquery";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { useAppTheme } from "../lib/appearance";
-import { EditorView, hoverTooltip } from "@codemirror/view";
+import { EditorView, hoverTooltip, keymap } from "@codemirror/view";
 import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
 import { linter, lintGutter } from "@codemirror/lint";
 import { diffLines } from "diff";
@@ -140,6 +140,7 @@ import type {
   TestDiscovery,
   TestRunResult,
 } from "../../../shared/types";
+import type { LspLocation } from "../../../shared/lsp";
 import { providerInfo, type AiAgentEvent, type AiAgentLogEntry, type AiAgentPermissionRequest, type AiAgentPlan, type AiAgentResult, type AiAgentStep, type AiReadMapEntry, type AiPermissionDecision, type AiProviderId, type AiSettingsPublic, type AiTestGenerationResult, type AiTokenUsage, type AiWorkspaceMode } from "../../../shared/ai";
 import { api } from "../api";
 import { ProjectSwitcher } from "./ProjectSwitcher";
@@ -162,7 +163,10 @@ import { modelSupportsStudio } from "../../../shared/modelCapabilities";
 import { updateStudioPrefs, useStudioPrefs } from "../lib/prefs";
 import { useOnline } from "../lib/online";
 import { compactConversationHistory } from "../lib/chatContext";
+import { lspErrorLens } from "../lib/lspLens";
 import { AGENT_PROFILES } from "../../../shared/agentProfiles";
+import { QuickOpen, type QuickOpenCommand, type QuickOpenMode } from "./QuickOpen";
+import { ProblemsPanel } from "./ProblemsPanel";
 import { AgentPermissionDialog } from "./AgentPermissionDialog";
 import { AiReviewDialog } from "./AiReviewDialog";
 import type { SettingsTab } from "./SettingsScreen";
@@ -614,13 +618,33 @@ function lspCompletionType(kind?: number): string {
   return kind ? types[kind] ?? "text" : "text";
 }
 
-function lspEditorExtensions(projectId: string, filePath: string) {
+function lspEditorExtensions(
+  projectId: string,
+  filePath: string,
+  onOpenLocation?: (location: LspLocation) => void,
+  onReferences?: (locations: LspLocation[]) => void,
+) {
   if (!isLspEditorPath(filePath)) return [];
+  const currentText = (view: EditorView) => {
+    const text = view.state.doc.toString();
+    // The API accepts 1 MB JSON bodies; larger buffers fall back to the disk copy.
+    return text.length <= 900_000 ? text : undefined;
+  };
+  const positionAt = (view: EditorView, pos: number) => {
+    const line = view.state.doc.lineAt(pos);
+    return { line: line.number, character: pos - line.from + 1 };
+  };
   const hover = hoverTooltip(
     async (view, pos) => {
       const line = view.state.doc.lineAt(pos);
       const result = await api.lsp
-        .hover(projectId, filePath, line.number, pos - line.from + 1)
+        .hover(
+          projectId,
+          filePath,
+          line.number,
+          pos - line.from + 1,
+          currentText(view),
+        )
         .catch(() => null);
       if (!result?.hover?.contents) return null;
       return {
@@ -640,7 +664,15 @@ function lspEditorExtensions(projectId: string, filePath: string) {
       async (context: CompletionContext) => {
         const line = context.state.doc.lineAt(context.pos);
         const result = await api.lsp
-          .completion(projectId, filePath, line.number, context.pos - line.from + 1)
+          .completion(
+            projectId,
+            filePath,
+            line.number,
+            context.pos - line.from + 1,
+            context.state.doc.length <= 900_000
+              ? context.state.doc.toString()
+              : undefined,
+          )
           .catch(() => null);
         if (!result?.items?.length) return null;
         const word = context.matchBefore(/[\w$]*/);
@@ -659,7 +691,9 @@ function lspEditorExtensions(projectId: string, filePath: string) {
   });
   const diagnostics = linter(
     async (view) => {
-      const result = await api.lsp.diagnostics(projectId, filePath).catch(() => null);
+      const result = await api.lsp
+        .diagnostics(projectId, filePath, currentText(view))
+        .catch(() => null);
       if (!result?.supported) return [];
       return result.diagnostics.map((item) => ({
         from: lspPosition(view, item.line, item.character),
@@ -676,7 +710,53 @@ function lspEditorExtensions(projectId: string, filePath: string) {
     },
     { delay: 800 },
   );
-  return [hover, completion, lintGutter(), diagnostics];
+  const goToDefinition = (view: EditorView) => {
+    const { line, character } = positionAt(view, view.state.selection.main.head);
+    void api.lsp
+      .definition(projectId, filePath, line, character, currentText(view))
+      .then((result) => {
+        const location = result.locations[0];
+        if (location) onOpenLocation?.(location);
+      })
+      .catch(() => undefined);
+    return true;
+  };
+  const findReferences = (view: EditorView) => {
+    const { line, character } = positionAt(view, view.state.selection.main.head);
+    void api.lsp
+      .references(projectId, filePath, line, character, currentText(view))
+      .then((result) => onReferences?.(result.locations))
+      .catch(() => undefined);
+    return true;
+  };
+  const definitionKeymap = keymap.of([
+    { key: "F12", run: goToDefinition },
+    { key: "Shift-F12", run: findReferences },
+  ]);
+  const definitionClick = EditorView.domEventHandlers({
+    mousedown(event, view) {
+      if (event.button !== 0 || !(event.metaKey || event.ctrlKey)) return false;
+      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+      if (pos === null) return false;
+      const { line, character } = positionAt(view, pos);
+      void api.lsp
+        .definition(projectId, filePath, line, character, currentText(view))
+        .then((result) => {
+          const location = result.locations[0];
+          if (location) onOpenLocation?.(location);
+        })
+        .catch(() => undefined);
+      return false;
+    },
+  });
+  return [
+    hover,
+    completion,
+    lintGutter(),
+    diagnostics,
+    definitionKeymap,
+    definitionClick,
+  ];
 }
 
 function PipelineTrace({
@@ -851,10 +931,36 @@ export function CodeStudio({
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [openTabs, setOpenTabs] = useState<string[]>([]);
   const [activeFile, setActiveFile] = useState<string | null>(null);
+  const [referenceLocations, setReferenceLocations] = useState<LspLocation[]>([]);
+  const [quickOpen, setQuickOpen] = useState<QuickOpenMode | null>(null);
+  const [quickOpenNonce, setQuickOpenNonce] = useState(0);
+  const openLocationRef = useRef<(location: LspLocation) => void>(() => {});
   const lspExtensions = useMemo(
-    () => (activeFile ? lspEditorExtensions(analysis.id, activeFile) : []),
+    () =>
+      activeFile
+        ? lspEditorExtensions(
+            analysis.id,
+            activeFile,
+            (location) => openLocationRef.current(location),
+            (locations) => {
+              setReferenceLocations(locations);
+              setQuickOpenNonce((value) => value + 1);
+              setQuickOpen("locations");
+            },
+          )
+        : [],
     [analysis.id, activeFile],
   );
+  const lspLens = useMemo(
+    () =>
+      activeFile && isLspEditorPath(activeFile)
+        ? lspErrorLens(analysis.id, activeFile)
+        : [],
+    [analysis.id, activeFile],
+  );
+  openLocationRef.current = (location) => {
+    void openFileAt(location.filePath, location.line, location.character);
+  };
   const [contents, setContents] = useState<Record<string, string>>({});
   const [savedContents, setSavedContents] = useState<Record<string, string>>({});
   const [fileLoading, setFileLoading] = useState(false);
@@ -879,7 +985,7 @@ export function CodeStudio({
   const commandHistoryIndexRef = useRef(-1);
   const jobOffsetsRef = useRef<Record<string, number>>({});
   const jobsTickRef = useRef(false);
-  const [bottomTab, setBottomTab] = useState<"terminal" | "tests" | "jobs" | "checks">("terminal");
+  const [bottomTab, setBottomTab] = useState<"terminal" | "tests" | "problems" | "jobs" | "checks">("terminal");
   const [terminalInputOpen, setTerminalInputOpen] = useState(true);
   const [testDiscovery, setTestDiscovery] = useState<TestDiscovery | null>(null);
   const [testCommand, setTestCommand] = useState("");
@@ -1084,6 +1190,7 @@ export function CodeStudio({
   const editorViewRef = useRef<EditorView | null>(null);
   const pendingOpenFileRef = useRef<string | null>(null);
   const [pendingLine, setPendingLine] = useState<number | null>(null);
+  const [pendingCharacter, setPendingCharacter] = useState<number | null>(null);
   const autoRunPromptRef = useRef<string | null>(null);
   const keepRightTabRef = useRef(false);
   const resumePollRef = useRef<number | null>(null);
@@ -1281,15 +1388,21 @@ export function CodeStudio({
       if (!view) return;
       const lineNumber = Math.min(Math.max(1, pendingLine), view.state.doc.lines);
       const line = view.state.doc.line(lineNumber);
+      const column = Math.min(
+        Math.max(1, pendingCharacter ?? 1),
+        line.length + 1,
+      );
+      const anchor = Math.min(line.to, line.from + column - 1);
       view.dispatch({
-        selection: { anchor: line.from },
-        effects: EditorView.scrollIntoView(line.from, { y: "center" }),
+        selection: { anchor },
+        effects: EditorView.scrollIntoView(anchor, { y: "center" }),
       });
       view.focus();
       setPendingLine(null);
+      setPendingCharacter(null);
     }, 140);
     return () => window.clearTimeout(timer);
-  }, [pendingLine, activeFile]);
+  }, [pendingLine, pendingCharacter, activeFile]);
 
   useEffect(() => {
     void api
@@ -1763,6 +1876,58 @@ export function CodeStudio({
     { label: t("Format check"), commands: analysis.tooling?.formatCommands ?? [] },
     { label: t("Build"), commands: analysis.tooling?.buildCommands ?? [] },
   ];
+  const studioCommands: QuickOpenCommand[] = [
+    {
+      id: "open-file",
+      label: t("Open file…"),
+      hint: "⌘P",
+      run: () => setQuickOpen("files"),
+    },
+    {
+      id: "search",
+      label: t("Search in project…"),
+      hint: "⌘⇧F",
+      run: () => setQuickOpen("search"),
+    },
+    {
+      id: "definition",
+      label: t("Go to definition"),
+      hint: "F12",
+      run: definitionAtCursor,
+    },
+    {
+      id: "references",
+      label: t("Find references"),
+      hint: "⇧F12",
+      run: referencesAtCursor,
+    },
+    {
+      id: "problems",
+      label: t("Show problems"),
+      run: () => setBottomTab("problems"),
+    },
+    {
+      id: "tests",
+      label: t("Run tests"),
+      run: () => void runTests(),
+    },
+    {
+      id: "format",
+      label: t("Format document"),
+      run: () => void formatActiveFile(),
+    },
+    {
+      id: "save",
+      label: t("Save file"),
+      hint: "⌘S",
+      run: () => void saveFile(),
+    },
+    {
+      id: "new-file",
+      label: t("New file"),
+      run: () => setNewFileOpen(true),
+    },
+  ];
   const liveStep = chatLiveSteps[chatLiveSteps.length - 1];
   const liveLog = chatLiveLogs[chatLiveLogs.length - 1];
   const liveActivity = (() => {
@@ -1947,6 +2112,76 @@ export function CodeStudio({
   }, [activeFile, contents]);
 
   useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      const mod = event.metaKey || event.ctrlKey;
+      if (!mod || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "p") {
+        event.preventDefault();
+        setQuickOpen(event.shiftKey ? "commands" : "files");
+        return;
+      }
+      if (key === "f" && event.shiftKey) {
+        event.preventDefault();
+        setQuickOpen("search");
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
+  const quickSearch = useCallback(
+    async (term: string) => {
+      const response = await api.search(analysis.id, term, 30).catch(() => null);
+      return response?.results ?? [];
+    },
+    [analysis.id],
+  );
+
+  function definitionAtCursor() {
+    const view = editorViewRef.current;
+    if (!view || !activeFile) return;
+    const pos = view.state.selection.main.head;
+    const line = view.state.doc.lineAt(pos);
+    void api.lsp
+      .definition(
+        analysis.id,
+        activeFile,
+        line.number,
+        pos - line.from + 1,
+        view.state.doc.toString(),
+      )
+      .then((result) => {
+        const location = result.locations[0];
+        if (location) {
+          void openFileAt(location.filePath, location.line, location.character);
+        }
+      })
+      .catch(() => undefined);
+  }
+
+  function referencesAtCursor() {
+    const view = editorViewRef.current;
+    if (!view || !activeFile) return;
+    const pos = view.state.selection.main.head;
+    const line = view.state.doc.lineAt(pos);
+    void api.lsp
+      .references(
+        analysis.id,
+        activeFile,
+        line.number,
+        pos - line.from + 1,
+        view.state.doc.toString(),
+      )
+      .then((result) => {
+        setReferenceLocations(result.locations);
+        setQuickOpenNonce((value) => value + 1);
+        setQuickOpen("locations");
+      })
+      .catch(() => undefined);
+  }
+
+  useEffect(() => {
     const onPointerDown = (event: MouseEvent) => {
       const details = rightMoreRef.current;
       if (details?.open && !details.contains(event.target as Node)) {
@@ -2099,9 +2334,10 @@ export function CodeStudio({
     }
   }
 
-  async function openFileAt(filePath: string, line?: number) {
+  async function openFileAt(filePath: string, line?: number, character?: number) {
     await openFile(filePath);
     if (line && line > 0) setPendingLine(line);
+    setPendingCharacter(character && character > 0 ? character : null);
   }
 
   function closeTab(filePath: string) {
@@ -5295,6 +5531,13 @@ export function CodeStudio({
                     <TestTube2 size={12} /> {t("Tests")}
                   </button>
                   <button
+                    className={bottomTab === "problems" ? "is-active" : ""}
+                    onClick={() => setBottomTab("problems")}
+                    title={t("Language server problems")}
+                  >
+                    <AlertTriangle size={12} /> {t("Problems")}
+                  </button>
+                  <button
                     className={bottomTab === "checks" ? "is-active" : ""}
                     onClick={() => setBottomTab("checks")}
                   >
@@ -5798,6 +6041,17 @@ export function CodeStudio({
                       ) : null}
                     </div>
                   </div>
+                ) : bottomTab === "problems" ? (
+                  <ProblemsPanel
+                    projectId={analysis.id}
+                    files={openTabs}
+                    activeFile={activeFile}
+                    contents={contents}
+                    refreshToken={quickOpenNonce}
+                    onOpen={(filePath, line, character) => {
+                      void openFileAt(filePath, line, character);
+                    }}
+                  />
                 ) : bottomTab === "checks" ? (
                   <div className="studio-checks-panel">
                     <div className="studio-checks-head">
@@ -7058,7 +7312,7 @@ export function CodeStudio({
                   value={activeContent}
                   height="100%"
                   theme={lightEditor ? "light" : oneDark}
-                  extensions={[languageExtension(activeFile), lspExtensions]}
+                  extensions={[languageExtension(activeFile), lspExtensions, lspLens]}
                   onCreateEditor={(view) => {
                     editorViewRef.current = view;
                   }}
@@ -7115,6 +7369,18 @@ export function CodeStudio({
       >
         <GripVertical size={12} />
       </div>
+      <QuickOpen
+        key={`quick-${quickOpen ?? "closed"}-${quickOpenNonce}`}
+        open={quickOpen}
+        files={projectFilePaths}
+        commands={studioCommands}
+        locations={referenceLocations}
+        onClose={() => setQuickOpen(null)}
+        onOpenFile={(filePath, line, character) => {
+          void openFileAt(filePath, line, character);
+        }}
+        onSearch={quickSearch}
+      />
       {newFileOpen ? (
         <div
           className="modal-backdrop"

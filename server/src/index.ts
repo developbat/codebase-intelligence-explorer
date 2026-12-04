@@ -102,8 +102,10 @@ import {
   isLspAvailable,
   lspServersStatus,
   lspCompletion,
+  lspDefinition,
   lspDiagnostics,
   lspHover,
+  lspReferences,
   shutdownLspSessions,
 } from "./lsp";
 import { scanDuplications } from "./duplication";
@@ -1561,7 +1563,13 @@ app.post("/api/projects/:id/lsp/diagnostics", async (req, res) => {
       res.status(400).json({ error: "A file path is required." });
       return;
     }
-    res.json(await lspDiagnostics(analysis.rootPath, filePath));
+    res.json(
+      await lspDiagnostics(
+        analysis.rootPath,
+        filePath,
+        typeof req.body?.content === "string" ? req.body.content : undefined,
+      ),
+    );
   } catch (error) {
     handleError(res, error, 400);
   }
@@ -1581,6 +1589,7 @@ app.post("/api/projects/:id/lsp/hover", async (req, res) => {
         filePath,
         Number(req.body?.line) || 1,
         Number(req.body?.character) || 1,
+        typeof req.body?.content === "string" ? req.body.content : undefined,
       ),
     });
   } catch (error) {
@@ -1602,6 +1611,51 @@ app.post("/api/projects/:id/lsp/completion", async (req, res) => {
         filePath,
         Number(req.body?.line) || 1,
         Number(req.body?.character) || 1,
+        typeof req.body?.content === "string" ? req.body.content : undefined,
+      ),
+    });
+  } catch (error) {
+    handleError(res, error, 400);
+  }
+});
+
+app.post("/api/projects/:id/lsp/definition", async (req, res) => {
+  try {
+    const analysis = await loadAnalysis(req.params.id);
+    const filePath = typeof req.body?.path === "string" ? req.body.path : "";
+    if (!filePath) {
+      res.status(400).json({ error: "A file path is required." });
+      return;
+    }
+    res.json({
+      locations: await lspDefinition(
+        analysis.rootPath,
+        filePath,
+        Number(req.body?.line) || 1,
+        Number(req.body?.character) || 1,
+        typeof req.body?.content === "string" ? req.body.content : undefined,
+      ),
+    });
+  } catch (error) {
+    handleError(res, error, 400);
+  }
+});
+
+app.post("/api/projects/:id/lsp/references", async (req, res) => {
+  try {
+    const analysis = await loadAnalysis(req.params.id);
+    const filePath = typeof req.body?.path === "string" ? req.body.path : "";
+    if (!filePath) {
+      res.status(400).json({ error: "A file path is required." });
+      return;
+    }
+    res.json({
+      locations: await lspReferences(
+        analysis.rootPath,
+        filePath,
+        Number(req.body?.line) || 1,
+        Number(req.body?.character) || 1,
+        typeof req.body?.content === "string" ? req.body.content : undefined,
       ),
     });
   } catch (error) {
