@@ -32506,3 +32506,497 @@ html[data-app-theme="light"] .quick-open-row:hover {
 html[data-app-theme="light"] .studio-problem-row:hover {
   background: #eef2f7;
 }
+
+/* ── Settings guide ───────────────────────────────────────────── */
+.guide-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.guide-search {
+  position: sticky;
+  top: -16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: #0d1622;
+  color: #7f9bbd;
+}
+
+.guide-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #d6e8ff;
+  font-size: 11px;
+}
+
+.guide-search input::placeholder {
+  color: #617c9c;
+}
+
+.guide-search button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #7f9bbd;
+}
+
+.guide-search button:hover {
+  background: rgba(148, 163, 184, 0.12);
+  color: #d6e8ff;
+}
+
+.guide-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #7f9bbd;
+  font-size: 9px;
+}
+
+.guide-toolbar > div {
+  display: flex;
+  gap: 6px;
+}
+
+.guide-toolbar .ghost-button {
+  font-size: 9px;
+  padding: 3px 7px;
+}
+
+.guide-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.guide-section {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(148, 163, 184, 0.025);
+}
+
+.guide-section.is-open {
+  border-color: rgba(110, 168, 254, 0.24);
+  background: rgba(110, 168, 254, 0.035);
+}
+
+.guide-section-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: #d6e8ff;
+  text-align: left;
+}
+
+.guide-section-head:hover {
+  background: rgba(148, 163, 184, 0.05);
+}
+
+.guide-chevron {
+  flex: none;
+  margin-top: 2px;
+  color: #7f9bbd;
+  transition: transform 0.15s ease;
+}
+
+.guide-section.is-open .guide-chevron {
+  transform: rotate(180deg);
+}
+
+.guide-section-head > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.guide-section-head strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.guide-section-head small {
+  color: #7f9bbd;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.guide-section-body {
+  padding: 0 12px 12px 34px;
+}
+
+.guide-section-body ul {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-section-body li {
+  position: relative;
+  padding-left: 12px;
+  color: #a9c1da;
+  font-size: 9.5px;
+  line-height: 1.55;
+}
+
+.guide-section-body li::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #4f8fd6;
+}
+
+.guide-section-body mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: rgba(76, 201, 255, 0.25);
+  color: #eaf4ff;
+}
+
+.guide-subhead {
+  display: block;
+  margin: 10px 0 6px;
+  color: #7f9bbd;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.guide-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.guide-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a9c1da;
+  font-size: 9.5px;
+}
+
+.guide-keys {
+  display: inline-flex;
+  gap: 3px;
+  min-width: 96px;
+}
+
+.guide-keys kbd {
+  min-width: 18px;
+  padding: 2px 5px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #111c29;
+  color: #d6e8ff;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  text-align: center;
+}
+
+.guide-servers {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.14);
+}
+
+.guide-servers-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.guide-servers-head small {
+  color: #617c9c;
+  font-size: 8.5px;
+}
+
+.guide-server-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.guide-server {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 7px;
+  border: 1px solid rgba(148, 163, 184, 0.1);
+  border-radius: 6px;
+  background: rgba(7, 12, 19, 0.35);
+}
+
+.guide-server.is-ready {
+  border-color: rgba(52, 211, 153, 0.22);
+  background: rgba(52, 211, 153, 0.04);
+}
+
+.guide-server-status {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 50%;
+  color: #6ee7b7;
+  font-size: 8px;
+}
+
+.guide-server.is-ready .guide-server-status {
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.guide-server-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.guide-server-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.guide-server-title strong {
+  color: #c9dcf2;
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.guide-server-title span {
+  color: #617c9c;
+  font-size: 8px;
+}
+
+.guide-server.is-ready .guide-server-title span {
+  color: #6ee7b7;
+}
+
+.guide-server-extensions {
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #617c9c;
+  font-family: var(--mono);
+  font-size: 8px;
+}
+
+.guide-server-install {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.guide-server-install code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #101a26;
+  color: #9fc6f0;
+  font-family: var(--mono);
+  font-size: 8px;
+}
+
+.guide-server-install button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 4px;
+  background: transparent;
+  color: #7f9bbd;
+}
+
+.guide-server-install button:hover {
+  color: #d6e8ff;
+}
+
+.guide-server-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  color: #6ea8fe;
+  font-size: 8.5px;
+  text-decoration: none;
+}
+
+.guide-server-loading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  color: #7f9bbd;
+  font-size: 9px;
+}
+
+.guide-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 34px 16px;
+  color: #7f9bbd;
+  font-size: 10px;
+  text-align: center;
+}
+
+html[data-app-theme="light"] .guide-search {
+  border-color: var(--line);
+  background: #ffffff;
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .guide-search input {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .guide-search input::placeholder {
+  color: var(--muted-2);
+}
+
+html[data-app-theme="light"] .guide-search button {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .guide-search button:hover {
+  background: #eef2f7;
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .guide-toolbar,
+html[data-app-theme="light"] .guide-section-head small,
+html[data-app-theme="light"] .guide-subhead,
+html[data-app-theme="light"] .guide-server-title span,
+html[data-app-theme="light"] .guide-server-extensions,
+html[data-app-theme="light"] .guide-server-loading,
+html[data-app-theme="light"] .guide-empty {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .guide-section {
+  border-color: var(--line);
+  background: #ffffff;
+}
+
+html[data-app-theme="light"] .guide-section.is-open {
+  border-color: rgba(59, 130, 246, 0.24);
+  background: #f7fafd;
+}
+
+html[data-app-theme="light"] .guide-section-head {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .guide-section-head:hover {
+  background: #f1f5fa;
+}
+
+html[data-app-theme="light"] .guide-chevron {
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .guide-section-body li {
+  color: var(--text-soft);
+}
+
+html[data-app-theme="light"] .guide-section-body li::before {
+  background: #3b82f6;
+}
+
+html[data-app-theme="light"] .guide-section-body mark {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+html[data-app-theme="light"] .guide-keys kbd {
+  border-color: #cfd9e4;
+  background: #f1f5fa;
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .guide-server {
+  border-color: var(--line);
+  background: #ffffff;
+}
+
+html[data-app-theme="light"] .guide-server.is-ready {
+  border-color: rgba(21, 128, 61, 0.25);
+  background: #f2fbf6;
+}
+
+html[data-app-theme="light"] .guide-server-status {
+  border-color: #cfd9e4;
+  color: #15803d;
+}
+
+html[data-app-theme="light"] .guide-server-title strong {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .guide-server.is-ready .guide-server-title span {
+  color: #15803d;
+}
+
+html[data-app-theme="light"] .guide-server-install code {
+  background: #f1f5fa;
+  color: #1d4ed8;
+}
+
+html[data-app-theme="light"] .guide-server-install button {
+  border-color: #cfd9e4;
+  color: var(--muted);
+}
+
+html[data-app-theme="light"] .guide-server-install button:hover {
+  color: var(--text);
+}
+
+html[data-app-theme="light"] .guide-server-link {
+  color: #2563eb;
+}
+
+html[data-app-theme="light"] .guide-shortcut {
+  color: var(--text-soft);
+}

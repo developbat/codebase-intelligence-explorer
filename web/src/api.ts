@@ -1163,7 +1163,21 @@ export const api = {
       request<{
         available: boolean;
         languages: string[];
-        servers: { id: string; name: string; available: boolean; extensions: string[] }[];
+        servers: {
+          id: string;
+          name: string;
+          available: boolean;
+          extensions: string[];
+          install?: {
+            npm?: string;
+            brew?: string;
+            winget?: string;
+            choco?: string;
+            gem?: string;
+            dotnet?: string;
+            url?: string;
+          };
+        }[];
       }>("/api/lsp/status"),
     diagnostics: (projectId: string, path: string, content?: string) =>
       request<{ supported: boolean; diagnostics: LspDiagnostic[]; reason?: string }>(

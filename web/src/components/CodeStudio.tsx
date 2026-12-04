@@ -140,7 +140,7 @@ import type {
   TestDiscovery,
   TestRunResult,
 } from "../../../shared/types";
-import type { LspLocation } from "../../../shared/lsp";
+import { isLspFile, type LspLocation } from "../../../shared/lsp";
 import { providerInfo, type AiAgentEvent, type AiAgentLogEntry, type AiAgentPermissionRequest, type AiAgentPlan, type AiAgentResult, type AiAgentStep, type AiReadMapEntry, type AiPermissionDecision, type AiProviderId, type AiSettingsPublic, type AiTestGenerationResult, type AiTokenUsage, type AiWorkspaceMode } from "../../../shared/ai";
 import { api } from "../api";
 import { ProjectSwitcher } from "./ProjectSwitcher";
@@ -589,7 +589,7 @@ function CollapsibleAnswer({
 }
 
 function isLspEditorPath(filePath: string): boolean {
-  return /\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts|py|pyi|go|rs|php)$/i.test(filePath);
+  return isLspFile(filePath);
 }
 
 function lspPosition(view: EditorView, lineNumber: number, character: number): number {

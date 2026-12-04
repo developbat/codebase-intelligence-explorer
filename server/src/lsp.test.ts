@@ -43,7 +43,15 @@ test("file extensions map to the right language server", () => {
   assert.equal(lspServerFor("src/main.go")?.id, "gopls");
   assert.equal(lspServerFor("src/lib.rs")?.id, "rust-analyzer");
   assert.equal(lspServerFor("src/index.php")?.id, "intelephense");
-  assert.equal(supportsLsp("README.md"), false);
+  assert.equal(lspServerFor("src/main.cpp")?.id, "clangd");
+  assert.equal(lspServerFor("lib/task.rb")?.id, "ruby-lsp");
+  assert.equal(lspServerFor("src/App.tsx")?.id, "typescript");
+  assert.equal(lspServerFor("web/index.html")?.id, "html-language-server");
+  assert.equal(lspServerFor("data/config.yaml")?.id, "yaml-language-server");
+  assert.equal(supportsLsp("README.md"), true);
   const ids = lspServersStatus().map((server) => server.id);
-  assert.deepEqual(ids, ["typescript", "pyright", "rust-analyzer", "gopls", "intelephense"]);
+  assert.ok(ids.length >= 19);
+  for (const id of ["typescript", "pyright", "rust-analyzer", "gopls", "intelephense", "clangd"]) {
+    assert.ok(ids.includes(id), id);
+  }
 });

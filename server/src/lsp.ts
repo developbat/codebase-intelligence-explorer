@@ -29,6 +29,16 @@ interface JsonRpcMessage {
   error?: { code: number; message: string };
 }
 
+export interface LspInstallHint {
+  npm?: string;
+  brew?: string;
+  winget?: string;
+  choco?: string;
+  gem?: string;
+  dotnet?: string;
+  url?: string;
+}
+
 interface LspServerDefinition {
   id: string;
   name: string;
@@ -36,6 +46,7 @@ interface LspServerDefinition {
   args: string[];
   extensions: string[];
   languageId: (filePath: string) => string;
+  install?: LspInstallHint;
 }
 
 export interface LspServerStatus {
@@ -43,6 +54,7 @@ export interface LspServerStatus {
   name: string;
   available: boolean;
   extensions: string[];
+  install?: LspInstallHint;
 }
 
 const SERVERS: LspServerDefinition[] = [
@@ -52,6 +64,7 @@ const SERVERS: LspServerDefinition[] = [
     command: "typescript-language-server",
     args: ["--stdio"],
     extensions: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"],
+    install: { npm: "typescript-language-server" },
     languageId: (filePath) => {
       const extension = path.extname(filePath).toLowerCase();
       if (extension === ".tsx") return "typescriptreact";
@@ -66,6 +79,7 @@ const SERVERS: LspServerDefinition[] = [
     command: "pyright-langserver",
     args: ["--stdio"],
     extensions: [".py", ".pyi"],
+    install: { npm: "pyright" },
     languageId: () => "python",
   },
   {
@@ -74,6 +88,7 @@ const SERVERS: LspServerDefinition[] = [
     command: "rust-analyzer",
     args: [],
     extensions: [".rs"],
+    install: { url: "https://rustup.rs" },
     languageId: () => "rust",
   },
   {
@@ -82,6 +97,7 @@ const SERVERS: LspServerDefinition[] = [
     command: "gopls",
     args: ["serve"],
     extensions: [".go"],
+    install: { url: "https://pkg.go.dev/golang.org/x/tools/gopls" },
     languageId: () => "go",
   },
   {
@@ -90,7 +106,139 @@ const SERVERS: LspServerDefinition[] = [
     command: "intelephense",
     args: ["--stdio"],
     extensions: [".php"],
+    install: { npm: "intelephense" },
     languageId: () => "php",
+  },
+  {
+    id: "clangd",
+    name: "clangd",
+    command: "clangd",
+    args: [],
+    extensions: [".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hh", ".hxx"],
+    install: { brew: "llvm", winget: "LLVM.LLVM", choco: "llvm" },
+    languageId: (filePath) => (path.extname(filePath).toLowerCase() === ".c" || path.extname(filePath).toLowerCase() === ".h" ? "c" : "cpp"),
+  },
+  {
+    id: "ruby-lsp",
+    name: "Ruby LSP",
+    command: "ruby-lsp",
+    args: [],
+    extensions: [".rb", ".rake", ".gemspec"],
+    install: { gem: "ruby-lsp" },
+    languageId: () => "ruby",
+  },
+  {
+    id: "csharp-ls",
+    name: "C# Language Server",
+    command: "csharp-ls",
+    args: [],
+    extensions: [".cs", ".csx"],
+    install: { dotnet: "csharp-ls" },
+    languageId: () => "csharp",
+  },
+  {
+    id: "lua-language-server",
+    name: "Lua Language Server",
+    command: "lua-language-server",
+    args: [],
+    extensions: [".lua"],
+    install: { brew: "lua-language-server", choco: "lua-language-server" },
+    languageId: () => "lua",
+  },
+  {
+    id: "bash-language-server",
+    name: "Bash Language Server",
+    command: "bash-language-server",
+    args: ["start"],
+    extensions: [".sh", ".bash", ".zsh"],
+    install: { npm: "bash-language-server" },
+    languageId: () => "shellscript",
+  },
+  {
+    id: "yaml-language-server",
+    name: "YAML Language Server",
+    command: "yaml-language-server",
+    args: ["--stdio"],
+    extensions: [".yaml", ".yml"],
+    install: { npm: "yaml-language-server" },
+    languageId: () => "yaml",
+  },
+  {
+    id: "json-language-server",
+    name: "JSON Language Server",
+    command: "vscode-json-language-server",
+    args: ["--stdio"],
+    extensions: [".json", ".jsonc"],
+    install: { npm: "vscode-langservers-extracted" },
+    languageId: () => "json",
+  },
+  {
+    id: "html-language-server",
+    name: "HTML Language Server",
+    command: "vscode-html-language-server",
+    args: ["--stdio"],
+    extensions: [".html", ".htm"],
+    install: { npm: "vscode-langservers-extracted" },
+    languageId: () => "html",
+  },
+  {
+    id: "css-language-server",
+    name: "CSS Language Server",
+    command: "vscode-css-language-server",
+    args: ["--stdio"],
+    extensions: [".css", ".scss", ".less"],
+    install: { npm: "vscode-langservers-extracted" },
+    languageId: (filePath) => {
+      const extension = path.extname(filePath).toLowerCase();
+      if (extension === ".scss") return "scss";
+      if (extension === ".less") return "less";
+      return "css";
+    },
+  },
+  {
+    id: "kotlin-language-server",
+    name: "Kotlin Language Server",
+    command: "kotlin-language-server",
+    args: [],
+    extensions: [".kt", ".kts"],
+    install: { brew: "kotlin-language-server", url: "https://github.com/fwcd/kotlin-language-server" },
+    languageId: () => "kotlin",
+  },
+  {
+    id: "sourcekit-lsp",
+    name: "SourceKit-LSP",
+    command: "sourcekit-lsp",
+    args: [],
+    extensions: [".swift"],
+    install: { url: "https://swift.org" },
+    languageId: () => "swift",
+  },
+  {
+    id: "jdtls",
+    name: "Eclipse JDT Language Server",
+    command: "jdtls",
+    args: [],
+    extensions: [".java"],
+    install: { brew: "jdtls", url: "https://github.com/eclipse-jdtls/eclipse.jdt.ls" },
+    languageId: () => "java",
+  },
+  {
+    id: "dart",
+    name: "Dart Analysis Server",
+    command: "dart",
+    args: ["language-server"],
+    extensions: [".dart"],
+    install: { url: "https://dart.dev/get-dart" },
+    languageId: () => "dart",
+  },
+  {
+    id: "marksman",
+    name: "Marksman",
+    command: "marksman",
+    args: ["server"],
+    extensions: [".md", ".markdown"],
+    install: { brew: "marksman", winget: "artempyanykh.marksman" },
+    languageId: () => "markdown",
   },
 ];
 
@@ -102,25 +250,67 @@ export function lspServerFor(filePath: string): LspServerDefinition | null {
   return SERVERS.find((server) => server.extensions.includes(extension)) ?? null;
 }
 
+/**
+ * npm and gem shims are `.cmd`/`.bat` files on Windows. Prefer the executable
+ * shim before the extensionless POSIX script so spawn never opens a text file.
+ */
+export function lspBinaryCandidates(
+  command: string,
+  platform: NodeJS.Platform = process.platform,
+): string[] {
+  if (platform !== "win32") return [command];
+  return [`${command}.cmd`, `${command}.exe`, `${command}.bat`, command];
+}
+
+function firstExistingBinary(directory: string, command: string): string | undefined {
+  for (const name of lspBinaryCandidates(command)) {
+    const candidate = path.join(directory, name);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+function resolveOnPath(command: string): string | undefined {
+  if (command.includes(path.sep)) return fs.existsSync(command) ? command : undefined;
+  for (const directory of (process.env.PATH ?? "").split(path.delimiter)) {
+    if (!directory) continue;
+    const resolved = firstExistingBinary(directory, command);
+    if (resolved) return resolved;
+  }
+  return undefined;
+}
+
 function commandExists(command: string): boolean {
-  if (command.includes(path.sep)) return fs.existsSync(command);
-  return (process.env.PATH ?? "")
-    .split(path.delimiter)
-    .some((directory) =>
-      [command, `${command}.cmd`, `${command}.exe`].some((name) =>
-        fs.existsSync(path.join(directory, name)),
-      ),
-    );
+  return resolveOnPath(command) !== undefined;
 }
 
 function appLocalBinary(command: string): string | undefined {
-  const candidate = path.resolve(process.cwd(), "node_modules", ".bin", command);
-  return fs.existsSync(candidate) ? candidate : undefined;
+  return firstExistingBinary(path.resolve(process.cwd(), "node_modules", ".bin"), command);
 }
 
 function projectLocalBinary(rootPath: string, command: string): string | undefined {
-  const candidate = path.resolve(rootPath, "node_modules", ".bin", command);
-  return fs.existsSync(candidate) ? candidate : undefined;
+  return firstExistingBinary(path.resolve(rootPath, "node_modules", ".bin"), command);
+}
+
+/**
+ * `cmd`/`bat` shims cannot be spawned directly on Windows. Run them through
+ * ComSpec and quote every segment that contains shell metacharacters.
+ */
+export function windowsShellSpawn(
+  command: string,
+  args: string[],
+  platform: NodeJS.Platform = process.platform,
+  comspec = process.env.ComSpec,
+): { command: string; args: string[] } {
+  if (platform !== "win32" || !/\.(?:cmd|bat)$/i.test(command)) {
+    return { command, args };
+  }
+  const quote = (value: string) =>
+    /[\s"&|<>^]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  return {
+    command: comspec || "cmd.exe",
+    args: ["/d", "/s", "/c", [command, ...args].map(quote).join(" ")],
+  };
 }
 
 function resolveServerCommand(
@@ -143,7 +333,10 @@ function resolveServerCommand(
       appLocalBinary(definition.command);
     if (local) return { command: local, args: definition.args };
   }
-  return { command: definition.command, args: definition.args };
+  return {
+    command: resolveOnPath(definition.command) ?? definition.command,
+    args: definition.args,
+  };
 }
 
 export function isLspAvailable(): boolean {
@@ -161,6 +354,7 @@ export function lspServersStatus(): LspServerStatus[] {
           ? fs.existsSync(resolved.args[0] ?? "")
           : commandExists(resolved.command),
       extensions: server.extensions,
+      install: server.install,
     };
   });
 }
@@ -237,10 +431,12 @@ class LspClient {
     private readonly definition: LspServerDefinition,
   ) {
     const resolved = resolveServerCommand(definition, rootPath);
-    this.process = spawn(resolved.command, resolved.args, {
+    const launch = windowsShellSpawn(resolved.command, resolved.args);
+    this.process = spawn(launch.command, launch.args, {
       cwd: rootPath,
       stdio: ["pipe", "pipe", "pipe"],
       env: { ...process.env, TSS_LOG: "-level off" },
+      windowsHide: true,
     });
     this.process.stdout.on("data", (chunk: Buffer) => this.onData(chunk));
     this.process.stderr.on("data", () => {

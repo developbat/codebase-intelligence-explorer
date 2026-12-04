@@ -33,6 +33,12 @@ jobs:
 
       - run: npm ci
 
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
       # macOS: package:mac:signed signs with Developer ID and notarizes when
       # APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD (or the APPLE_API_KEY trio) are
       # present; otherwise it produces an unsigned build. Windows: unsigned NSIS

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   BarChart3,
+  BookOpen,
   Bot,
   CheckCircle2,
   Code2,
@@ -39,9 +40,11 @@ import { MobileDevicesPanel } from "./MobileDevicesPanel";
 import { ToolchainsPanel } from "./ToolchainsPanel";
 import { ToolsPanel } from "./ToolsPanel";
 import { AppearancePanel } from "./AppearancePanel";
+import { GuidePanel } from "./GuidePanel";
 
 export type SettingsTab =
   | "general"
+  | "guide"
   | "permissions"
   | "models"
   | "model-picker"
@@ -89,6 +92,7 @@ interface SettingsScreenProps {
 
 const TABS: { id: SettingsTab; label: string; icon: typeof Settings2 }[] = [
   { id: "general", label: "General", icon: Globe2 },
+  { id: "guide", label: "Guide", icon: BookOpen },
   { id: "permissions", label: "Permissions", icon: ShieldCheck },
   { id: "models", label: "Model providers", icon: Cpu },
   { id: "model-picker", label: "Model selection", icon: Sparkles },
@@ -673,6 +677,8 @@ export function SettingsScreen({
                 ) : null}
               </div>
             ) : null}
+
+            {tab === "guide" ? <GuidePanel /> : null}
 
             {tab === "permissions" ? (
               <div className="settings-stack">
