@@ -33612,3 +33612,16 @@ html[data-app-panel-font="custom"]
   :is(pre, .data-grid, .data-table) {
   font-size: calc(var(--panel-font-size) * 0.88) !important;
 }
+
+/* Code Studio chrome follows the panel text size */
+html[data-app-panel-font="custom"]
+  :is(
+    .studio-workflow-actions button,
+    .studio-footer-tabs button,
+    .studio-right-tabs > button,
+    .studio-right-tab > button,
+    .studio-right-more summary,
+    .studio-right-more-menu button
+  ) {
+  font-size: calc(var(--panel-font-size) * 0.88) !important;
+}
