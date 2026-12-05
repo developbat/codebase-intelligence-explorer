@@ -3145,7 +3145,22 @@ export function collapseToBuildSession(
         .join("\n"),
     ),
     intent && isUiIntent(goal, intent)
-      ? "After implementing, run browser_check on the real entry page. Prefer one end-to-end check, but every checklist item must have its own concrete assertion: the spawned object's resolved cell is walkable/reachable and collectible, the removed selector is absent (querySelector null or expectCount 0, not hidden), and repeated starts yield a different level. Do not run redundant checks."
+      ? (() => {
+          const checks = [
+            evidence.includes("spawn-placement")
+              ? "the spawned object's resolved cell is walkable/reachable and collectible"
+              : "",
+            evidence.includes("removal")
+              ? "the removed selector is absent (querySelector null or expectCount 0, not hidden)"
+              : "",
+            evidence.includes("random-start")
+              ? "repeated starts yield a different level"
+              : "",
+          ].filter(Boolean);
+          return `After implementing, run browser_check on the real entry page. Prefer one end-to-end check, but every checklist item must have its own concrete assertion${
+            checks.length > 0 ? `: ${checks.join(", ")}` : " on the real page"
+          }. Do not run redundant checks.`;
+        })()
       : "After implementing, run the project's test or verification command (for example unittest/pytest/npm test) and make it pass. This is a non-UI task; do not call browser_check.",
     verification ? `Verification command: ${verification}` : "",
   ]

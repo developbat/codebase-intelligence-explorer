@@ -20,7 +20,7 @@
 <p align="center">
   <a href="https://github.com/developbat/codebase-intelligence-explorer/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/developbat/codebase-intelligence-explorer/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="https://github.com/developbat/codebase-intelligence-explorer/releases"><img alt="Release" src="https://img.shields.io/github/v/release/developbat/codebase-intelligence-explorer?include_prereleases&label=release" /></a>
-  <img alt="Tests" src="https://img.shields.io/badge/tests-553%20passing-2ea043" />
+  <img alt="Tests" src="https://img.shields.io/badge/tests-555%20passing-2ea043" />
   <img alt="Languages" src="https://img.shields.io/badge/syntax-100%2B%20languages-6ea8fe" />
   <img alt="LSP" src="https://img.shields.io/badge/LSP-19%20servers-8b5cf6" />
   <img alt="Platforms" src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-ready-0ea5e9" />
@@ -261,7 +261,7 @@ scripts/         packaging, signing, verification and builds
 
 ## Quality
 
-- **553 automated tests** across the agent loop, analysis, tools, LSP, Git, storage, portal and UI contracts.
+- **555 automated tests** across the agent loop, analysis, tools, LSP, Git, storage, portal and UI contracts.
 - **Typecheck + build** on every change.
 - **CI on Linux, macOS and Windows.**
 - Signed macOS builds and Windows installers published from CI.

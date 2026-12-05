@@ -1348,6 +1348,8 @@ test("small builds collapse plan tasks into one build session with a checklist",
   assert.equal(collapsed.tasks[0].checklist?.length, 3);
   assert.match(collapsed.tasks[0].detail, /Movement/);
   assert.match(collapsed.tasks[0].detail, /ONE build session/);
+  assert.doesNotMatch(collapsed.tasks[0].detail, /spawned object/);
+  assert.doesNotMatch(collapsed.tasks[0].detail, /removed selector/);
   assert.equal(collapsed.planMeta?.requirements.length, 2);
 
   const tooLarge = {

@@ -14,7 +14,11 @@ import { behaviorActions, behaviorRelations } from "../../../shared/spec";
 import { runBrowserCheck } from "../browserCheck";
 import { dataRefName } from "./specBinder";
 import { runOracle } from "../oracles";
-import { PROBE_ADAPTER_EXPRESSION, validateOracleInput } from "../oracles/probes";
+import {
+  PROBE_ADAPTER_EXPRESSION,
+  oracleProbeContract,
+  validateOracleInput,
+} from "../oracles/probes";
 
 const SCHEMA_VERSION = 1;
 
@@ -485,7 +489,7 @@ export function compileSpec(
     });
   }
   steps.push(...actionSteps(binding, behavior));
-  if (behavior.oracle) {
+  if (behavior.oracle && binding.probe) {
     probeIndex = steps.length;
     steps.push({ action: "eval", value: probeScript(binding, behavior) });
   }
@@ -693,7 +697,11 @@ async function runSpecCheck(
     }
     return { scenario, status: "fail", layer: "L3", blame: "app", evidence, fingerprint: scenario.hash };
   }
-  if (behavior.oracle) {
+  if (
+    behavior.oracle &&
+    (scenario.probeIndex !== undefined ||
+      Boolean(oracleProbeContract(behavior.oracle.name)))
+  ) {
     if (scenario.probeIndex === undefined) {
       return {
         scenario,

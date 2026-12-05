@@ -71,6 +71,22 @@ async function withPage<T>(
   }
 }
 
+test("an unknown oracle without a probe does not inject the Minesweeper adapter", () => {
+  const value = spec({
+    behaviors: [
+      {
+        ...spec().behaviors[0],
+        oracle: { name: "TypecheckBuildPasses" },
+      },
+    ],
+  });
+  const scenario = compileSpec(value, binding(), "b1");
+  assert.equal(scenario.probeIndex, undefined);
+  assert.ok(
+    !scenario.steps.some((step) => /mineCells|__cieProbe/.test(String(step.value))),
+  );
+});
+
 test("compileSpec produces deterministic layered steps and hashes", () => {
   const first = compileSpec(spec(), binding(), "b1");
   const second = compileSpec(spec(), binding(), "b1");

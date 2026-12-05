@@ -175,7 +175,7 @@ export function specOracle(spec: Spec | undefined): { name: string; id: string }
 
 export function oracleProbeExpression(spec: Spec | undefined): string | null {
   const oracle = specOracle(spec);
-  if (!oracle) return null;
+  if (!oracle || !oracleProbeContract(oracle.name)) return null;
   return PROBE_ADAPTER_EXPRESSION;
 }
 

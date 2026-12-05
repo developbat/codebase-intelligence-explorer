@@ -41,6 +41,12 @@ test("the probe instruction is restated even when the binding is auto-bound", ()
   assert.match(oracleProbeExpression(spec()) ?? "", /typeof probe === "function"/);
 });
 
+test("a non-probe oracle does not inject the Minesweeper adapter", () => {
+  const value = spec();
+  value.behaviors[0].oracle = { name: "TypecheckBuildPasses" };
+  assert.equal(oracleProbeExpression(value), null);
+});
+
 test("the probe shape validator names the wrong field", () => {
   assert.match(
     validateOracleInput("minesweeper.hasOpenedMine", {

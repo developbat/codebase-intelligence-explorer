@@ -246,14 +246,12 @@ function fallbackPayload(
   excerpts: { title: string; url: string; text: string; snippet?: string }[],
 ): BriefPayload {
   const facts = cardFacts(card);
-  const snippets = excerpts
-    .map((excerpt) => excerpt.snippet)
-    .filter((item): item is string => Boolean(item && item.trim()))
-    .slice(0, 6);
   return {
     summary: card?.summary ?? "",
     invariants: facts.invariants,
-    norms: snippets,
+    // Raw search snippets are research references, not product requirements.
+    // Turning them into norms made coverage demand unrelated UI articles.
+    norms: [],
     components: facts.components,
     dataModel: [],
     ux: facts.ux,
