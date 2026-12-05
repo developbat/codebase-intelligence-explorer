@@ -5267,6 +5267,7 @@ export async function runAgentTask(
   let consecutiveFailures = 0;
   let protocolRetries = 0;
   let protocolFailures = 0;
+  let proseProtocolRetries = 0;
   let emptyResponseCount = 0;
   const startingUsage = options.startingUsage ?? { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
   const tokenTotal: AiTokenUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
@@ -5847,6 +5848,17 @@ export async function runAgentTask(
         stoppedReason = "finished";
         break;
       }
+      if (proseProtocolRetries < 1) {
+        proseProtocolRetries += 1;
+        const correction =
+          "Return exactly one complete JSON object using action and args. Do not explain your next move, do not write a plan, and do not wrap the JSON in prose or Markdown.";
+        log("warn", "Protocol repair", "prose reply; retrying with JSON-only instruction");
+        transcript.push({
+          role: "user",
+          content: `Observation (step ${index}) [protocol]: ${correction}`,
+        });
+        continue;
+      }
       const observation = `Invalid response. Reply with one JSON object using action and args. Your reply started with: ${reply.replace(/\s+/g, " ").slice(0, 180)}`;
       recordStep({
         index,
@@ -5861,6 +5873,7 @@ export async function runAgentTask(
       continue;
     }
     protocolRetries = 0;
+    proseProtocolRetries = 0;
     const parsedActions = Array.isArray(parsed.__actions)
       ? (parsed.__actions as ParsedToolAction[])
       : [];
