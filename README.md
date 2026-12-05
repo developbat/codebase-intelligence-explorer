@@ -14,7 +14,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-you-can-do">Features</a> ·
   <a href="#how-the-factory-works">How it works</a> ·
-  <a href="docs/web/">Website</a>
+  <a href="https://ai-budy.com">Website</a>
 </p>
 
 <p align="center">
@@ -273,9 +273,8 @@ scripts/         packaging, signing, verification and builds
 
 - Website: [ai-budy.com](https://ai-budy.com)
 - Releases: [github.com/developbat/codebase-intelligence-explorer/releases](https://github.com/developbat/codebase-intelligence-explorer/releases)
-- Website source: [docs/web](docs/web)
+- Website: [ai-budy.com](https://ai-budy.com)
 - In-app guide: **Settings → Guide**
-- Factory animation: [docs/web/factory.html](docs/web/factory.html)
 
 ---
 

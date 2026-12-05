@@ -18,7 +18,7 @@ vendor/node/
 .cache/
 .codebase-cache/
 
-# Local-only architecture notes, source icon, and design assets
+# Local-only architecture notes, source icon, design assets and website
 docs/
 
 # Environment and secrets
