@@ -1,15 +1,15 @@
 {
-  "name": "B.A.D IDE",
-  "short_name": "B.A.D IDE",
-  "description": "Static code intelligence, knowledge graph, Git change review, and optional AI analysis.",
+  "name": "AI Budy",
+  "short_name": "AI Budy",
+  "description": "Local-first AI development workspace: codebase intelligence, editor, agent factory, research chat and documents.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#070a10",
-  "theme_color": "#0b0f16",
+  "background_color": "#040912",
+  "theme_color": "#0b1628",
   "icons": [
     {
-      "src": "/cbe.png",
-      "sizes": "200x200",
+      "src": "/aibudy_icon.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     }

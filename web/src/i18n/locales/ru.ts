@@ -1,6 +1,7 @@
 import type { Dictionary } from "../types";
 
 export const ru: Dictionary = {
+  "Panels & tools": "Панели и инструменты",
   "Hide preview": "Скрыть предпросмотр",
   "Save as document": "Сохранить как документ",
   "Document": "Документ",

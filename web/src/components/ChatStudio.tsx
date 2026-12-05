@@ -484,7 +484,7 @@ export function ChatStudio({
         <div className="chat-studio-messages">
           {messages.length === 0 ? (
             <div className="chat-studio-empty">
-              <img className="chat-studio-empty-logo" src="/cbe.png" alt="" />
+              <img className="chat-studio-empty-logo" src="/aibudy_icon.png" alt="" />
               <h3>{t("What should we work on?")}</h3>
               <p>
                 {t(

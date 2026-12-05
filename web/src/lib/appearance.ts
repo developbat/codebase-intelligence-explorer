@@ -19,6 +19,8 @@ export interface Appearance {
   menuFontSize: number;
   /** Left project/chat sidebar size, 9–18. */
   sidebarFontSize: number;
+  /** Tool, settings, modal and bottom-panel text, 9–18. */
+  panelFontSize: number;
 }
 
 const STORAGE_KEY = "cie:appearance";
@@ -98,6 +100,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   chatFontSize: 16,
   menuFontSize: 11,
   sidebarFontSize: 11,
+  panelFontSize: 13,
 };
 
 export function readAppearance(): Appearance {
@@ -147,6 +150,12 @@ export function readAppearance(): Appearance {
       18,
       clamp(Math.round(fontSize * 0.68), 9, 18, DEFAULT_APPEARANCE.sidebarFontSize),
     );
+    const panelFontSize = clamp(
+      parsed.panelFontSize,
+      9,
+      18,
+      clamp(Math.round(fontSize * 0.82), 9, 18, DEFAULT_APPEARANCE.panelFontSize),
+    );
     return {
       theme,
       pattern,
@@ -156,6 +165,7 @@ export function readAppearance(): Appearance {
       chatFontSize,
       menuFontSize,
       sidebarFontSize,
+      panelFontSize,
     };
   } catch {
     return DEFAULT_APPEARANCE;
@@ -186,6 +196,10 @@ export function applyAppearance(appearance: Appearance): void {
     9,
     Math.min(18, Math.round(appearance.sidebarFontSize || 11)),
   );
+  const panelFontSize = Math.max(
+    9,
+    Math.min(18, Math.round(appearance.panelFontSize || 13)),
+  );
   root.dataset.appFontSize = String(fontSize);
   // Per-area sizes replace the legacy compact/large presets; keeping "normal"
   // prevents old selector overrides from winning over the custom sizes.
@@ -195,6 +209,10 @@ export function applyAppearance(appearance: Appearance): void {
   root.style.setProperty("--chat-font-size", `${chatFontSize}px`);
   root.style.setProperty("--menu-font-size", `${menuFontSize}px`);
   root.style.setProperty("--sidebar-font-size", `${sidebarFontSize}px`);
+  root.style.setProperty("--panel-font-size", `${panelFontSize}px`);
+  // Keep the original compact UI at the default; apply panel overrides only
+  // when the user actually changes this control.
+  root.dataset.appPanelFont = panelFontSize === 13 ? "default" : "custom";
 }
 
 export function saveAppearance(appearance: Appearance): void {

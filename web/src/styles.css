@@ -33553,3 +33553,62 @@ html[data-app-theme="light"] .chat-studio-preview-error {
     border-left: 0;
   }
 }
+
+/* Panels, tools, settings and bottom console text */
+:root {
+  --panel-font-size: 13px;
+}
+
+.appearance-mock-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 9px;
+  border-top: 1px solid var(--line);
+  background: var(--panel-2);
+  font-size: var(--panel-font-size);
+}
+
+.appearance-mock-tools > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.appearance-mock-tools strong {
+  color: var(--text);
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.appearance-mock-tools span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.72em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appearance-mock-tools .appearance-mock-select {
+  flex: none;
+}
+
+html[data-app-panel-font="custom"]
+  :is(.tools-main, .tools-studio-head, .data-studio, .settings-content:not([data-settings-tab="appearance"]), .settings-header, .modal, .inspector, .studio-bottom)
+  :is(p, li, td, th, label, span, small, code, input, select, textarea, button) {
+  font-size: calc(var(--panel-font-size) * 0.92) !important;
+}
+
+html[data-app-panel-font="custom"]
+  :is(.tools-main, .tools-studio-head, .data-studio, .settings-content:not([data-settings-tab="appearance"]), .settings-header, .modal, .inspector, .studio-bottom)
+  :is(h1, h2, h3, h4) {
+  font-size: calc(var(--panel-font-size) * 1.08) !important;
+}
+
+html[data-app-panel-font="custom"]
+  :is(.tools-main, .tools-studio-head, .data-studio, .settings-content:not([data-settings-tab="appearance"]), .settings-header, .modal, .inspector, .studio-bottom)
+  :is(pre, .data-grid, .data-table) {
+  font-size: calc(var(--panel-font-size) * 0.88) !important;
+}

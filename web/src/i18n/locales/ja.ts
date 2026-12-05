@@ -1,6 +1,7 @@
 import type { Dictionary } from "../types";
 
 export const ja: Dictionary = {
+  "Panels & tools": "パネルとツール",
   "Hide preview": "プレビューを隠す",
   "Save as document": "ドキュメントとして保存",
   "Document": "ドキュメント",

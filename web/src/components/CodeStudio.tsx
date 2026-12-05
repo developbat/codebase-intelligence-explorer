@@ -4697,7 +4697,7 @@ export function CodeStudio({
           {chatMessages.length === 0 && !chatBusy ? (
             <div className={`studio-workflow-empty ${chatTabs.length > 1 ? "is-compact" : ""}`}>
               <div className="studio-workflow-empty-icon">
-                <img className="studio-workflow-empty-logo" src="/cbe.png" alt="" />
+                <img className="studio-workflow-empty-logo" src="/aibudy_icon.png" alt="" />
               </div>
               {chatTabs.length <= 1 ? (
                 <>

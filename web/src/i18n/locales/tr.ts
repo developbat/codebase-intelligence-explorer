@@ -6,6 +6,7 @@ import type { Dictionary } from "../types";
  * language can be added incrementally by copying this file.
  */
 export const tr: Dictionary = {
+  "Panels & tools": "Paneller ve araçlar",
   "Save as document": "Döküman olarak kaydet",
   "Document": "Döküman",
   "Document saved: {path}": "Döküman kaydedildi: {path}",

@@ -20,7 +20,7 @@ export function AppearancePanel() {
   }
 
   function fontSelect(
-    key: "editorFontSize" | "chatFontSize" | "menuFontSize" | "sidebarFontSize" | "fontSize",
+    key: "editorFontSize" | "chatFontSize" | "menuFontSize" | "sidebarFontSize" | "panelFontSize" | "fontSize",
     min: number,
     max: number,
     label: string,
@@ -184,6 +184,13 @@ export function AppearancePanel() {
                 </span>
               </div>
             </div>
+          </div>
+          <div className="appearance-mock-tools">
+            <div>
+              <strong>{t("Panels & tools")}</strong>
+              <span>Data Studio · Terminal · Tests · Settings</span>
+            </div>
+            {fontSelect("panelFontSize", 9, 18, "Panels & tools")}
           </div>
         </div>
       </section>

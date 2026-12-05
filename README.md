@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="web/public/cbe.png" alt="AI Budy" width="112" height="112" />
+  <img src="web/public/aibudy_icon.png" alt="AI Budy" width="112" height="112" />
 </p>
 
 <h1 align="center">AI Budy</h1>

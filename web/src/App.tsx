@@ -121,7 +121,7 @@ export default function App() {
 
   useEffect(() => {
     for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]')) {
-      link.href = `/cbe.png?v=${logoVersion}`;
+      link.href = `/aibudy_icon.png?v=${logoVersion}`;
     }
   }, [logoVersion]);
 
@@ -929,7 +929,7 @@ export default function App() {
           }}
           title={t("Back to start")}
         >
-          <img className="brand-logo" src={`/cbe.png?v=${logoVersion}`} alt="" width={31} height={31} />
+          <img className="brand-logo" src={`/aibudy_icon.png?v=${logoVersion}`} alt="" width={31} height={31} />
           <div className="brand-text">
             <span className="brand-title">AI Budy</span>
             <span className="brand-sub">{t("Project intelligence + tools")}</span>

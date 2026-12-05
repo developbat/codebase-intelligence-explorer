@@ -483,7 +483,7 @@ export function SettingsScreen({
             </button>
           </header>
 
-          <div className="settings-content">
+          <div className="settings-content" data-settings-tab={tab}>
             {tab === "general" ? (
               <div className="settings-stack">
                 <section className="settings-section">

@@ -1,6 +1,7 @@
 import type { Dictionary } from "../types";
 
 export const zh: Dictionary = {
+  "Panels & tools": "面板与工具",
   "Hide preview": "隐藏预览",
   "Save as document": "保存为文档",
   "Document": "文档",
