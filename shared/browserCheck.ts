@@ -84,6 +84,10 @@ export interface BrowserCheckMetrics {
   links: number;
   images: number;
   brokenImages: number;
+  /** Broken images served from the project/preview origin. */
+  brokenLocalImages?: number;
+  /** Broken external images are commonly hotlink/network failures, not app bugs. */
+  brokenExternalImages?: number;
   horizontalOverflow: boolean;
   canvases: number;
   canvasWidth?: number;

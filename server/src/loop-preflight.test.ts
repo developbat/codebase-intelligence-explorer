@@ -11,6 +11,7 @@ import {
   isInteractiveUiCheck,
   softTaskTokenBudget,
   taskBudgetModeFor,
+  planReadinessIssues,
   hardTaskTokenCap,
   retryBudgetExhausted,
   summarizeToolIssues,
@@ -141,6 +142,21 @@ test("soft task budgets leave room for a focused retry", () => {
   assert.equal(taskBudgetModeFor("off"), "off");
   assert.equal(taskBudgetModeFor("warn"), "warn");
   assert.equal(taskBudgetModeFor("stop"), "stop");
+});
+
+test("plan readiness flags empty plans and missing verification", () => {
+  assert.deepEqual(planReadinessIssues(null), ["no tasks"]);
+  const ready = {
+    tasks: [{ acceptance: "works", verification: { command: "npm test" } }],
+  } as unknown as Parameters<typeof planReadinessIssues>[0];
+  assert.deepEqual(planReadinessIssues(ready, "npm test"), []);
+  const missing = {
+    tasks: [{ acceptance: "", verification: undefined }],
+  } as unknown as Parameters<typeof planReadinessIssues>[0];
+  assert.deepEqual(planReadinessIssues(missing), [
+    "1 task(s) without acceptance criteria",
+    "no verification command detected",
+  ]);
 });
 
 test("summarizeToolIssues groups failed tools for the task card", () => {

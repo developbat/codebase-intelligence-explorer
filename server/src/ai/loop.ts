@@ -748,6 +748,29 @@ export function normalizeTasks(raw: unknown, goal: string, verification?: string
   return tasks;
 }
 
+/**
+ * A plan is ready when it has work, an acceptance signal and a way to verify.
+ * Issues are advisory except for the empty-plan case, which is recovered by
+ * the caller with a fallback task.
+ */
+export function planReadinessIssues(
+  queue: ProjectTaskQueue | null,
+  verification?: string,
+): string[] {
+  if (!queue || queue.tasks.length === 0) return ["no tasks"];
+  const issues: string[] = [];
+  const missingAcceptance = queue.tasks.filter(
+    (task) => !task.acceptance?.trim(),
+  ).length;
+  if (missingAcceptance > 0) {
+    issues.push(`${missingAcceptance} task(s) without acceptance criteria`);
+  }
+  if (!verification && !queue.tasks.some((task) => task.verification?.command)) {
+    issues.push("no verification command detected");
+  }
+  return issues;
+}
+
 export async function planProjectTasks(
   projectId: string,
   goal: string,
@@ -3844,6 +3867,73 @@ export async function runProjectLoop(
         diagnosis: diagnosis ?? undefined,
         specVerify: options.specVerify === true,
         skillSlugs: profileSkillSlugs,
+      });
+    }
+  }
+
+  if (!queue || queue.tasks.length === 0) {
+    const fallback = intent
+      ? intentTask(goal, intent, verification, workspaceMode)
+      : ({
+          id: "task-1",
+          title: `Build: ${goal.trim()}`.slice(0, 140),
+          detail: goal.trim(),
+          acceptance: verification
+            ? `Run ${verification} and confirm the requested behavior on the real page.`
+            : "The requested behavior works and the affected files are verified.",
+          status: "pending" as const,
+          effort: "standard" as const,
+          role: "main" as const,
+          action: "update" as const,
+          surface: "other" as const,
+          attempts: 0,
+          changedFiles: [],
+          commands: [],
+          dependsOn: [],
+          createdAt: nowIso(),
+          updatedAt: nowIso(),
+        } as ProjectTask);
+    queue = await createQueue(analysis.rootPath, projectId, goal.trim(), [fallback]);
+    emit({ type: "task", queue });
+    emit({
+      type: "log",
+      entry: {
+        id: `log-${Date.now()}-plan-recovered`,
+        at: nowIso(),
+        level: "warn",
+        label: "Plan recovered",
+        detail: "The planner returned no tasks; started with one safe fallback task.",
+      },
+    });
+  }
+
+  if (queue) {
+    const readiness = planReadinessIssues(queue, verification);
+    if (readiness.includes("no tasks") === false && readiness.length > 0) {
+      const missingAcceptance = queue.tasks.filter(
+        (task) => !task.acceptance?.trim(),
+      );
+      if (missingAcceptance.length > 0) {
+        queue = {
+          ...queue,
+          tasks: queue.tasks.map((task) =>
+            task.acceptance?.trim()
+              ? task
+              : { ...task, acceptance: task.title },
+          ),
+          updatedAt: nowIso(),
+        };
+        queue = await saveQueue(analysis.rootPath, queue);
+      }
+      emit({
+        type: "log",
+        entry: {
+          id: `log-${Date.now()}-plan-readiness`,
+          at: nowIso(),
+          level: "warn",
+          label: "Plan readiness",
+          detail: readiness.join(" · "),
+        },
       });
     }
   }

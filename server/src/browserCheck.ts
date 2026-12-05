@@ -529,6 +529,24 @@ async function collectMetrics(page: Page, viewport: { width: number; height: num
       links: document.querySelectorAll("a[href]").length,
       images: images.length,
       brokenImages: images.filter((image) => image.complete && image.naturalWidth === 0).length,
+      brokenLocalImages: images.filter((image) => {
+        if (!image.complete || image.naturalWidth !== 0) return false;
+        try {
+          const url = new URL(image.currentSrc || image.src, location.href);
+          return url.origin === location.origin;
+        } catch {
+          return true;
+        }
+      }).length,
+      brokenExternalImages: images.filter((image) => {
+        if (!image.complete || image.naturalWidth !== 0) return false;
+        try {
+          const url = new URL(image.currentSrc || image.src, location.href);
+          return url.origin !== location.origin && /^https?:$/.test(url.protocol);
+        } catch {
+          return false;
+        }
+      }).length,
       horizontalOverflow:
         document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
       canvases: document.querySelectorAll("canvas").length,
@@ -653,9 +671,21 @@ export async function runBrowserCheck(
       if (pageErrors.length < 20) pageErrors.push(error.message);
     });
     page.on("response", (response) => {
-      if (response.status() >= 400 && resourceErrors.length < 40) {
-        resourceErrors.push(`${response.status()} ${response.url()}`);
+      if (response.status() < 400 || resourceErrors.length >= 40) return;
+      const url = response.url();
+      let externalImage = false;
+      try {
+        const pageUrl = page?.url() ?? "";
+        const pageOrigin = pageUrl ? new URL(pageUrl).origin : "";
+        externalImage =
+          response.request().resourceType() === "image" &&
+          Boolean(pageOrigin) &&
+          new URL(url).origin !== pageOrigin;
+      } catch {
+        externalImage = false;
       }
+      // A remote gallery/image host can fail without the app being broken.
+      if (!externalImage) resourceErrors.push(`${response.status()} ${url}`);
     });
     const url = browserCheckTarget(
       projectId,
@@ -768,7 +798,7 @@ export async function runBrowserCheck(
       consoleErrors.length === 0 &&
       pageErrors.length === 0 &&
       meaningfulResourceErrors.length === 0 &&
-      metrics.brokenImages === 0 &&
+      (metrics.brokenLocalImages ?? metrics.brokenImages) === 0 &&
       !metrics.horizontalOverflow;
     const staticApiMiss =
       usingStaticPreview &&
@@ -792,7 +822,12 @@ export async function runBrowserCheck(
       staticApiMiss
         ? "Hint: the page called its own /api route through the static preview and got 404. Start the project server with run_background (for example \"node server.js\") and run browser_check on the URL it prints."
         : "",
-      metrics.brokenImages > 0 ? `Broken images: ${metrics.brokenImages}` : "",
+      (metrics.brokenLocalImages ?? metrics.brokenImages) > 0
+        ? `Broken images: ${metrics.brokenLocalImages ?? metrics.brokenImages}`
+        : "",
+      (metrics.brokenExternalImages ?? 0) > 0
+        ? `External images unavailable: ${metrics.brokenExternalImages} (warning only)`
+        : "",
       metrics.horizontalOverflow ? "Horizontal overflow detected." : "",
       metrics.loadMs !== undefined ? `Load: ${metrics.loadMs} ms · FCP: ${metrics.firstContentfulPaintMs ?? "—"} ms · DOM: ${metrics.domNodes ?? "—"} nodes` : "",
       screenshotPath ? `Screenshot: ${screenshotPath}` : "",
